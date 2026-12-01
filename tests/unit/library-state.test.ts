@@ -1,13 +1,14 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import * as state from '../../src/ui/library/library-state'
 
-const { query, filter, genre, author, clearFilters } = state
+const { query, filter, genre, author, sort, clearFilters } = state
 
 afterEach(() => {
   query.value = ''
   filter.value = 'all'
   genre.value = ''
   author.value = ''
+  sort.value = 'newest'
   localStorage.clear()
 })
 
@@ -46,5 +47,13 @@ describe('library.filter.persist', () => {
     expect(genre.value).toBe('')
     expect(author.value).toBe('')
     expect(filter.value).toBe('saved')
+  })
+})
+
+describe('library.sort.reads', () => {
+  it('library.sort.reads: the sort signal accepts and keeps "reads"', () => {
+    expect(sort.value).toBe('newest')
+    sort.value = 'reads'
+    expect(sort.value).toBe('reads')
   })
 })

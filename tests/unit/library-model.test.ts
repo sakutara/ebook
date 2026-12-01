@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { Book } from '../../src/db/db'
-import { buildCards, genreOptions, authorOptions, splitRecent, DAY_MS, type CardFilters } from '../../src/ui/library/library-model'
+import { buildCards, genreOptions, authorOptions, splitRecent, hotCards, DAY_MS, type CardFilters } from '../../src/ui/library/library-model'
 import { normalize } from '../../src/domain/title'
 
 function book(id: string, title: string, over: Partial<Book> = {}): Book {
@@ -247,5 +247,82 @@ describe('library.read-count.zero / never-fetched', () => {
   it('library.read-count.never-fetched: no counts gives reads undefined on every card', () => {
     const cards = buildCards(books, [], [], F())
     expect(cards.every((c) => c.reads === undefined)).toBe(true)
+  })
+})
+
+describe('library.sort.reads', () => {
+  it('library.sort.reads: "reads" orders by rank desc, ties by newest modifiedTime', () => {
+    const books = [
+      book('1', 'A', { modifiedTime: 100 }),
+      book('2', 'B', { modifiedTime: 300 }),
+      book('3', 'C', { modifiedTime: 200 }),
+      book('4', 'D', { modifiedTime: 50 }),
+    ]
+    const rank = { '1': 5, '2': 5, '3': 9 }
+    const cards = buildCards(books, [], [], F({ sort: 'reads' }), { rank })
+    expect(cards.map((c) => c.book.id)).toEqual(['3', '2', '1', '4'])
+  })
+
+  it('library.sort.reads.no-counts: without rank "reads" equals "newest"', () => {
+    const books = [
+      book('1', 'A', { modifiedTime: 100 }),
+      book('2', 'B', { modifiedTime: 300 }),
+      book('3', 'C', { modifiedTime: 200 }),
+    ]
+    const newest = buildCards(books, [], [], F()).map((c) => c.book.id)
+    expect(buildCards(books, [], [], F({ sort: 'reads' })).map((c) => c.book.id)).toEqual(newest)
+    expect(buildCards(books, [], [], F({ sort: 'reads' }), { shown: {} }).map((c) => c.book.id)).toEqual(newest)
+  })
+
+  it('library.sort.reads.filters: genre filter keeps only that genre, ordered by rank', () => {
+    const books = [
+      book('1', 'A', { genres: ['Tiên Hiệp'] }),
+      book('2', 'B', { genres: ['Kiếm Hiệp'] }),
+      book('3', 'C', { genres: ['Tiên Hiệp'] }),
+    ]
+    const rank = { '1': 1, '2': 100, '3': 7 }
+    const cards = buildCards(books, [], [], F({ sort: 'reads', genre: 'tien hiep' }), { rank })
+    expect(cards.map((c) => c.book.id)).toEqual(['3', '1'])
+  })
+})
+
+describe('library.hot', () => {
+  it('library.hot.top10: at most 10 cards with rank > 0, highest first, ties newest first', () => {
+    const books: Book[] = []
+    const rank: Record<string, number> = {}
+    for (let i = 1; i <= 12; i++) {
+      books.push(book(`b${i}`, `T${i}`, { modifiedTime: i }))
+      rank[`b${i}`] = i <= 2 ? 0 : 20 - i
+    }
+    rank.b12 = 50
+    const cards = buildCards(books, [], [], F(), { rank })
+    const hot = hotCards(cards, rank)
+    expect(hot.length).toBe(10)
+    expect(hot.map((c) => c.book.id)).toEqual(['b12', 'b3', 'b4', 'b5', 'b6', 'b7', 'b8', 'b9', 'b10', 'b11'])
+  })
+
+  it('library.hot.top10: limit argument caps the result', () => {
+    const books = [book('1', 'A'), book('2', 'B'), book('3', 'C')]
+    const rank = { '1': 3, '2': 2, '3': 1 }
+    const hot = hotCards(buildCards(books, [], [], F(), { rank }), rank, 2)
+    expect(hot.map((c) => c.book.id)).toEqual(['1', '2'])
+  })
+
+  it('library.hot.filter: hotCards only lists cards that survive the filters', () => {
+    const books = [
+      book('1', 'A', { genres: ['Tiên Hiệp'] }),
+      book('2', 'B', { genres: ['Kiếm Hiệp'] }),
+      book('3', 'C', { genres: ['Tiên Hiệp'] }),
+    ]
+    const rank = { '1': 4, '2': 99, '3': 2 }
+    const cards = buildCards(books, [], [], F({ genre: 'tien hiep' }), { rank })
+    expect(hotCards(cards, rank).map((c) => c.book.id)).toEqual(['1', '3'])
+  })
+
+  it('library.hot.empty: no rank, or no rank above 0, gives an empty list', () => {
+    const books = [book('1', 'A'), book('2', 'B')]
+    const cards = buildCards(books, [], [], F())
+    expect(hotCards(cards, undefined)).toEqual([])
+    expect(hotCards(cards, { '1': 0, '2': 0 })).toEqual([])
   })
 })
