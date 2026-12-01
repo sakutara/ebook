@@ -6,6 +6,12 @@ compatibility_date = "2026-11-01"
 binding = "BOOKS"
 bucket_name = "tu-truyen"
 
+[[d1_databases]]
+binding = "COUNTS"
+database_name = "tu-truyen-counts"
+database_id = "REPLACE_WITH_ID_FROM_wrangler_d1_create"   # owner fills in after `wrangler d1 create`
+migrations_dir = "migrations"
+
 [vars]
 ADMIN_ORIGINS = "http://localhost:5174"
 
