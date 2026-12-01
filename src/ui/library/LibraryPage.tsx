@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import type { AppDB, Book, BookFile, Progress } from '../../db/db'
 import type { Services } from '../../services'
 import { catalogStatus, type CatalogStatus } from '../../catalog/catalog-sync'
+import { READ_COUNTS_KEY, shownCounts, type ReadCountsValue } from '../../catalog/read-counts'
 import { syncStatus } from '../../sync/sync-engine'
 import { navigate, route } from '../../router'
 import { clearProgress, saveProgress } from '../../progress/progress-repo'
@@ -118,7 +119,14 @@ export function LibraryPage({ services }: LibraryPageProps) {
   const books = useLiveQuery<Book[] | undefined>(() => db.books.orderBy('normTitle').toArray(), [db], undefined)
   const progress = useLiveQuery<ProgressMeta[] | undefined>(() => loadProgress(db), [db], undefined)
   const files = useLiveQuery<FileMeta[] | undefined>(() => loadFiles(db), [db], undefined)
-  const loaded = books !== undefined && files !== undefined && progress !== undefined
+  // Wrapped so "delivered with no row" (a device that never fetched counts) differs from "not delivered yet".
+  const countsRow = useLiveQuery<{ value: ReadCountsValue | undefined } | undefined>(
+    () => db.settings.get(READ_COUNTS_KEY).then((row) => ({ value: row?.value as ReadCountsValue | undefined })),
+    [db],
+    undefined,
+  )
+  const loaded = books !== undefined && files !== undefined && progress !== undefined && countsRow !== undefined
+  const shown = useMemo(() => shownCounts(countsRow?.value, Date.now()), [countsRow])
 
   const q = query.value
   const f = filter.value
@@ -132,16 +140,16 @@ export function LibraryPage({ services }: LibraryPageProps) {
   const catalogCards = useMemo(
     () =>
       loaded
-        ? buildCards(books ?? [], files ?? [], progress ?? [], { q: '', saved: false, genre: '', author: '' })
+        ? buildCards(books ?? [], files ?? [], progress ?? [], { q: '', saved: false, genre: '', author: '' }, { shown })
         : [],
-    [loaded, books, files, progress],
+    [loaded, books, files, progress, shown],
   )
   const cards = useMemo(
     () =>
       loaded
-        ? buildCards(books ?? [], files ?? [], progress ?? [], { q, saved: f === 'saved', genre: g, author: a, sort: s })
+        ? buildCards(books ?? [], files ?? [], progress ?? [], { q, saved: f === 'saved', genre: g, author: a, sort: s }, { shown })
         : [],
-    [loaded, books, files, progress, q, f, g, a, s],
+    [loaded, books, files, progress, shown, q, f, g, a, s],
   )
   // "Truyện mới" rows only show on the plain library view; searching or filtering lists every match below.
   const showRecentRows = q === '' && g === '' && a === '' && f === 'all'

@@ -12,6 +12,7 @@ import { LibraryPage } from '../../src/ui/library/LibraryPage'
 import { SearchBar } from '../../src/ui/library/SearchBar'
 import { toast } from '../../src/ui/toast-store'
 import type { BookSource } from '../../src/source/r2-source'
+import { READ_COUNTS_KEY, bumpReadCount, type ReadCountsValue } from '../../src/catalog/read-counts'
 
 let db: AppDB
 
@@ -1049,5 +1050,55 @@ describe('library.paging', () => {
     view.unmount()
     render(<LibraryPage services={makeServices({ config: true, source: true }) as any} />)
     await waitFor(() => expect(articles()).toBe(100))
+  })
+})
+
+describe('library.read-count (page)', () => {
+  const countsRow = (counts: Record<string, number>, bumps: Record<string, { n: number; at: number }> = {}) => ({
+    key: READ_COUNTS_KEY,
+    value: { fetchedAt: 1, counts, bumps } satisfies ReadCountsValue,
+    updatedAt: 1,
+  })
+
+  it('library.read-count.offline: offline with stored counts, cards show the stored numbers', async () => {
+    syncStatus.value = { ...syncStatus.value, online: false }
+    await seed([book('a', 'Bản a'), book('b', 'Bản b')], [file('a'), file('b')])
+    await db.settings.put(countsRow({ a: 1234 }))
+    render(<LibraryPage services={makeServices({ config: false, source: false }) as any} />)
+    await waitFor(() => expect(within(card('Bản a')).getByText('1.234 lượt đọc')).toBeInTheDocument())
+    expect(within(card('Bản b')).queryByText(/lượt đọc/)).toBeNull()
+  })
+
+  it('library.read-count.unavailable: no stored counts (never fetched, 503) → library loads without count lines', async () => {
+    await seed([book('a', 'Bản a'), book('b', 'Bản b')], [file('a'), file('b')])
+    render(<LibraryPage services={makeServices({ config: true, source: true }) as any} />)
+    await screen.findByRole('article', { name: 'Bản a' })
+    await screen.findByRole('article', { name: 'Bản b' })
+    expect(screen.queryByText(/lượt đọc/)).toBeNull()
+  })
+
+  it('library.read-count.unavailable: a stored row that was never fetched (fetchedAt 0) shows no count lines', async () => {
+    await seed([book('a', 'Bản a')], [file('a')])
+    await db.settings.put({ key: READ_COUNTS_KEY, value: { fetchedAt: 0, counts: {}, bumps: {} }, updatedAt: 1 })
+    render(<LibraryPage services={makeServices({ config: true, source: true }) as any} />)
+    await screen.findByRole('article', { name: 'Bản a' })
+    expect(screen.queryByText(/lượt đọc/)).toBeNull()
+  })
+
+  it('library.read-count.unavailable: a count for a book not in the library is ignored', async () => {
+    await seed([book('a', 'Bản a')], [file('a')])
+    await db.settings.put(countsRow({ ghost: 50 }))
+    render(<LibraryPage services={makeServices({ config: true, source: true }) as any} />)
+    await screen.findByRole('article', { name: 'Bản a' })
+    expect(screen.queryByText(/lượt đọc/)).toBeNull()
+  })
+
+  it('library.read-count.download: a bump after a counted download shows +1 on the card', async () => {
+    await seed([book('a', 'Bản a')], [file('a')])
+    await db.settings.put(countsRow({ a: 10 }))
+    render(<LibraryPage services={makeServices({ config: true, source: true }) as any} />)
+    await waitFor(() => expect(within(card('Bản a')).getByText('10 lượt đọc')).toBeInTheDocument())
+    await bumpReadCount(db, 'a')
+    await waitFor(() => expect(within(card('Bản a')).getByText('11 lượt đọc')).toBeInTheDocument())
   })
 })
