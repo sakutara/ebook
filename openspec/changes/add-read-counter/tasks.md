@@ -41,7 +41,7 @@ reader/resume e2e failures do not gate.
   - UI: —
   - Done when: `epubUrl`/`fetchBook` add `r=1` (and `cache: 'no-store'` on fetch) only with `count: true`; `fetchCounts` keeps finite ints > 0 and throws `SourceError` on non-200/bad JSON.
 
-- [ ] 2.2 Format and constants
+- [x] 2.2 Format and constants
   - Scenarios: library.read-count.format
   - Files: src/domain/read-count.ts, tests/unit/read-count.test.ts
   - Test: `node scripts/make-fixtures.mjs && npx vitest run tests/unit/read-count.test.ts`
@@ -49,7 +49,7 @@ reader/resume e2e failures do not gate.
   - UI: —
   - Done when: `formatReads(1234) === "1.234 lượt đọc"` (no Intl), `HOT_LIMIT = 10`.
 
-- [ ] 2.3 Local read-count store
+- [x] 2.3 Local read-count store
   - Scenarios: catalog.read-counts.fetch, catalog.read-counts.offline, catalog.read-counts.resync, catalog.read-counts.never-fetched, catalog.read-counts.unavailable, catalog.read-counts.bump, catalog.read-counts.bump-expiry
   - Files: src/catalog/read-counts.ts, tests/unit/read-counts.test.ts
   - Test: `node scripts/make-fixtures.mjs && npx vitest run tests/unit/read-counts.test.ts && npx tsc -b`
