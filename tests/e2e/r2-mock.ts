@@ -24,14 +24,24 @@ export interface MockBook {
   delayMs?: number
 }
 
+/** Read counts per book id (`counts.json`). Only ids with n > 0 are meaningful. */
+export type MockCounts = Record<string, number>
+
 export interface R2MockOptions {
   /** `null` or `undefined` makes `catalog.json` answer 404 (an empty bucket). */
   books?: MockBook[] | null
+  /** `counts.json` body; `null` or `undefined` (default) answers 404 so existing specs do not change. */
+  counts?: MockCounts | null | 'unavailable'
 }
 
 export interface R2MockController {
   /** Replaces the catalog served from now on (`null` = 404). */
   setBooks(books: MockBook[] | null | undefined): void
+  /**
+   * Replaces `counts.json` from now on: a map answers `{schema:1,counts}`, `null` answers 404,
+   * `'unavailable'` answers 503.
+   */
+  setCounts(counts: MockCounts | null | 'unavailable'): void
   /** Every URL that reached the R2 mock, in order. */
   readonly requests: string[]
   /** Number of requests whose path ends with `pathSuffix`. */
@@ -146,6 +156,7 @@ async function notFound(route: Route): Promise<void> {
  */
 export async function mockR2(context: BrowserContext, options: R2MockOptions = {}): Promise<R2MockController> {
   let books: MockBook[] | null = options.books ?? null
+  let counts: MockCounts | null | 'unavailable' = options.counts ?? null
   const requests: string[] = []
 
   await context.route(`${R2_ORIGIN}/**`, async (route) => {
@@ -154,6 +165,20 @@ export async function mockR2(context: BrowserContext, options: R2MockOptions = {
     requests.push(request.url())
 
     if (request.method() === 'OPTIONS') return answerPreflight(route, request)
+
+    if (url.pathname === '/counts.json') {
+      if (counts === 'unavailable') {
+        await route.fulfill({ status: 503, headers: CORS_HEADERS, body: 'unavailable' })
+        return
+      }
+      if (counts === null) return notFound(route)
+      await route.fulfill({
+        status: 200,
+        headers: { ...CORS_HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+        body: JSON.stringify({ schema: 1, counts }),
+      })
+      return
+    }
 
     if (url.pathname === '/catalog.json') {
       if (books === null) return notFound(route)
@@ -213,6 +238,9 @@ export async function mockR2(context: BrowserContext, options: R2MockOptions = {
   return {
     setBooks(next) {
       books = next ?? null
+    },
+    setCounts(next) {
+      counts = next
     },
     requests,
     count(pathSuffix: string) {
