@@ -93,7 +93,7 @@ reader/resume e2e failures do not gate.
   - UI: W2, W7
   - Done when: `SortMode` has `'reads'`; order by `rank` n desc, `modifiedTime` desc, title, id; no rank = newest; `hotCards` returns rank > 0 only, ≤ `limit` (10); state persists/validates the new mode.
 
-- [ ] 4.2 FilterPanel third option
+- [x] 4.2 FilterPanel third option
   - Scenarios: library.sort.reads.layout.narrow, library.sort.reads.layout.wide (unit level)
   - Files: src/ui/library/FilterPanel.tsx, tests/unit/library.test.tsx
   - Test: `node scripts/make-fixtures.mjs && npx vitest run tests/unit/library.test.tsx && npx tsc -b`
