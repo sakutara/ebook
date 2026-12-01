@@ -75,6 +75,8 @@ Base = `VITE_R2_BASE_URL`, e.g. `https://tu-truyen.<account>.workers.dev`.
 | `GET /books/<slug>/cover.jpg?v=<md5>` | app `<img>` | `Cache-Control: public, max-age=31536000, immutable` |
 | `GET /books/<slug>/<slug>.epub?v=<md5>` | app fetch | same caching, `Content-Length`, `Accept-Ranges: bytes`, `Range` → 206 |
 | `GET …epub?v=<md5>&download=1` | "Tải" link | adds `Content-Disposition: attachment; filename*=UTF-8''<title>.epub` |
+| `GET …epub?v=<md5>&r=1` | app, reader-started download (`cache: 'no-store'`) | as above; a full `200` whose body finished adds 1 to the book's [read count](/domain/read-count.md) ([0009](/decisions/0009-anonymous-read-counter-d1.md)) |
+| `GET /counts.json` | app, after each catalog sync | `{ "schema": 1, "counts": { "<slug>": n } }` (n > 0 only), `Cache-Control: public, max-age=300`, edge-cached 300 s; `503` when D1 is unbound or fails |
 | `HEAD` of any of the above | — | headers only |
 | `PUT /admin/<key>` | deployer | bearer token; body = object; `If-Match` honoured; returns `{ key, etag }` |
 | `DELETE /admin/<key>` | deployer | bearer token |

@@ -57,3 +57,4 @@ and has no accounts. The Google Form sink ([0007](/decisions/0007-google-form-wr
 - Drive is no longer read by the app. The owner may keep using Drive as a personal inbox, but
   publishing happens only through the deployer.
 - Supersedes [0002](/decisions/0002-drive-api-key-in-build.md).
+- Extended by [0009](/decisions/0009-anonymous-read-counter-d1.md): D1 binding `COUNTS`, public `GET /counts.json`, EPUB downloads with `r=1` are counted.

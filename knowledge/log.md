@@ -44,3 +44,7 @@
 ## 2026-12-01 — Orchestra discovery
 - Orchestra installed; project profile in `.claude/orchestra.md`. Wrote [As-is architecture](/product/architecture.md) with known debt (no archived specs, stale gh-pages notes, missing robots.txt, failing reader/resume e2e).
 - Owner decisions: reader/resume e2e failures are non-gating debt; robots.txt to be added in `add-read-counter`; autobuild may rewrite `docs/` on main, worktree agents never touch it; [deploy playbook](/playbooks/deploy.md) corrected (docs/ on main, not gh-pages).
+
+## 2026-12-01 — EA add-read-counter
+- Decision [0009](/decisions/0009-anonymous-read-counter-d1.md) (draft): anonymous per-book read totals in D1, counted by the Worker on finished `r=1` EPUB downloads, served as `/counts.json`; narrows 0001, extends 0008.
+- Added [Read count](/domain/read-count.md), [readCounts / read_counts](/data/read-counts.md), [Motion](/ui/motion.md); updated [R2 source](/domain/r2-source.md), [Library grid](/ui/library.md), [Deploy the R2 Worker](/playbooks/deploy-r2-worker.md) (owner D1 steps).

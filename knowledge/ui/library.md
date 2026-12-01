@@ -23,5 +23,13 @@ verified:
   reader keeps the loaded pages.
 - Offline: cards that are not cached are dimmed, **Đọc** shows the `cloud-off` icon, disabled, aria-label "Cần mạng để đọc";
   **Tải** stays enabled only for cached books.
+- Order ("Sắp xếp" radiogroup in the filter panel — drawer below `xl`, right column from `xl`):
+  "Mới nhất", "A-Z", "Đọc nhiều" (`add-read-counter`). "Đọc nhiều" = [read count](/domain/read-count.md) desc, ties newest.
+- Read count: cards with a count > 0 show `"<n> lượt đọc"` (`1.234`) under the author line, `text-xs tabular-nums text-ink-muted`.
+  Once the device has counts, the card text block reserves that line on every card so rows stay aligned. Not a live region.
+- "10 truyện hot nhất" row: under "Đọc tiếp", above "Truyện mới trong ngày"; same sideways-row item as the recent rows
+  (`w-28 sm:w-32`, snap) plus a rank pill `#1`…`#10` on the cover and the count line. Up to 10 items, no paging, follows
+  the active search / Đã lưu / genre / author (also shown when filters hide the other rows), hidden when no matching book has a
+  count > 0. Never deducted from the 50-per-page lists. Order and membership change only on a new view, filter, order or refresh tap.
 - Empty states: no config → setup notice; no results → "Không tìm thấy truyện nào"; first
   sync in progress → skeleton cards.

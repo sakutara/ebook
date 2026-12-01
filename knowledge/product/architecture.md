@@ -61,4 +61,4 @@ generated: { by: claude-opus-5-5, at: 2026-12-01T08:30:00+07:00 }
 
 # In progress
 
-- `add-read-counter` (`.orchestra/state.md`): per-book read count in a Cloudflare database, counted on EPUB downloads only. It needs a decision narrowing [0001](/decisions/0001-no-backend-local-first.md) (no server database) and [0008](/decisions/0008-r2-worker-book-source.md).
+- `add-read-counter` (`.orchestra/state.md`): per-book read count in a Cloudflare database, counted on EPUB downloads only. EA written; decision [0009](/decisions/0009-anonymous-read-counter-d1.md) (draft) adds D1 `COUNTS` and `GET /counts.json`.

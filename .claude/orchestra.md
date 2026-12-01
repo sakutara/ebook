@@ -17,9 +17,9 @@ decision that allows it). The SA fills it in during discovery; the owner approve
 - Preact 11 + `@preact/signals`, Vite 8, TypeScript strict (tsc 7), Tailwind v4, Dexie 4,
   vite-plugin-pwa (Workbox, `registerType: 'prompt'`), hash routing (`src/router.ts`).
 - Local-first: user data only in IndexedDB via Dexie (`src/db/db.ts`, db `ebook`, schema v5).
-  Decision `knowledge/decisions/0001-no-backend-local-first.md` — no server database. The only
-  server code is the R2 Worker (`worker/`, decision 0008). Any server-side store (e.g. a
-  Cloudflare D1/KV counter) needs a new decision that supersedes/narrows 0001 first.
+  Decision `knowledge/decisions/0001-no-backend-local-first.md` — no server database, narrowed
+  by 0008 (R2 Worker, `worker/`) and 0009 (anonymous per-book read counter in D1, draft). Any other server-side store needs its own
+  decision first.
 - Writes go through the outbox (`src/sync/outbox.ts`, `sync-engine.ts`); offline-first.
 - Dexie: never edit an old `version()` block; add `version(n+1)` + `.upgrade()` and record it in
   `knowledge/data/<table>.md`.
@@ -53,7 +53,7 @@ decision that allows it). The SA fills it in during discovery; the owner approve
 | BR (PO) | `openspec/changes/<id>/proposal.md` | `npx openspec validate <id> --strict` |
 | phases / roadmap (PO) | `.orchestra/state.md` (git-ignored) | — |
 | EA (SA) | `openspec/changes/<id>/design.md` (+ `ui.md` for UI changes) | `npx openspec validate <id> --strict` |
-| decisions (SA) | `knowledge/decisions/NNNN-<slug>.md` (next: 0009) | `npm run check:okf` |
+| decisions (SA) | `knowledge/decisions/NNNN-<slug>.md` (next: 0010) | `npm run check:okf` |
 | knowledge base (SA) | `knowledge/` (OKF 0.2, index `knowledge/index.md`, log `knowledge/log.md`) | `npm run check:okf` |
 | specs (TL) | `openspec/changes/<id>/specs/<capability>/spec.md` | `npx openspec validate <id> --strict` |
 | tasks (TL) | `openspec/changes/<id>/tasks.md` (each task: Scenarios, Files, Test command, Done when) | — |
@@ -98,8 +98,11 @@ decision that allows it). The SA fills it in during discovery; the owner approve
   task in `add-read-counter`'s plan (TL: `public/robots.txt`, allow all crawlers).
   Only `main` may be pushed (`.githooks/pre-push`).
 - Worker: `npm run worker:deploy` (wrangler, `worker/wrangler.toml`, name `tu-truyen`, R2 binding
-  `BOOKS` → bucket `tu-truyen`, var `ADMIN_ORIGINS=http://localhost:5174`, secret `ADMIN_TOKEN`).
+  `BOOKS` → bucket `tu-truyen`, D1 binding `COUNTS` → `tu-truyen-counts` (from add-read-counter, decision 0009), var `ADMIN_ORIGINS=http://localhost:5174`, secret `ADMIN_TOKEN`).
   Deploy the Worker before an app release that depends on new Worker routes.
+  Owner-only, by hand (agents never run wrangler against production): `wrangler d1 create`,
+  pasting `database_id` into `worker/wrangler.toml`, `wrangler d1 migrations apply --remote`,
+  `wrangler secret put`, `npm run worker:deploy` — steps in `knowledge/playbooks/deploy-r2-worker.md`.
 - playbook: `knowledge/playbooks/deploy.md`,
   `knowledge/playbooks/deploy-r2-worker.md`, `knowledge/playbooks/publish-books.md`
 - site URL to check: https://ebook.fiddle.vn/ (SW active, library loads from the Worker)

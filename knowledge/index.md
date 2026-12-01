@@ -17,6 +17,7 @@ okf_version: "0.2"
 * [0006 Icon-first, AI-drawn icons](decisions/0006-icon-first-ai-drawn.md) - CTA buttons are icon-only with a custom SVG set
 * [0007 Google Form write-only sink](decisions/0007-google-form-write-only-sink.md) - Story requests POSTed to a public Form; no reads back
 * [0008 R2 + Worker book source](decisions/0008-r2-worker-book-source.md) - Bucket layout, public/admin Worker, deployer page
+* [0009 Anonymous read counter in D1](decisions/0009-anonymous-read-counter-d1.md) - Per-book download totals in Cloudflare D1; narrows 0001 (draft)
 
 # Domain
 
@@ -26,6 +27,7 @@ okf_version: "0.2"
 * [Book](domain/book.md) - Identity, title normalisation, version, cached/stale/local-only states
 * [Reading position](domain/reading-position.md) - Layered anchor that survives cache refresh and edits
 * [Donation](domain/donation.md) - VietQR built on device from env bank config, amount and note
+* [Read count](domain/read-count.md) - What counts as a read, local copy and bump, display and rank snapshot
 * [Story request](domain/story-request.md) - Title/author normalisation to Vietnamese Title Case, dedup key
 
 # Data
@@ -34,6 +36,7 @@ okf_version: "0.2"
 * [bookFiles](data/book-files.md) - Cached EPUB blobs
 * [covers](data/covers.md) - Dropped in v4 (covers come from R2)
 * [progress](data/progress.md) - Reading positions (synced via outbox, exported)
+* [readCounts / read_counts](data/read-counts.md) - D1 counter table and the device copy in settings
 * [storyRequests](data/story-requests.md) - Story requests made on this device (outbox → Google Form, exported)
 
 # UI
@@ -41,11 +44,12 @@ okf_version: "0.2"
 * [App shell layout](ui/app-shell.md) - Mobile bottom bar, PC side nav, fluid tokens
 * [Library grid](ui/library.md) - Cover grid, search, badges, Đọc/Tải
 * [Reader](ui/reader.md) - Full-screen paginated reader, TOC, typography
+* [Motion](ui/motion.md) - Duration/easing tokens and motion rules
 * [Icon-first actions](ui/icons.md) - IconButton rule, exceptions, the icon set and its labels
 
 # Playbooks
 
 * [Deploy to GitHub Pages](playbooks/deploy.md) - Local build and gh-pages push to ebook.fiddle.vn
-* [Deploy the R2 Worker](playbooks/deploy-r2-worker.md) - Cloudflare bucket, secret, wrangler deploy
+* [Deploy the R2 Worker](playbooks/deploy-r2-worker.md) - Cloudflare bucket, D1 counter database, secret, wrangler deploy
 * [Sheet de-duplication](playbooks/sheet-dedupe.md) - Install the Apps Script that removes duplicate story requests
 * [Publish books](playbooks/publish-books.md) - R2 deployer: upload EPUBs, review metadata, delete, rebuild catalog

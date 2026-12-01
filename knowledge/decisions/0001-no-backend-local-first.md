@@ -20,3 +20,4 @@ obligations.
 # Consequences
 
 - No cross-device sync or sharing without lifting this decision (write a new Decision doc that supersedes this one and set this one to `status: deprecated`).
+- Narrowed by [0008](/decisions/0008-r2-worker-book-source.md) (R2 + Worker serve books) and [0009](/decisions/0009-anonymous-read-counter-d1.md) (anonymous per-book read totals in D1). User data still never leaves the device.

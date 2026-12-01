@@ -1,11 +1,14 @@
 ---
 type: Playbook
 title: Deploy the R2 Worker
-description: One-time Cloudflare setup (bucket, Worker, secret) and how to redeploy the Worker that serves the books.
-tags: [r2, worker, deploy]
+description: One-time Cloudflare setup (bucket, D1 counter database, Worker, secret) and how to redeploy the Worker that serves the books and counts downloads.
+tags: [r2, worker, d1, deploy]
 status: draft
-generated: { by: claude-opus-5-5, at: 2026-11-23T09:00:00Z }
+generated: { by: claude-opus-5-5, at: 2026-12-01T10:00:00+07:00 }
 ---
+
+Steps marked **(owner)** run against the live Cloudflare account and are done by the owner by
+hand; agents never run `wrangler` against production.
 
 # One-time setup (owner)
 
@@ -17,7 +20,20 @@ generated: { by: claude-opus-5-5, at: 2026-11-23T09:00:00Z }
 6. Put that URL in `.env.local` as `VITE_R2_BASE_URL=…`, rebuild and deploy the app ([Deploy](/playbooks/deploy.md)).
 7. Optional: in `worker/wrangler.toml` set `ADMIN_ORIGINS` to the origins allowed to write (default `http://localhost:5174`, the deployer).
 
-# Redeploy after Worker changes
+# Read counter database (owner, once — `add-read-counter`, [0009](/decisions/0009-anonymous-read-counter-d1.md))
+
+1. `npx wrangler d1 create tu-truyen-counts` → copy the printed `database_id`.
+2. In `worker/wrangler.toml`, replace the placeholder in the `[[d1_databases]]` block
+   (`binding = "COUNTS"`, `database_name = "tu-truyen-counts"`, `migrations_dir = "migrations"`)
+   with that `database_id` (not a secret; commit it on `main`).
+3. `npx wrangler d1 migrations apply tu-truyen-counts --remote -c worker/wrangler.toml`
+   (applies `worker/migrations/0001_read_counts.sql`).
+4. Check: `npx wrangler d1 execute tu-truyen-counts --remote -c worker/wrangler.toml --command "SELECT count(*) FROM read_counts"` → 0.
+5. Redeploy the Worker (below) **before** releasing the app that reads `counts.json`.
+
+A new migration later: add `worker/migrations/NNNN_<name>.sql`, then repeat step 3. Never edit an applied migration.
+
+# Redeploy after Worker changes (owner)
 
 `npm run worker:typecheck && npx vitest run tests/worker && npm run worker:deploy`
 
@@ -25,5 +41,7 @@ generated: { by: claude-opus-5-5, at: 2026-11-23T09:00:00Z }
 
 - `curl -I $VITE_R2_BASE_URL/catalog.json` → 200 (or 404 before the first upload), `access-control-allow-origin: *`.
 - `curl -X PUT $VITE_R2_BASE_URL/admin/catalog.json` → 401.
+- `curl -s $VITE_R2_BASE_URL/counts.json` → `{"schema":1,"counts":{…}}` (503 = D1 binding missing).
+- Download a book once in the app, wait ≥ 5 minutes (edge cache), `counts.json` shows it +1.
 
-Never commit the token. Rotating it = step 4 again.
+Never commit the token. Rotating it = step 4 of the one-time setup again.
