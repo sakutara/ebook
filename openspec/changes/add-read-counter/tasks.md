@@ -109,7 +109,7 @@ reader/resume e2e failures do not gate.
   - UI: W1, W5; motion M1
   - Done when: section `aria-labelledby="hot-heading"`, h2 "10 truyện hot nhất" without "(N)", `w-28 sm:w-32` snap items, rank pill, item `aria-label="Hạng {i}: {title}, {n} lượt đọc"` with `data-book-id`, opens the sheet; skeleton of 4 items with `motion-reduce:animate-none`; no transitions or JS animation.
 
-- [ ] 4.4 LibraryPage: hot row and rank snapshot
+- [x] 4.4 LibraryPage: hot row and rank snapshot
   - Scenarios: library.hot.position, library.hot.filter, library.hot.empty, library.hot.no-reshuffle, library.hot.loading, library.hot.offline, library.motion.M2, library.motion.M2.1, library.sort.reads
   - Files: src/ui/library/LibraryPage.tsx, tests/unit/library.test.tsx
   - Test: `node scripts/make-fixtures.mjs && npx vitest run tests/unit/library.test.tsx && npx tsc -b`
