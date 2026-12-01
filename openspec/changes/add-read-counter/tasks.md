@@ -57,7 +57,7 @@ reader/resume e2e failures do not gate.
   - UI: —
   - Done when: `refreshReadCounts`, `bumpReadCount` never throw; `shownCounts` merges bumps for 10 min and returns undefined when never fetched; no Dexie version change.
 
-- [ ] 2.4 Wire downloads and sync
+- [x] 2.4 Wire downloads and sync
   - Scenarios: catalog.count.user-download, catalog.count.background-refresh, catalog.count.cancel, catalog.count.offline, catalog.count.resync, library.read-count.download
   - Files: src/cache/book-cache.ts, src/services.ts, tests/unit/book-cache.test.ts
   - Test: `node scripts/make-fixtures.mjs && npx vitest run tests/unit/book-cache.test.ts && npx tsc -b`
