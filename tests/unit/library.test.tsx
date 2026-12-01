@@ -1095,6 +1095,25 @@ describe('library.read-count (page)', () => {
     expect(within(card('Bản b')).queryByText(/lượt đọc/)).toBeNull()
   })
 
+  it('library.read-count.recent-rows: the day row and Đọc tiếp show counts too', async () => {
+    const now = Date.now()
+    await seed(
+      [
+        book('a', 'Bản a', { modifiedTime: now - 1000 }),
+        book('b', 'Bản b', { modifiedTime: now - 2000 }),
+        book('d', 'Bản d', { modifiedTime: 100 }),
+      ],
+      [],
+      [progressRow('a', 0.4)],
+    )
+    await db.settings.put(countsRow({ a: 5, b: 7 }))
+    render(<LibraryPage services={makeServices({ config: false, source: false }) as any} />)
+    const day = await screen.findByRole('region', { name: 'Truyện mới trong ngày (1)' })
+    expect(within(day).getByText('7 lượt đọc')).toBeInTheDocument()
+    const cont = screen.getByRole('region', { name: 'Đọc tiếp (1)' })
+    expect(within(cont).getByText('5 lượt đọc')).toBeInTheDocument()
+  })
+
   it('library.read-count.unavailable: no stored counts (never fetched, 503) → library loads without count lines', async () => {
     await seed([book('a', 'Bản a'), book('b', 'Bản b')], [file('a'), file('b')])
     render(<LibraryPage services={makeServices({ config: true, source: true }) as any} />)

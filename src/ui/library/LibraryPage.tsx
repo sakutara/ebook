@@ -14,6 +14,7 @@ import { useLiveQuery } from '../useLiveQuery'
 import { Icon, IconButton } from '../icons/Icon'
 import { removeSavedCopy } from '../cache-actions'
 import { BookCard } from './BookCard'
+import { formatReads } from '../../domain/read-count'
 import { BookSheet } from './BookSheet'
 import { CoverImage } from './CoverImage'
 import { HotRow } from './HotRow'
@@ -493,6 +494,9 @@ export function LibraryPage({ services }: LibraryPageProps) {
                         ? 'Vừa bắt đầu'
                         : `${Math.round((c.fraction ?? 0) * 100)}%`}
                   </span>
+                  {(c.reads ?? 0) > 0 && (
+                    <span class="-mt-1 truncate text-xs tabular-nums text-ink-muted">{formatReads(c.reads ?? 0)}</span>
+                  )}
                 </button>
               </li>
             ))}
@@ -526,6 +530,9 @@ export function LibraryPage({ services }: LibraryPageProps) {
                     >
                       <CoverImage book={{ title: c.book.title, normTitle: c.book.normTitle }} src={coverUrlOf(c.book)} />
                       <span class="line-clamp-2 text-fluid-sm font-medium">{c.book.title}</span>
+                      {(c.reads ?? 0) > 0 && (
+                        <span class="-mt-1 truncate text-xs tabular-nums text-ink-muted">{formatReads(c.reads ?? 0)}</span>
+                      )}
                     </button>
                   </li>
                 ))}
