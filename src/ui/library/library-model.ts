@@ -9,6 +9,8 @@ export interface CardModel {
   stale: boolean
   localOnly: boolean
   fraction?: number
+  /** Shown read count; undefined when the device never fetched counts. */
+  reads?: number
 }
 
 export interface CardFilters {
@@ -84,6 +86,7 @@ export function buildCards(
   files: FileMeta[],
   progress: Pick<Progress, 'bookId' | 'fraction' | 'deleted'>[],
   filters: CardFilters,
+  counts?: { shown?: Record<string, number>; rank?: Record<string, number> },
 ): CardModel[] {
   const fileById = new Map(files.map((x) => [x.bookId, x]))
   const cachedIds = new Set(fileById.keys())
@@ -105,6 +108,7 @@ export function buildCards(
         stale,
         localOnly: book.inDrive === 0,
         fraction: fractionById.get(book.id),
+        reads: counts?.shown === undefined ? undefined : (counts.shown[book.id] ?? 0),
       }
     })
     .filter((c) => c.cached || c.book.inDrive === 1)
