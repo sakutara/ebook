@@ -9,7 +9,7 @@ bucket_name = "tu-truyen"
 [[d1_databases]]
 binding = "COUNTS"
 database_name = "tu-truyen-counts"
-database_id = "REPLACE_WITH_ID_FROM_wrangler_d1_create"   # owner fills in after `wrangler d1 create`
+database_id = "d7df9a11-2f50-4875-8828-f85bf08f65a7"
 migrations_dir = "migrations"
 
 [vars]
