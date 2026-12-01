@@ -1,5 +1,7 @@
-// Pure request logic for the book Worker. No Cloudflare globals: the binding and the
+// Pure request logic for the book Worker. No Cloudflare globals: the bindings and the
 // edge cache are injected, so the same code runs under Vitest with in-memory fakes.
+
+import { countOnComplete, d1Counter, type D1Like } from './counter'
 
 export interface BucketObject {
   key: string
@@ -37,6 +39,8 @@ export interface Env {
   BOOKS: Bucket
   ADMIN_TOKEN: string
   ADMIN_ORIGINS: string
+  /** D1 read counter (optional: an unbound deploy keeps serving files). */
+  COUNTS?: D1Like
 }
 export interface EdgeCache {
   match(req: Request): Promise<Response | undefined>
@@ -70,6 +74,7 @@ export async function handle(
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       return textResponse(405, 'Method not allowed', { ...CORS_PUBLIC, Allow: PUBLIC_METHODS })
     }
+    if (key === 'counts.json') return countsGet(req, url, env, ctx, cache)
     return publicGet(req, url, key, env, ctx, cache)
   }
 
@@ -77,7 +82,7 @@ export async function handle(
 }
 
 function isPublicKey(key: string): boolean {
-  return key === 'catalog.json' || key.startsWith('books/')
+  return key === 'catalog.json' || key === 'counts.json' || key.startsWith('books/')
 }
 
 async function publicGet(
@@ -96,12 +101,69 @@ async function publicGet(
 
   if (cacheable) {
     const hit = await cache.match(req)
-    if (hit) return hit
+    if (hit) return countDownload(req, url, key, hit, env, ctx)
   }
 
   const res = await serveObject(req, url, key, env.BOOKS)
+  // Cache the uncounted response: the counting wrapper below must not reach the stored copy.
   if (cacheable && res.status === 200) ctx.waitUntil(cache.put(req, res.clone()))
+  return countDownload(req, url, key, res, env, ctx)
+}
+
+const EPUB_KEY = /^books\/([a-z0-9]+(?:-[a-z0-9]+)*)\/\1\.epub$/
+
+/**
+ * Counts a completed reader download: GET, `r=1`, the book's own EPUB, `200`, and `COUNTS`
+ * bound. The increment runs only when the body stream is read to the end; a D1 failure is
+ * swallowed so the download itself is never affected.
+ */
+function countDownload(
+  req: Request,
+  url: URL,
+  key: string,
+  res: Response,
+  env: Env,
+  ctx: { waitUntil(p: Promise<unknown>): void },
+): Response {
+  const match = EPUB_KEY.exec(key)
+  if (!match || !env.COUNTS || req.method !== 'GET' || url.searchParams.get('r') !== '1') return res
+  if (res.status !== 200 || res.body === null) return res
+  const slug = match[1]
+  const store = d1Counter(env.COUNTS)
+  const body = countOnComplete(res.body, () => {
+    ctx.waitUntil(store.increment(slug, Date.now()).catch(() => {}))
+  })
+  return new Response(body, res)
+}
+
+const COUNTS_CACHE_CONTROL = 'public, max-age=300'
+
+/** `GET /counts.json`: every book with n > 0 in one edge-cached document. */
+async function countsGet(
+  req: Request,
+  url: URL,
+  env: Env,
+  ctx: { waitUntil(p: Promise<unknown>): void },
+  cache: EdgeCache,
+): Promise<Response> {
+  if (!env.COUNTS) return countsUnavailable()
+  const cacheKey = new Request(`${url.origin}/counts.json`)
+  let res = await cache.match(cacheKey)
+  if (!res) {
+    try {
+      const counts = await d1Counter(env.COUNTS).all()
+      res = jsonResponse(200, { schema: 1, counts }, { ...CORS_PUBLIC, 'Cache-Control': COUNTS_CACHE_CONTROL })
+    } catch {
+      return countsUnavailable()
+    }
+    ctx.waitUntil(cache.put(cacheKey, res.clone()))
+  }
+  if (req.method === 'HEAD') return new Response(null, { status: res.status, headers: res.headers })
   return res
+}
+
+function countsUnavailable(): Response {
+  return textResponse(503, 'Counts unavailable', { ...CORS_PUBLIC, 'Cache-Control': 'no-store' })
 }
 
 async function serveObject(req: Request, url: URL, key: string, bucket: Bucket): Promise<Response> {
