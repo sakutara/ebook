@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Card shows the read count
-A card whose count is greater than 0 SHALL show "<N> lượt đọc" under the author line with "." as thousands separator (1234 → "1.234 lượt đọc"). A count of 0, or a device that never fetched counts, SHALL show no line and reserve no height.
+A card whose count is greater than 0 SHALL show "<N> lượt đọc" under the author line with "." as thousands separator (1234 → "1.234 lượt đọc"). A count of 0 SHALL show no line but keep the line's height reserved (equal card heights); a device that never fetched counts SHALL show no line and reserve no height.
 
 #### Scenario: library.read-count.format
 - **WHEN** a book has 1234 reads
@@ -9,7 +9,7 @@ A card whose count is greater than 0 SHALL show "<N> lượt đọc" under the a
 
 #### Scenario: library.read-count.zero
 - **WHEN** a book has 0 reads
-- **THEN** its card has no count line
+- **THEN** its card has no count line and the line height stays reserved
 
 #### Scenario: library.read-count.never-fetched
 - **WHEN** the device never fetched counts
