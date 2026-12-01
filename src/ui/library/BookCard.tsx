@@ -1,5 +1,6 @@
 import { Icon, IconButton } from '../icons/Icon'
 import { CoverImage } from './CoverImage'
+import { formatReads } from '../../domain/read-count'
 import type { CardModel } from './library-model'
 
 export interface BookCardProps {
@@ -23,7 +24,7 @@ const CORNER_PILL =
  * the same height: a two-line title and a one-line author.
  */
 export function BookCard({ card, online, coverUrl, progress, onOpen, onCancel }: BookCardProps) {
-  const { book, cached, stale, localOnly, fraction } = card
+  const { book, cached, stale, localOnly, fraction, reads } = card
   const pct = fraction === undefined ? undefined : Math.round(fraction * 100)
   const dim = !cached && !online
   const fetching = progress !== undefined
@@ -100,9 +101,15 @@ export function BookCard({ card, online, coverUrl, progress, onOpen, onCancel }:
 
       {/* Fixed height for two title lines plus the author line: rows of cards stay aligned,
           and the author sits right under the title whether it takes one line or two. */}
-      <div data-card-text class="flex min-h-[calc(2lh+1.375rem)] flex-col gap-0.5 text-fluid-base leading-snug">
+      <div
+        data-card-text
+        class={`flex flex-col gap-0.5 text-fluid-base leading-snug ${reads === undefined ? 'min-h-[calc(2lh+1.375rem)]' : 'min-h-[calc(2lh+2.5rem)]'}`}
+      >
         <h3 class="line-clamp-2 font-serif font-semibold text-ink">{book.title}</h3>
         {book.author !== '' && <p class="truncate text-fluid-sm text-ink-muted">{book.author}</p>}
+        {reads !== undefined && reads > 0 && (
+          <p class="truncate text-xs tabular-nums text-ink-muted">{formatReads(reads)}</p>
+        )}
       </div>
     </article>
   )

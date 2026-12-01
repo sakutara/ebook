@@ -218,3 +218,38 @@ describe('library.card.author', () => {
     expect(heading.parentElement).toHaveClass('min-h-[calc(2lh+1.375rem)]')
   })
 })
+
+describe('library.read-count.format / zero / never-fetched / layout', () => {
+  it('library.read-count.format: shows the formatted count under the author', () => {
+    renderCard({ card: model({ reads: 1234 }, { author: 'Tác giả' }) })
+    expect(screen.getByText('1.234 lượt đọc')).toBeTruthy()
+  })
+
+  it('library.read-count.zero: reads 0 shows no count line (device has counts, so the taller block)', () => {
+    const { container } = renderCard({ card: model({ reads: 0 }) })
+    expect(screen.queryByText(/lượt đọc/)).toBeNull()
+    expect(container.querySelector('[data-card-text]')?.className).toContain('min-h-[calc(2lh+2.5rem)]')
+  })
+
+  it('library.read-count.never-fetched: reads undefined shows no line and no reserved height', () => {
+    const { container } = renderCard({ card: model({ reads: undefined }) })
+    expect(screen.queryByText(/lượt đọc/)).toBeNull()
+    expect(container.querySelector('[data-card-text]')?.className).toContain('min-h-[calc(2lh+1.375rem)]')
+  })
+
+  it('library.read-count.layout.narrow: device with counts reserves the count line height', () => {
+    const { container } = renderCard({ card: model({ reads: 5 }) })
+    expect(container.querySelector('[data-card-text]')?.className).toContain('min-h-[calc(2lh+2.5rem)]')
+  })
+
+  it('library.read-count.layout.wide: count line uses the single-line muted tokens', () => {
+    renderCard({ card: model({ reads: 7 }) })
+    const line = screen.getByText('7 lượt đọc')
+    expect(line.className).toContain('text-xs')
+    expect(line.className).toContain('tabular-nums')
+    expect(line.className).toContain('text-ink-muted')
+    expect(line.className).toContain('truncate')
+    expect(line.getAttribute('role')).toBeNull()
+    expect(line.getAttribute('aria-live')).toBeNull()
+  })
+})

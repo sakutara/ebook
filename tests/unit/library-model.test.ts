@@ -234,3 +234,18 @@ describe('library visibility rule', () => {
     expect(cards.map((c) => c.book.id)).toEqual(['ok'])
   })
 })
+
+describe('library.read-count.zero / never-fetched', () => {
+  const books = [book('1', 'A'), book('2', 'B')]
+
+  it('library.read-count.zero: a count of 0 gives reads 0 (no line is shown)', () => {
+    const cards = buildCards(books, [], [], F(), { shown: { '1': 0 } })
+    expect(cards.find((c) => c.book.id === '1')?.reads).toBe(0)
+    expect(cards.find((c) => c.book.id === '2')?.reads).toBe(0)
+  })
+
+  it('library.read-count.never-fetched: no counts gives reads undefined on every card', () => {
+    const cards = buildCards(books, [], [], F())
+    expect(cards.every((c) => c.reads === undefined)).toBe(true)
+  })
+})
