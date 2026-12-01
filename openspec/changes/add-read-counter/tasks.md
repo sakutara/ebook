@@ -127,7 +127,7 @@ reader/resume e2e failures do not gate.
 
 ## 5. End to end
 
-- [ ] 5.1 E2E for counts, order, hot row, robots
+- [x] 5.1 E2E for counts, order, hot row, robots
   - Scenarios: library.read-count.layout.narrow, library.read-count.layout.wide, library.hot.filter, library.sort.reads, library.read-count.offline, library.read-count.download, library.read-count.unavailable, app-shell.robots, library.motion.M1
   - Files: tests/e2e/r2-mock.ts, tests/e2e/read-counter.spec.ts
   - Test: `npm run test:e2e -- tests/e2e/read-counter.spec.ts` then `git checkout -- docs` and remove new untracked `docs/assets/*`
