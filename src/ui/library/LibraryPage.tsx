@@ -192,11 +192,19 @@ export function LibraryPage({ services }: LibraryPageProps) {
     () => new Set(showContinue ? continueCards.map((c) => c.book.id) : []),
     [showContinue, continueCards],
   )
+  // "10 truyện hot nhất": the filtered books (before paging) ranked by the snapshot, minus the
+  // books already in "Đọc tiếp" so the row still gets up to 10 others.
+  const hotList = useMemo(
+    () => (loaded ? hotCards(cards.filter((c) => !continueIds.has(c.book.id)), rank) : []),
+    [loaded, cards, continueIds, rank],
+  )
+  // Books in the hot row are left out of every list below it.
+  const hotIds = useMemo(() => new Set(hotList.map((c) => c.book.id)), [hotList])
   // The recent rows must not empty the main list: if nothing would be left for it, the week row is
   // dropped (its books return to the list), and if it is still empty, the day row is dropped too.
   const { recent, mainCards } = useMemo(() => {
     const split = loaded && showRecentRows ? splitRecent(catalogCards, Date.now()) : { day: [], week: [] }
-    const unread = (list: CardModel[]) => list.filter((c) => !continueIds.has(c.book.id))
+    const unread = (list: CardModel[]) => list.filter((c) => !continueIds.has(c.book.id) && !hotIds.has(c.book.id))
     const day = unread(split.day)
     const week = unread(split.week)
     const without = (rows: CardModel[]) => {
@@ -208,13 +216,7 @@ export function LibraryPage({ services }: LibraryPageProps) {
     main = without(day)
     if (main.length > 0) return { recent: { day, week: [] }, mainCards: main }
     return { recent: { day: [], week: [] }, mainCards: without([]) }
-  }, [loaded, showRecentRows, catalogCards, cards, continueIds])
-  // "10 truyện hot nhất": the filtered books (before paging) ranked by the snapshot, minus the
-  // books already in "Đọc tiếp" so the row still gets up to 10 others.
-  const hotList = useMemo(
-    () => (loaded ? hotCards(cards.filter((c) => !continueIds.has(c.book.id)), rank) : []),
-    [loaded, cards, continueIds, rank],
-  )
+  }, [loaded, showRecentRows, catalogCards, cards, continueIds, hotIds])
   const paging = { resetKey: listKey, memory: listPages }
   const { visible, sentinelRef, hasMore } = useIncrementalList(mainCards, { ...paging, memoryId: 'main' })
   const dayList = useIncrementalList(recent.day, { ...paging, memoryId: 'recent-day', horizontal: true })
