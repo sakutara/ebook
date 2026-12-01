@@ -761,6 +761,32 @@ describe('library.layout (classes only)', () => {
     expect(aside).toHaveClass('max-xl:invisible')
   })
 
+  it('library.sort.reads.layout.narrow: the sort radiogroup lists three options in order, each radio fits on one line (px-2, whitespace-nowrap)', async () => {
+    await seed([book('1', 'Truyện 1')])
+    render(<LibraryPage services={makeServices({ config: true, source: true }) as any} />)
+    await screen.findByRole('article', { name: 'Truyện 1' })
+
+    const group = screen.getByRole('radiogroup', { name: 'Sắp xếp' })
+    const radios = within(group).getAllByRole('radio')
+    expect(radios.map((r) => r.textContent)).toEqual(['Mới nhất', 'A-Z', 'Đọc nhiều'])
+    for (const r of radios) {
+      expect(r).toHaveClass('px-2', 'whitespace-nowrap')
+      expect(r).not.toHaveClass('px-3')
+    }
+  })
+
+  it('library.sort.reads.layout.wide: choosing "Đọc nhiều" sets the sort to reads and checks it', async () => {
+    await seed([book('1', 'Truyện 1')])
+    render(<LibraryPage services={makeServices({ config: true, source: true }) as any} />)
+    await screen.findByRole('article', { name: 'Truyện 1' })
+
+    const group = screen.getByRole('radiogroup', { name: 'Sắp xếp' })
+    fireEvent.click(within(group).getByRole('radio', { name: 'Đọc nhiều' }))
+    expect(sort.value).toBe('reads')
+    expect(within(group).getByRole('radio', { name: 'Đọc nhiều' })).toHaveAttribute('aria-checked', 'true')
+    expect(within(group).getByRole('radio', { name: 'Mới nhất' })).toHaveAttribute('aria-checked', 'false')
+  })
+
   it('library.filter.counts: a genre count is a separate badge inside its chip', async () => {
     await seed([book('1', 'Truyện 1', { genres: ['Tiên hiệp'] }), book('2', 'Truyện 2', { genres: ['Tiên hiệp'] })])
     render(<LibraryPage services={makeServices({ config: true, source: true }) as any} />)

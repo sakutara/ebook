@@ -25,6 +25,7 @@ const FILTERS = [
 const SORTS = [
   { value: 'newest', label: 'Mới nhất' },
   { value: 'az', label: 'A-Z' },
+  { value: 'reads', label: 'Đọc nhiều' },
 ] as const
 
 const ROW =
@@ -119,7 +120,7 @@ export function FilterPanel(p: FilterPanelProps) {
                   onClick={() => {
                     sort.value = o.value
                   }}
-                  class={`inline-flex min-h-10 flex-1 cursor-pointer items-center justify-center rounded-full px-3 text-fluid-sm font-medium transition-colors duration-150 aria-checked:bg-accent aria-checked:text-on-accent aria-checked:shadow-sm ${sort.value === o.value ? '' : 'text-ink-muted hover:text-ink'}`}
+                  class={`inline-flex min-h-10 flex-1 cursor-pointer items-center justify-center whitespace-nowrap rounded-full px-2 text-fluid-sm font-medium transition-colors duration-150 aria-checked:bg-accent aria-checked:text-on-accent aria-checked:shadow-sm ${sort.value === o.value ? '' : 'text-ink-muted hover:text-ink'}`}
                 >
                   {o.label}
                 </button>
