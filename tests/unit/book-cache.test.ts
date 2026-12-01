@@ -15,6 +15,7 @@ import {
   type CacheDeps,
 } from '../../src/cache/book-cache'
 import { getProgress, saveProgress } from '../../src/progress/progress-repo'
+import { READ_COUNTS_KEY, shownCounts, type ReadCountsValue } from '../../src/catalog/read-counts'
 
 const NOW = 1_700_000_000_000
 const T = 1_600_000_000_000
@@ -78,15 +79,17 @@ interface FakeSourceOptions {
 
 interface FakeSourceState {
   calls: string[]
+  counts: boolean[]
   maxInFlight: number
 }
 
 /** Fake BookSource: serves a blob of the book's size for fetchBook; other methods are unused here. */
 function makeSource(opts: FakeSourceOptions = {}): { source: BookSource; state: FakeSourceState } {
-  const state: FakeSourceState = { calls: [], maxInFlight: 0 }
+  const state: FakeSourceState = { calls: [], counts: [], maxInFlight: 0 }
   let inFlight = 0
   const fetchBook: BookSource['fetchBook'] = async (b, o = {}) => {
     state.calls.push(b.id)
+    state.counts.push(o.count === true)
     inFlight++
     state.maxInFlight = Math.max(state.maxInFlight, inFlight)
     try {
@@ -399,5 +402,84 @@ describe('book-cache', () => {
     expect(stats.count).toBe(2)
     expect(stats.bytes).toBe(35)
     expect(stats).not.toHaveProperty('coversBytes')
+  })
+
+  describe('book-cache read counts', () => {
+    async function readCounts(): Promise<ReadCountsValue | undefined> {
+      return (await db.settings.get(READ_COUNTS_KEY))?.value as ReadCountsValue | undefined
+    }
+
+    it('catalog.count.user-download: a user download of an uncached book is requested with count and bumps the count', async () => {
+      await seedBook(book('a'))
+      const { source, state } = makeSource()
+
+      await getBookFile(makeDeps(source), 'a')
+
+      expect(state.counts).toEqual([true])
+      expect((await readCounts())?.bumps.a?.n).toBe(1)
+    })
+
+    it('catalog.count.background-refresh: refreshStale downloads without count and makes no bump', async () => {
+      await seedBook(book('a', { md5: 'm2', modifiedTime: T + HOUR }))
+      await seedFile('a', 'm1', T)
+      const { source, state } = makeSource()
+
+      await refreshStale(makeDeps(source))
+
+      expect(state.calls).toEqual(['a'])
+      expect(state.counts).toEqual([false])
+      expect(await readCounts()).toBeUndefined()
+    })
+
+    it('catalog.count.cancel: an aborted download makes no bump', async () => {
+      await seedBook(book('a'))
+      const { source } = makeSource({ hang: true })
+      const ctrl = new AbortController()
+
+      const pending = getBookFile(makeDeps(source), 'a', { signal: ctrl.signal }).catch((e: unknown) => e)
+      ctrl.abort()
+      await pending
+
+      expect(await readCounts()).toBeUndefined()
+    })
+
+    it('catalog.count.offline: a failed download makes no bump and cached books still open', async () => {
+      await seedBook(book('a'))
+      await seedBook(book('b'))
+      await seedFile('b')
+      const { source } = makeSource({ fail: (id) => (id === 'a' ? new Error('net down') : undefined) })
+
+      const err = await getBookFile(makeDeps(source), 'a').catch((e: unknown) => e)
+      const cached = await getBookFile(makeDeps(source, { online: () => false }), 'b')
+
+      expect((err as CacheError).kind).toBe('network')
+      expect(cached.usedOld).toBe(false)
+      expect(await readCounts()).toBeUndefined()
+    })
+
+    it('catalog.count.resync: downloading the same book again after its cache was removed counts a new download', async () => {
+      await seedBook(book('a'))
+      const { source } = makeSource()
+
+      await getBookFile(makeDeps(source), 'a')
+      await deleteCache(db, 'a')
+      await getBookFile(makeDeps(source), 'a')
+
+      expect((await readCounts())?.bumps.a?.n).toBe(2)
+    })
+
+    it('library.read-count.download: after a counted download the shown count for the book is one higher', async () => {
+      await seedBook(book('a'))
+      await db.settings.put({
+        key: READ_COUNTS_KEY,
+        value: { fetchedAt: NOW, counts: { a: 4 }, bumps: {} } satisfies ReadCountsValue,
+        updatedAt: NOW,
+      })
+      const { source } = makeSource()
+
+      await getBookFile(makeDeps(source), 'a')
+
+      expect(shownCounts((await readCounts()) as ReadCountsValue, Date.now())?.a).toBe(5)
+    })
   })
 })

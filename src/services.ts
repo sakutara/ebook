@@ -2,6 +2,7 @@ import { db as defaultDb, type AppDB } from './db/db'
 import { getR2Config, type R2Config } from './config'
 import { createCatalogSync } from './catalog/catalog-sync'
 import { refreshStale, type CacheDeps } from './cache/book-cache'
+import { refreshReadCounts } from './catalog/read-counts'
 import { createR2Source, type BookSource } from './source/r2-source'
 
 export interface Services {
@@ -19,7 +20,10 @@ export function createServices(db: AppDB = defaultDb): Services {
   const catalogSync = createCatalogSync({
     db,
     source,
-    onSynced: () => void refreshStale(cacheDeps),
+    onSynced: () => {
+      void refreshStale(cacheDeps)
+      void refreshReadCounts({ db, source })
+    },
   })
   return { db, config, source, catalogSync, cacheDeps }
 }

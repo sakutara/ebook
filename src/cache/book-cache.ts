@@ -1,6 +1,7 @@
 import type { AppDB, Book, BookFile } from '../db/db'
 import { SourceError, type BookSource } from '../source/r2-source'
 import { requestPersistence } from '../data/backup'
+import { bumpReadCount } from '../catalog/read-counts'
 
 export type CacheErrorKind = 'offline' | 'network' | 'quota' | 'not-found'
 
@@ -95,16 +96,29 @@ async function download(
   source: BookSource,
   book: Book,
   opts: { onProgress?: (pct: number | null) => void; signal?: AbortSignal } = {},
+  count: boolean,
 ): Promise<BookFile> {
   let blob: Blob
   try {
-    blob = await source.fetchBook(book, { onProgress: opts.onProgress, signal: opts.signal })
+    blob = await source.fetchBook(book, { onProgress: opts.onProgress, signal: opts.signal, count })
   } catch (e) {
     if (isAbortError(e)) throw e
     if (e instanceof SourceError && e.kind === 'not-found') throw new CacheError('not-found')
     throw new CacheError('network')
   }
   return storeBookFile(deps, book, blob)
+}
+
+/** Stores a user-started download and records its local read-count bump once stored. */
+async function downloadCounted(
+  deps: CacheDeps,
+  source: BookSource,
+  book: Book,
+  opts: { onProgress?: (pct: number | null) => void; signal?: AbortSignal } = {},
+): Promise<BookFile> {
+  const stored = await download(deps, source, book, opts, true)
+  await bumpReadCount(deps.db, book.id)
+  return stored
 }
 
 export async function getBookFile(
@@ -127,7 +141,7 @@ export async function getBookFile(
     if (!book || !isStale(book, file)) return hit(file, false)
     if (online() && source) {
       try {
-        const fresh = await download(deps, source, book, opts)
+        const fresh = await downloadCounted(deps, source, book, opts)
         return { blob: fresh.blob, md5: fresh.md5, usedOld: false }
       } catch {
         // Fall through: keep serving the old copy.
@@ -138,7 +152,7 @@ export async function getBookFile(
 
   if (!online() || !source) throw new CacheError('offline')
   if (!book) throw new CacheError('not-found')
-  const stored = await download(deps, source, book, opts)
+  const stored = await downloadCounted(deps, source, book, opts)
   return { blob: stored.blob, md5: stored.md5, usedOld: false }
 }
 
@@ -172,7 +186,7 @@ async function runRefresh(deps: CacheDeps): Promise<void> {
     const book = await deps.db.books.get(id)
     if (!book) continue
     try {
-      await download(deps, source, book)
+      await download(deps, source, book, {}, false)
     } catch (e) {
       console.warn(`book-cache: refresh failed for ${id}`, e)
     }
