@@ -16,7 +16,8 @@ import { removeSavedCopy } from '../cache-actions'
 import { BookCard } from './BookCard'
 import { BookSheet } from './BookSheet'
 import { CoverImage } from './CoverImage'
-import { authorOptions, buildCards, genreOptions, splitRecent, type CardModel } from './library-model'
+import { HotRow } from './HotRow'
+import { authorOptions, buildCards, genreOptions, hotCards, splitRecent, type CardModel } from './library-model'
 import { author, clearFilters, filter, genre, listPages, query, sort } from './library-state'
 import { FilterPanel } from './FilterPanel'
 import { SearchBar } from './SearchBar'
@@ -135,6 +136,28 @@ export function LibraryPage({ services }: LibraryPageProps) {
   const s = sort.value
   const online = syncStatus.value.online
   const status = catalogStatus.value
+  // A new search, filter or order reloads every list from its first page.
+  const listKey = JSON.stringify([q, f, g, a, s])
+
+  // Rank snapshot: the order of the "reads" list and the hot row. Taken on mount, on a new listKey,
+  // when a refresh-button sync resolves, and when there is none yet and counts arrive. Live numbers
+  // (`shown`) only change the text, never the order.
+  const latestShown = useRef(shown)
+  latestShown.current = shown
+  const [rank, setRank] = useState<Record<string, number> | undefined>(undefined)
+  useLayoutEffect(() => {
+    setRank(latestShown.current)
+  }, [listKey])
+  useEffect(() => {
+    if (rank === undefined && shown !== undefined) setRank(shown)
+  }, [rank, shown])
+  // The live query may not have re-run yet when a sync resolves, so the stored counts are read directly.
+  const takeSnapshot = () =>
+    void db.settings.get(READ_COUNTS_KEY).then(
+      (row) => setRank(shownCounts(row?.value as ReadCountsValue | undefined, Date.now())),
+      () => setRank(latestShown.current),
+    )
+  const storedReads = useMemo(() => shown !== undefined && Object.values(shown).some((n) => n > 0), [shown])
 
   // Nothing is listed until all three queries have delivered, so no card renders without its badges.
   const catalogCards = useMemo(
@@ -147,9 +170,9 @@ export function LibraryPage({ services }: LibraryPageProps) {
   const cards = useMemo(
     () =>
       loaded
-        ? buildCards(books ?? [], files ?? [], progress ?? [], { q, saved: f === 'saved', genre: g, author: a, sort: s }, { shown })
+        ? buildCards(books ?? [], files ?? [], progress ?? [], { q, saved: f === 'saved', genre: g, author: a, sort: s }, { shown, rank })
         : [],
-    [loaded, books, files, progress, shown, q, f, g, a, s],
+    [loaded, books, files, progress, shown, rank, q, f, g, a, s],
   )
   // "Truyện mới" rows only show on the plain library view; searching or filtering lists every match below.
   const showRecentRows = q === '' && g === '' && a === '' && f === 'all'
@@ -185,8 +208,8 @@ export function LibraryPage({ services }: LibraryPageProps) {
     if (main.length > 0) return { recent: { day, week: [] }, mainCards: main }
     return { recent: { day: [], week: [] }, mainCards: without([]) }
   }, [loaded, showRecentRows, catalogCards, cards, continueIds])
-  // A new search, filter or order reloads every list from its first page.
-  const listKey = JSON.stringify([q, f, g, a, s])
+  // "10 truyện hot nhất": the filtered books (before paging) ranked by the snapshot.
+  const hotList = useMemo(() => (loaded ? hotCards(cards, rank) : []), [loaded, cards, rank])
   const paging = { resetKey: listKey, memory: listPages }
   const { visible, sentinelRef, hasMore } = useIncrementalList(mainCards, { ...paging, memoryId: 'main' })
   const dayList = useIncrementalList(recent.day, { ...paging, memoryId: 'recent-day', horizontal: true })
@@ -390,7 +413,7 @@ export function LibraryPage({ services }: LibraryPageProps) {
               label={status.state === 'error' ? 'Thử lại' : 'Làm mới'}
               disabled={syncing}
               class={syncing ? '[&_svg]:animate-spin motion-reduce:[&_svg]:animate-none' : ''}
-              onClick={() => void catalogSync.sync({ force: true })}
+              onClick={() => void catalogSync.sync({ force: true }).then(() => takeSnapshot())}
             />
           )}
           <span class="relative xl:hidden">
@@ -472,6 +495,13 @@ export function LibraryPage({ services }: LibraryPageProps) {
           </ul>
         </section>
       )}
+
+      <HotRow
+        cards={hotList}
+        onOpen={(c) => setSheetId(c.book.id)}
+        coverUrlOf={coverUrlOf}
+        loading={!loaded && storedReads}
+      />
 
       {recentRows.map(
         ({ id, title, total, list }) =>

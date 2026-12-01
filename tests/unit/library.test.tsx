@@ -1128,3 +1128,144 @@ describe('library.read-count (page)', () => {
     await waitFor(() => expect(within(card('Bản a')).getByText('11 lượt đọc')).toBeInTheDocument())
   })
 })
+
+describe('library.hot (page)', () => {
+  const countsRow = (counts: Record<string, number>, fetchedAt = 1) => ({
+    key: READ_COUNTS_KEY,
+    value: { fetchedAt, counts, bumps: {} } satisfies ReadCountsValue,
+    updatedAt: 1,
+  })
+  const hot = () => screen.queryByRole('region', { name: '10 truyện hot nhất' })
+  const hotItems = () => within(hot()!).queryAllByRole('button')
+  const hotNames = () => hotItems().map((b) => b.getAttribute('aria-label'))
+  const articleNames = () => screen.getAllByRole('article').map((a) => a.getAttribute('aria-label'))
+  const DAY = 24 * 60 * 60 * 1000
+
+  it('library.hot.position: the row sits between "Đọc tiếp" and the recent rows', async () => {
+    const now = Date.now()
+    await seed(
+      [
+        book('a', 'Bản a', { modifiedTime: now - 1000 }),
+        book('b', 'Bản b', { modifiedTime: now - 2000 }),
+        book('c', 'Bản c', { modifiedTime: now - 3 * DAY }),
+        book('d', 'Bản d', { modifiedTime: 100 }),
+      ],
+      [file('a'), file('b'), file('c', 'md5-c', now - 3 * DAY), file('d')],
+      [progressRow('c', 0.5)],
+    )
+    await db.settings.put(countsRow({ a: 5, b: 3 }))
+    render(<LibraryPage services={makeServices({ config: true, source: true }) as any} />)
+    await waitFor(() => expect(hotItems()).toHaveLength(2))
+    await screen.findByRole('region', { name: /Truyện mới trong ngày/ })
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
+    const at = (prefix: string) => headings.findIndex((t) => t?.startsWith(prefix))
+    expect(at('Đọc tiếp')).toBeGreaterThanOrEqual(0)
+    expect(at('10 truyện hot nhất')).toBeGreaterThan(at('Đọc tiếp'))
+    expect(at('Truyện mới trong ngày')).toBeGreaterThan(at('10 truyện hot nhất'))
+  })
+
+  it('library.hot.top10: 12 books with counts show the 10 highest, #1 first', async () => {
+    const books = Array.from({ length: 12 }, (_, i) => book(`b${i}`, `Bản ${String(i).padStart(2, '0')}`))
+    await seed(books, books.map((b) => file(b.id)))
+    await db.settings.put(countsRow(Object.fromEntries(books.map((b, i) => [b.id, i + 1]))))
+    render(<LibraryPage services={makeServices({ config: true, source: true }) as any} />)
+    await waitFor(() => expect(hotItems()).toHaveLength(10))
+    expect(hotNames()[0]).toBe('Hạng 1: Bản 11, 12 lượt đọc')
+    expect(hotNames()[9]).toBe('Hạng 10: Bản 02, 3 lượt đọc')
+  })
+
+  it('library.hot.filter: with "Đã lưu" the row lists only the filtered books by count, totals unchanged', async () => {
+    await seed([book('a', 'Bản a'), book('b', 'Bản b'), book('c', 'Bản c')], [file('a'), file('b')])
+    await db.settings.put(countsRow({ a: 1, b: 9, c: 100 }))
+    filter.value = 'saved'
+    render(<LibraryPage services={makeServices({ config: true, source: true }) as any} />)
+    await waitFor(() => expect(hotItems()).toHaveLength(2))
+    expect(hotNames()).toEqual(['Hạng 1: Bản b, 9 lượt đọc', 'Hạng 2: Bản a, 1 lượt đọc'])
+  })
+
+  it('library.hot.empty: no filtered book with a count → the row is not rendered', async () => {
+    await seed([book('a', 'Bản a')], [file('a')])
+    await db.settings.put(countsRow({ a: 0 }))
+    render(<LibraryPage services={makeServices({ config: true, source: true }) as any} />)
+    await screen.findByRole('article', { name: 'Bản a' })
+    expect(hot()).toBeNull()
+  })
+
+  it('library.hot.loading: Dexie queries pending with stored counts → a 4-item skeleton under the heading', async () => {
+    await seed([book('a', 'Bản a')], [file('a')])
+    await db.settings.put(countsRow({ a: 3 }))
+    vi.spyOn(db.bookFiles, 'toArray').mockReturnValue(new Promise(() => {}))
+    render(<LibraryPage services={makeServices({ config: true, source: true }) as any} />)
+    await waitFor(() => expect(hot()).not.toBeNull())
+    expect(hot()!.querySelectorAll('li')).toHaveLength(4)
+    expect(hotItems()).toHaveLength(0)
+  })
+
+  it('library.hot.offline: offline with stored counts the row shows from the stored counts', async () => {
+    syncStatus.value = { ...syncStatus.value, online: false }
+    await seed([book('a', 'Bản a'), book('b', 'Bản b')], [file('a'), file('b')])
+    await db.settings.put(countsRow({ b: 7 }))
+    render(<LibraryPage services={makeServices({ config: false, source: false }) as any} />)
+    await waitFor(() => expect(hotNames()).toEqual(['Hạng 1: Bản b, 7 lượt đọc']))
+  })
+
+  it('library.hot.no-reshuffle: a background counts update changes numbers in place, not the order', async () => {
+    await seed([book('a', 'Bản a'), book('b', 'Bản b')], [file('a'), file('b')])
+    await db.settings.put(countsRow({ a: 10, b: 5 }))
+    render(<LibraryPage services={makeServices({ config: true, source: true }) as any} />)
+    await waitFor(() => expect(hotNames()).toEqual(['Hạng 1: Bản a, 10 lượt đọc', 'Hạng 2: Bản b, 5 lượt đọc']))
+    await db.settings.put(countsRow({ a: 10, b: 50 }, 2))
+    await waitFor(() => expect(within(hot()!).getByText('50 lượt đọc')).toBeInTheDocument())
+    expect(hotItems().map((b) => b.getAttribute('data-book-id'))).toEqual(['a', 'b'])
+  })
+
+  it('library.motion.M2: a background count change swaps the card text in place and keeps the "reads" order', async () => {
+    sort.value = 'reads'
+    await seed([book('a', 'Bản a'), book('b', 'Bản b')], [file('a'), file('b')])
+    await db.settings.put(countsRow({ a: 5, b: 9 }))
+    render(<LibraryPage services={makeServices({ config: true, source: true }) as any} />)
+    await waitFor(() => expect(articleNames()).toEqual(['Bản b', 'Bản a']))
+    await db.settings.put(countsRow({ a: 500, b: 9 }, 2))
+    await waitFor(() => expect(within(card('Bản a')).getByText('500 lượt đọc')).toBeInTheDocument())
+    expect(articleNames()).toEqual(['Bản b', 'Bản a'])
+  })
+
+  it('library.sort.reads: "Đọc nhiều" orders the main list by count, ties newest first', async () => {
+    sort.value = 'reads'
+    await seed(
+      [book('a', 'Bản a', { modifiedTime: 100 }), book('b', 'Bản b', { modifiedTime: 200 }), book('c', 'Bản c', { modifiedTime: 300 })],
+      [file('a'), file('b'), file('c')],
+    )
+    await db.settings.put(countsRow({ a: 4, b: 4, c: 1 }))
+    render(<LibraryPage services={makeServices({ config: true, source: true }) as any} />)
+    await waitFor(() => expect(articleNames()).toEqual(['Bản b', 'Bản a', 'Bản c']))
+  })
+
+  it('library.motion.M2.1: a new order re-sorts the grid and the hot row from a fresh snapshot', async () => {
+    await seed([book('a', 'Bản a', { modifiedTime: 100 }), book('b', 'Bản b', { modifiedTime: 300 })], [file('a'), file('b')])
+    await db.settings.put(countsRow({ a: 5, b: 1 }))
+    render(<LibraryPage services={makeServices({ config: true, source: true }) as any} />)
+    await waitFor(() => expect(articleNames()).toEqual(['Bản b', 'Bản a']))
+    expect(hotNames()[0]).toBe('Hạng 1: Bản a, 5 lượt đọc')
+    act(() => {
+      sort.value = 'reads'
+    })
+    await waitFor(() => expect(articleNames()).toEqual(['Bản a', 'Bản b']))
+    expect(hotNames()).toEqual(['Hạng 1: Bản a, 5 lượt đọc', 'Hạng 2: Bản b, 1 lượt đọc'])
+  })
+
+  it('library.motion.M2.1: the refresh-button sync takes a new snapshot after it resolves', async () => {
+    sort.value = 'reads'
+    await seed([book('a', 'Bản a'), book('b', 'Bản b')], [file('a'), file('b')])
+    await db.settings.put(countsRow({ a: 5, b: 1 }))
+    const services = makeServices({ config: true, source: true }) as any
+    services.catalogSync.sync = vi.fn(async () => {
+      await db.settings.put(countsRow({ a: 5, b: 80 }, 2))
+    })
+    render(<LibraryPage services={services} />)
+    await waitFor(() => expect(articleNames()).toEqual(['Bản a', 'Bản b']))
+    fireEvent.click(screen.getByRole('button', { name: 'Làm mới' }))
+    await waitFor(() => expect(articleNames()).toEqual(['Bản b', 'Bản a']))
+    expect(hotNames()[0]).toBe('Hạng 1: Bản b, 80 lượt đọc')
+  })
+})
