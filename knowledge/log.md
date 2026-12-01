@@ -37,3 +37,6 @@
 
 ## 2026-11-28 — Recent rows never empty the main list
 - If "Truyện mới trong ngày" / "trong tuần" would leave "Tất cả truyện" empty, the week row is dropped first, then the day row; their books are listed in the main list, newest upload first. Books in "Đọc tiếp" do not count towards the main list.
+
+## 2026-12-01 — Library pages of 50
+- Day, week and "Tất cả truyện" lists load 50 books, then 50 more on scroll; "Tất cả truyện" shows its total. Search, filter and order changes reload from the first 50 ([Library grid](/ui/library.md), decision [0005](/decisions/0005-full-catalog-local-search.md)).

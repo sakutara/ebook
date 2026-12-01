@@ -217,3 +217,33 @@ test('library.filter.genre: a genre chip filters the grid and shows its count; t
   await expect(page.getByRole('article')).toHaveCount(optionCount)
   await expect(card(page)).toHaveCount(0)
 })
+
+test('library.paging: rows and the main grid load 50 more on real scrolling, and a new order reloads 50', async ({ page, context }) => {
+  const at = (age: number) => new Date(Date.now() - age).toISOString()
+  const DAY = 24 * 60 * 60 * 1000
+  const books = makeLibrary(199).map((b, i) => ({ ...b, updatedAt: at(i < 70 ? 60_000 : 30 * DAY) }))
+  await mockR2(context, { books })
+  await page.goto('./')
+
+  const cards = page.locator('article')
+  const row = page.getByRole('region', { name: 'Truyện mới trong ngày (70)' })
+  const rowItems = row.locator('[data-recent-item]')
+  await expect(page.getByRole('heading', { name: 'Tất cả truyện (130)' })).toBeVisible()
+  await expect(cards).toHaveCount(50)
+  await expect(rowItems).toHaveCount(50)
+
+  await row.locator('ul').evaluate((el) => el.scrollTo({ left: el.scrollWidth }))
+  await expect(rowItems).toHaveCount(70)
+  await expect(cards).toHaveCount(50)
+
+  const toBottom = () => page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  await toBottom()
+  await expect(cards).toHaveCount(100)
+  await toBottom()
+  await expect(cards).toHaveCount(130)
+
+  await openFilters(page)
+  await page.getByRole('radio', { name: 'A-Z' }).click()
+  await expect(cards).toHaveCount(50)
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+})

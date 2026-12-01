@@ -5,8 +5,9 @@ import { AppDB, type Book, type Progress } from '../../src/db/db'
 import { normalize } from '../../src/domain/title'
 import { catalogStatus } from '../../src/catalog/catalog-sync'
 import { syncStatus } from '../../src/sync/sync-engine'
+import { ioInstances, triggerIntersect } from '../setup'
 import { Icon } from '../../src/ui/icons/Icon'
-import { query, filter, genre, author, sort } from '../../src/ui/library/library-state'
+import { query, filter, genre, author, sort, listPages } from '../../src/ui/library/library-state'
 import { LibraryPage } from '../../src/ui/library/LibraryPage'
 import { SearchBar } from '../../src/ui/library/SearchBar'
 import { toast } from '../../src/ui/toast-store'
@@ -21,6 +22,8 @@ beforeEach(() => {
   filter.value = 'all'
   genre.value = ''
   author.value = ''
+  sort.value = 'newest'
+  listPages.clear()
   toast.value = null
   catalogStatus.value = { state: 'idle' }
   syncStatus.value = { ...syncStatus.value, online: true }
@@ -956,3 +959,95 @@ describe('app-shell.icons.icon-only (library part)', () => {
   })
 })
 
+
+describe('library.paging', () => {
+  const DAY = 24 * 60 * 60 * 1000
+  const many = (prefix: string, n: number, age: number, over: Partial<Book> = {}) => {
+    const now = Date.now()
+    return Array.from({ length: n }, (_, i) => {
+      const id = `${prefix}${String(i).padStart(3, '0')}`
+      return book(id, `Bản ${id}`, { modifiedTime: now - age - i, ...over })
+    })
+  }
+  const articles = () => screen.queryAllByRole('article').length
+  const row = (name: RegExp) => screen.getByRole('region', { name })
+  const rowItems = (name: RegExp) => row(name).querySelectorAll('[data-recent-item]').length
+  /** Intersects every observed sentinel inside `scope` (default: the main grid's, outside any region). */
+  const loadMore = (scope?: HTMLElement) =>
+    act(() => {
+      const els = ioInstances.flatMap((i) => [...i.els])
+      for (const el of els) {
+        if (scope ? scope.contains(el) : !el.closest('section[aria-labelledby]')) triggerIntersect(el)
+      }
+    })
+  const show = async (books: Book[]) => {
+    await seed(books)
+    const view = render(<LibraryPage services={makeServices({ config: true, source: true }) as any} />)
+    await waitFor(() => expect(articles()).toBeGreaterThan(0))
+    return view
+  }
+
+  it('library.paging.main: the main list loads 50, then 50 more, and the heading shows the total', async () => {
+    await show(many('o', 120, 30 * DAY))
+    expect(articles()).toBe(50)
+    expect(screen.getByRole('heading', { name: 'Tất cả truyện (120)' })).toBeInTheDocument()
+    loadMore()
+    expect(articles()).toBe(100)
+    loadMore()
+    expect(articles()).toBe(120)
+    expect(screen.getByRole('heading', { name: 'Tất cả truyện (120)' })).toBeInTheDocument()
+  })
+
+  it('library.paging.recent: the day and week rows each load 50 at a time and show their totals', async () => {
+    await show([...many('d', 60, 1000), ...many('w', 110, 2 * DAY), ...many('o', 1, 30 * DAY)])
+    expect(rowItems(/^Truyện mới trong ngày \(60\)/)).toBe(50)
+    expect(rowItems(/^Truyện mới trong tuần \(110\)/)).toBe(50)
+    loadMore(row(/^Truyện mới trong tuần/))
+    expect(rowItems(/^Truyện mới trong tuần/)).toBe(100)
+    expect(rowItems(/^Truyện mới trong ngày/)).toBe(50)
+    loadMore(row(/^Truyện mới trong ngày/))
+    expect(rowItems(/^Truyện mới trong ngày/)).toBe(60)
+  })
+
+  it('library.paging.reset: changing the order reloads the first 50 in the new order', async () => {
+    await show(many('o', 120, 30 * DAY))
+    loadMore()
+    expect(articles()).toBe(100)
+    fireEvent.click(screen.getByRole('radio', { name: 'A-Z' }))
+    expect(articles()).toBe(50)
+    fireEvent.click(screen.getByRole('radio', { name: 'Mới nhất' }))
+    expect(articles()).toBe(50)
+    expect(window.scrollTo).toHaveBeenCalledWith(0, 0)
+  })
+
+  it('library.paging.filter: filters and search match the whole catalog and counts are totals', async () => {
+    await show([
+      ...many('o', 70, 30 * DAY, { genres: ['Huyền huyễn'] }),
+      ...many('t', 60, 60 * DAY, { genres: ['Tiên hiệp'], author: 'Nhĩ Căn', normAuthor: 'nhi can' }),
+    ])
+    // Every "t" book sits beyond the first page, yet the chip counts all of them.
+    expect(screen.getByRole('radio', { name: 'Tiên hiệp 60' })).toBeInTheDocument()
+    loadMore()
+    fireEvent.click(screen.getByRole('radio', { name: 'Tiên hiệp 60' }))
+    expect(articles()).toBe(50)
+    expect(screen.getByText('60 truyện phù hợp')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Xem 60 truyện' })).toBeInTheDocument()
+    loadMore()
+    expect(articles()).toBe(60)
+
+    act(() => {
+      genre.value = ''
+      query.value = 'ban t0'
+    })
+    expect(articles()).toBe(50)
+    expect(screen.getByText('60 truyện phù hợp')).toBeInTheDocument()
+  })
+
+  it('library.paging.restore: loaded pages survive leaving the library and coming back', async () => {
+    const view = await show(many('o', 120, 30 * DAY))
+    loadMore()
+    view.unmount()
+    render(<LibraryPage services={makeServices({ config: true, source: true }) as any} />)
+    await waitFor(() => expect(articles()).toBe(100))
+  })
+})

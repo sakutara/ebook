@@ -16,7 +16,7 @@ import { BookCard } from './BookCard'
 import { BookSheet } from './BookSheet'
 import { CoverImage } from './CoverImage'
 import { authorOptions, buildCards, genreOptions, splitRecent, type CardModel } from './library-model'
-import { author, clearFilters, filter, genre, query, sort } from './library-state'
+import { author, clearFilters, filter, genre, listPages, query, sort } from './library-state'
 import { FilterPanel } from './FilterPanel'
 import { SearchBar } from './SearchBar'
 import { useIncrementalList } from './useIncrementalList'
@@ -177,7 +177,24 @@ export function LibraryPage({ services }: LibraryPageProps) {
     if (main.length > 0) return { recent: { day, week: [] }, mainCards: main }
     return { recent: { day: [], week: [] }, mainCards: without([]) }
   }, [loaded, showRecentRows, catalogCards, cards, continueIds])
-  const { visible, sentinelRef, hasMore } = useIncrementalList(mainCards, 40, '600px')
+  // A new search, filter or order reloads every list from its first page.
+  const listKey = JSON.stringify([q, f, g, a, s])
+  const paging = { resetKey: listKey, memory: listPages }
+  const { visible, sentinelRef, hasMore } = useIncrementalList(mainCards, { ...paging, memoryId: 'main' })
+  const dayList = useIncrementalList(recent.day, { ...paging, memoryId: 'recent-day', horizontal: true })
+  const weekList = useIncrementalList(recent.week, { ...paging, memoryId: 'recent-week', horizontal: true })
+  const recentRows = [
+    { id: 'recent-day', title: 'Truyện mới trong ngày', total: recent.day.length, list: dayList },
+    { id: 'recent-week', title: 'Truyện mới trong tuần', total: recent.week.length, list: weekList },
+  ]
+
+  // The reloaded list is read from the top. Skipped on mount, where the saved position is restored.
+  const shownKey = useRef(listKey)
+  useLayoutEffect(() => {
+    if (shownKey.current === listKey) return
+    shownKey.current = listKey
+    window.scrollTo(0, 0)
+  }, [listKey])
 
   const cachedIds = useMemo(() => new Set((files ?? []).map((x) => x.bookId)), [files])
   const genres = useMemo(() => genreOptions(books ?? [], cachedIds), [books, cachedIds])
@@ -448,15 +465,15 @@ export function LibraryPage({ services }: LibraryPageProps) {
         </section>
       )}
 
-      {([['recent-day', 'Truyện mới trong ngày', recent.day], ['recent-week', 'Truyện mới trong tuần', recent.week]] as const).map(
-        ([id, title, list]) =>
-          list.length > 0 && (
+      {recentRows.map(
+        ({ id, title, total, list }) =>
+          total > 0 && (
             <section key={id} aria-labelledby={`${id}-heading`} class="flex flex-col gap-2">
               <h2 id={`${id}-heading`} class="text-fluid-lg font-semibold">
-                {`${title} (${list.length})`}
+                {`${title} (${total})`}
               </h2>
               <ul class="-mx-gutter flex snap-x gap-3 overflow-x-auto px-gutter pb-1 [scrollbar-width:thin]">
-                {list.map((c) => (
+                {list.visible.map((c) => (
                   <li key={c.book.id} class="w-28 shrink-0 snap-start sm:w-32" data-recent-item>
                     <button
                       type="button"
@@ -470,13 +487,14 @@ export function LibraryPage({ services }: LibraryPageProps) {
                     </button>
                   </li>
                 ))}
+                {list.hasMore && <li ref={list.sentinelRef} aria-hidden="true" class="w-px shrink-0" />}
               </ul>
             </section>
           ),
       )}
 
-      {mainCards.length > 0 && (showContinue || recent.day.length > 0 || recent.week.length > 0) && (
-        <h2 class="-mb-1 text-fluid-lg font-semibold">Tất cả truyện</h2>
+      {showRecentRows && mainCards.length > 0 && (
+        <h2 class="-mb-1 text-fluid-lg font-semibold">{`Tất cả truyện (${mainCards.length})`}</h2>
       )}
 
       {(!loaded || (catalogCards.length === 0 && syncing)) && (

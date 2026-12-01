@@ -1,13 +1,18 @@
 ## MODIFIED Requirements
 
 ### Requirement: Cover grid with lazy rendering
-The library SHALL always show books as a grid of cards (there is no list layout and no layout toggle) sorted by `normTitle`, each card with cover, title (2 lines max), author (1 line, omitted when empty), badges and actions; it SHALL render 40 cards first and 40 more each time a sentinel after the last card comes within 600 px of the viewport.
+The library SHALL always show books as a grid of cards (there is no list layout and no layout toggle) sorted by `normTitle`, each card with cover, title (2 lines max), author (1 line, omitted when empty), badges and actions; it SHALL render 50 cards first and 50 more each time a sentinel after the last card comes within 600 px of the viewport. The "Truyện mới trong ngày" and "Truyện mới trong tuần" rows SHALL load the same way, 50 at a time as the row is scrolled sideways. Section headings ("Truyện mới …", "Tất cả truyện") and filter counts SHALL show totals, not the number loaded. Changing the search text, a filter or the order SHALL apply it to the whole catalog and restart every list at its first 50; new data alone and returning from the reader SHALL keep the loaded pages.
 
 #### Scenario: library.grid.incremental
 - **GIVEN** the catalog holds 130 books
 - **WHEN** the library opens
-- **THEN** 40 cards are rendered
-- **AND** after scrolling to the sentinel 80 cards are rendered, then 120, then 130
+- **THEN** 50 cards are rendered and the heading reads "Tất cả truyện (130)"
+- **AND** after scrolling to the sentinel 100 cards are rendered, then 130
+
+#### Scenario: library.paging.reset
+- **GIVEN** 100 of 130 books are loaded
+- **WHEN** the order, a filter or the search text changes
+- **THEN** the first 50 matches of the whole catalog are rendered from the top of the page
 
 #### Scenario: library.grid.sorted
 - **GIVEN** books titled "Ánh Trăng", "Bạch Lộc", "an bình"

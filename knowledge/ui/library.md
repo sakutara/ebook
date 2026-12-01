@@ -17,6 +17,10 @@ verified:
 - Grid only (the list layout was removed in move-books-to-r2): 2 columns at 360 px, `repeat(auto-fill, minmax(9rem, 1fr))` above, ≥ 6 columns at 1280 px.
 - Card: cover (aspect 2/3) = `cover.jpg` from R2 for every book in the catalog, loaded lazily by the browser and cached by the service worker; until it loads, or when it is missing, a placeholder with the title on a colour from normTitle. Title (2 lines), author (1 line), badges, reading-progress bar + "%", and two icon-only buttons ≥ 44 px: **Đọc** (`read`) and **Tải** (`download`). Tapping the cover = Đọc.
 - While an EPUB downloads (Đọc or Tải on an uncached book) the two buttons are replaced by a progress bar "Đang tải N%" (indeterminate "Đang tải…" when the size is unknown) and an icon-only **Huỷ tải** (`close`).
+- Paging: the day row, the week row (sideways scroll) and the main grid load 50 at a time. Headings
+  "Truyện mới trong ngày (N)", "… trong tuần (N)", "Tất cả truyện (N)" and genre / author counts are totals.
+  A new search, filter or order restarts every list at 50 and scrolls to the top; returning from the
+  reader keeps the loaded pages.
 - Offline: cards that are not cached are dimmed, **Đọc** shows the `cloud-off` icon, disabled, aria-label "Cần mạng để đọc";
   **Tải** stays enabled only for cached books.
 - Empty states: no config → setup notice; no results → "Không tìm thấy truyện nào"; first

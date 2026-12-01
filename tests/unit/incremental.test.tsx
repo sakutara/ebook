@@ -1,10 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { render, screen, act, cleanup } from '@testing-library/preact'
 import { ioInstances, triggerIntersect } from '../setup'
-import { useIncrementalList } from '../../src/ui/library/useIncrementalList'
+import { useIncrementalList, type PageMemory } from '../../src/ui/library/useIncrementalList'
 
-function Grid({ items }: { items: number[] }) {
-  const { visible, sentinelRef } = useIncrementalList(items)
+function Grid({ items, resetKey = '', memoryId, horizontal }: {
+  items: number[]; resetKey?: string; memoryId?: string; horizontal?: boolean
+}) {
+  const { visible, sentinelRef } = useIncrementalList(items, { resetKey, memory, memoryId, horizontal })
   return (
     <div>
       <ul>
@@ -17,10 +19,13 @@ function Grid({ items }: { items: number[] }) {
   )
 }
 
+const memory: PageMemory = new Map()
+
 const range = (n: number) => Array.from({ length: n }, (_, i) => i)
 
 beforeEach(() => {
   ioInstances.length = 0
+  memory.clear()
 })
 
 afterEach(() => {
@@ -29,43 +34,64 @@ afterEach(() => {
 })
 
 describe('library.grid.incremental', () => {
-  it('library.grid.incremental: 130 items render 40, 80, 120, 130 as the sentinel intersects', () => {
-    const items = range(130)
-    const { container } = render(<Grid items={items} />)
-    const sentinel = screen.getByTestId('sentinel')
-    expect(container.querySelectorAll('li')).toHaveLength(40)
+  const count = (c: Element) => c.querySelectorAll('li').length
+  const more = () => act(() => triggerIntersect(screen.getByTestId('sentinel')))
 
-    act(() => triggerIntersect(sentinel))
-    expect(container.querySelectorAll('li')).toHaveLength(80)
-
-    act(() => triggerIntersect(sentinel))
-    expect(container.querySelectorAll('li')).toHaveLength(120)
-
-    act(() => triggerIntersect(sentinel))
-    expect(container.querySelectorAll('li')).toHaveLength(130)
-
+  it('library.grid.incremental: 130 items render 50, 100, 130 as the sentinel intersects', () => {
+    const { container } = render(<Grid items={range(130)} />)
+    expect(count(container)).toBe(50)
+    more()
+    expect(count(container)).toBe(100)
+    more()
+    expect(count(container)).toBe(130)
     // Nothing more to reveal: stays at 130.
-    act(() => triggerIntersect(sentinel))
-    expect(container.querySelectorAll('li')).toHaveLength(130)
+    more()
+    expect(count(container)).toBe(130)
   })
 
-  it('library.grid.incremental: count resets to 40 when items change', () => {
+  it('library.grid.incremental: new data with the same reset key keeps the loaded pages', () => {
     const items = range(130)
     const { container, rerender } = render(<Grid items={items} />)
-    const sentinel = screen.getByTestId('sentinel')
-
-    act(() => triggerIntersect(sentinel))
-    expect(container.querySelectorAll('li')).toHaveLength(80)
-
+    more()
     rerender(<Grid items={[...items]} />)
-    expect(container.querySelectorAll('li')).toHaveLength(40)
+    expect(count(container)).toBe(100)
+  })
+
+  it('library.grid.incremental: a new reset key reloads the first 50, also when returning to an old key', () => {
+    const items = range(130)
+    const { container, rerender } = render(<Grid items={items} resetKey="a" />)
+    more()
+    rerender(<Grid items={items} resetKey="b" />)
+    expect(count(container)).toBe(50)
+    rerender(<Grid items={items} resetKey="a" />)
+    expect(count(container)).toBe(50)
+  })
+
+  it('library.grid.incremental: a remount restores the loaded pages only for the same reset key', () => {
+    const items = range(130)
+    const first = render(<Grid items={items} resetKey="a" memoryId="main" />)
+    more()
+    first.unmount()
+    const again = render(<Grid items={items} resetKey="a" memoryId="main" />)
+    expect(count(again.container)).toBe(100)
+    again.unmount()
+    const other = render(<Grid items={items} resetKey="b" memoryId="main" />)
+    expect(count(other.container)).toBe(50)
   })
 
   it('library.grid.incremental: observes the sentinel with a 600px rootMargin', () => {
-    render(<Grid items={range(50)} />)
+    render(<Grid items={range(60)} />)
     const sentinel = screen.getByTestId('sentinel')
     const entry = ioInstances.find((i) => i.els.has(sentinel))
-    expect(entry).toBeDefined()
     expect(entry?.options?.rootMargin).toBe('600px')
+    expect(entry?.options?.root ?? null).toBeNull()
+  })
+
+  it('library.grid.incremental: a horizontal list observes against its scroll container', () => {
+    render(<Grid items={range(60)} horizontal />)
+    const sentinel = screen.getByTestId('sentinel')
+    const entry = ioInstances.find((i) => i.els.has(sentinel))
+    expect(entry?.options?.root).toBe(sentinel.parentElement)
+    expect(entry?.options?.rootMargin).toBe('0px 600px')
   })
 })
