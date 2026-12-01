@@ -7,7 +7,7 @@ reader/resume e2e failures do not gate.
 
 ## 1. Worker (P1)
 
-- [ ] 1.1 D1 counter module, migration, binding, fake D1
+- [x] 1.1 D1 counter module, migration, binding, fake D1
   - Scenarios: worker.count.download, worker.count.cancel (unit level on `countOnComplete`/`d1Counter`)
   - Files: worker/src/counter.ts, worker/migrations/0001_read_counts.sql, worker/wrangler.toml, tests/worker/fake-d1.ts, tests/worker/counter.test.ts
   - Test: `node scripts/make-fixtures.mjs && npx vitest run tests/worker/counter.test.ts && npm run worker:typecheck`
@@ -33,7 +33,7 @@ reader/resume e2e failures do not gate.
 
 ## 2. App data (P2)
 
-- [ ] 2.1 Source: counted downloads and `fetchCounts`
+- [x] 2.1 Source: counted downloads and `fetchCounts`
   - Scenarios: catalog.count.user-download, catalog.read-counts.unavailable
   - Files: src/source/r2-source.ts, tests/unit/r2-source.test.ts
   - Test: `node scripts/make-fixtures.mjs && npx vitest run tests/unit/r2-source.test.ts && npx tsc -b`
