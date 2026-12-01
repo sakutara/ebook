@@ -15,7 +15,7 @@ reader/resume e2e failures do not gate.
   - UI: —
   - Done when: `d1Counter` increments/reads (only n > 0), `countOnComplete` calls `onDone` once only when the stream is read to the end; migration per knowledge/data/read-counts.md; `[[d1_databases]]` added with placeholder `database_id`.
 
-- [ ] 1.2 Handler: count `r=1` downloads and serve `/counts.json`
+- [x] 1.2 Handler: count `r=1` downloads and serve `/counts.json`
   - Scenarios: worker.count.download, worker.count.cancel, worker.count.edge-hit, worker.count.no-flag, worker.count.range, worker.count.head, worker.count.not-modified, worker.count.not-found, worker.count.cover, worker.count.d1-error, worker.count.unbound, worker.counts.json, worker.counts.cached, worker.counts.unbound
   - Files: worker/src/handler.ts, tests/worker/public.test.ts
   - Test: `node scripts/make-fixtures.mjs && npx vitest run tests/worker && npm run worker:typecheck`
@@ -23,7 +23,7 @@ reader/resume e2e failures do not gate.
   - UI: —
   - Done when: all listed scenarios pass; `cache.put` uses the clone taken before wrapping; existing worker tests unchanged and green.
 
-- [ ] 1.3 robots.txt
+- [x] 1.3 robots.txt
   - Scenarios: app-shell.robots
   - Files: public/robots.txt, tests/unit/robots.test.ts
   - Test: `node scripts/make-fixtures.mjs && npx vitest run tests/unit/robots.test.ts`
