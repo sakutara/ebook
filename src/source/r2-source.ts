@@ -42,11 +42,13 @@ export interface BookSource {
   /** 404 → []; bad JSON or schema → SourceError('invalid'). */
   fetchCatalog(): Promise<CatalogEntry[]>
   coverUrl(b: Pick<Book, 'id' | 'md5'>): string
-  epubUrl(b: Pick<Book, 'id' | 'name' | 'md5'>): string
+  epubUrl(b: Pick<Book, 'id' | 'name' | 'md5'>, opts?: { count?: boolean }): string
   fetchBook(
     b: Pick<Book, 'id' | 'name' | 'md5' | 'size'>,
-    opts?: { onProgress?: (pct: number | null) => void; signal?: AbortSignal },
+    opts?: { onProgress?: (pct: number | null) => void; signal?: AbortSignal; count?: boolean },
   ): Promise<Blob>
+  /** GET counts.json; non-200 or bad JSON → SourceError; keeps only finite ints > 0. */
+  fetchCounts(): Promise<Record<string, number>>
 }
 
 const EPUB_MIME = 'application/epub+zip'
@@ -98,10 +100,11 @@ export function createR2Source(
     return `${base}/books/${encodeURIComponent(b.id)}/cover.jpg?v=${encodeURIComponent(b.md5)}`
   }
 
-  function epubUrl(b: Pick<Book, 'id' | 'name' | 'md5'>): string {
+  function epubUrl(b: Pick<Book, 'id' | 'name' | 'md5'>, opts: { count?: boolean } = {}): string {
     return (
       `${base}/books/${encodeURIComponent(b.id)}/${encodeURIComponent(b.name)}` +
-      `?v=${encodeURIComponent(b.md5)}`
+      `?v=${encodeURIComponent(b.md5)}` +
+      (opts.count ? '&r=1' : '')
     )
   }
 
@@ -125,12 +128,36 @@ export function createR2Source(
       return doc.books.filter(isEntry)
     },
 
+    async fetchCounts() {
+      const res = await send(`${base}/counts.json`, { cache: 'no-cache' })
+      if (!res.ok) throw statusError(res.status)
+
+      let parsed: unknown
+      try {
+        parsed = JSON.parse(await res.text())
+      } catch (e) {
+        if (isAbortError(e)) throw e
+        throw new SourceError('invalid')
+      }
+      if (typeof parsed !== 'object' || parsed === null) throw new SourceError('invalid')
+      const doc = parsed as { counts?: unknown }
+      if (typeof doc.counts !== 'object' || doc.counts === null || Array.isArray(doc.counts)) {
+        throw new SourceError('invalid')
+      }
+      const out: Record<string, number> = {}
+      for (const [id, n] of Object.entries(doc.counts)) {
+        if (typeof n === 'number' && Number.isInteger(n) && n > 0) out[id] = n
+      }
+      return out
+    },
+
     coverUrl,
     epubUrl,
 
     async fetchBook(b, opts = {}) {
-      const { onProgress, signal } = opts
-      const res = await send(epubUrl(b), { signal })
+      const { onProgress, signal, count } = opts
+      const init: RequestInit = count ? { signal, cache: 'no-store' } : { signal }
+      const res = await send(epubUrl(b, { count }), init)
       if (res.status === 404) throw new SourceError('not-found', 404)
       if (!res.ok) throw statusError(res.status)
 

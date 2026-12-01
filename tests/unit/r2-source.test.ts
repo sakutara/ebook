@@ -340,3 +340,91 @@ describe('cache.fetch.abort', () => {
     expect(caught).not.toBeInstanceOf(SourceError)
   })
 })
+
+describe('catalog.count.user-download', () => {
+  const book = { id: 'dau-pha', name: 'dau-pha.epub', md5: 'm1', size: 4 }
+
+  it('catalog.count.user-download: epubUrl with count appends r=1 to the epub url', () => {
+    const source = createR2Source(cfg, fakeFetch(() => new Response('')) as unknown as typeof fetch)
+
+    expect(source.epubUrl(book, { count: true })).toBe(
+      'https://books.example.workers.dev/books/dau-pha/dau-pha.epub?v=m1&r=1',
+    )
+    expect(source.epubUrl(book)).toBe(
+      'https://books.example.workers.dev/books/dau-pha/dau-pha.epub?v=m1',
+    )
+  })
+
+  it('catalog.count.user-download: fetchBook with count requests r=1 with cache no-store', async () => {
+    const fetchFn = fakeFetch(() => new Response('abcd', { status: 200 }))
+    const source = createR2Source(cfg, fetchFn as unknown as typeof fetch)
+
+    await source.fetchBook(book, { count: true })
+
+    expect(fetchFn.mock.calls[0][0]).toBe(
+      'https://books.example.workers.dev/books/dau-pha/dau-pha.epub?v=m1&r=1',
+    )
+    expect(fetchFn.mock.calls[0][1]).toEqual({ signal: undefined, cache: 'no-store' })
+  })
+
+  it('catalog.count.background-refresh: fetchBook without count sends no r=1 and no cache option', async () => {
+    const fetchFn = fakeFetch(() => new Response('abcd', { status: 200 }))
+    const source = createR2Source(cfg, fetchFn as unknown as typeof fetch)
+
+    await source.fetchBook(book)
+
+    expect(fetchFn.mock.calls[0][0]).toBe(
+      'https://books.example.workers.dev/books/dau-pha/dau-pha.epub?v=m1',
+    )
+    expect(fetchFn.mock.calls[0][1]).toEqual({ signal: undefined })
+    expect(fetchFn.mock.calls[0][1]).not.toHaveProperty('cache')
+  })
+})
+
+describe('catalog.read-counts.fetch', () => {
+  it('catalog.read-counts.fetch: fetchCounts GETs <base>/counts.json with cache no-cache and keeps finite ints > 0', async () => {
+    const fetchFn = fakeFetch(() =>
+      jsonResponse(200, {
+        schema: 1,
+        counts: { 'dau-pha': 3, 'bad': 0, 'neg': -2, 'frac': 1.5, 'str': '4', 'nan': null, 'big': 12 },
+      }),
+    )
+    const source = createR2Source(cfg, fetchFn as unknown as typeof fetch)
+
+    const counts = await source.fetchCounts()
+
+    expect(fetchFn.mock.calls[0][0]).toBe('https://books.example.workers.dev/counts.json')
+    expect(fetchFn.mock.calls[0][1]).toEqual({ cache: 'no-cache' })
+    expect(counts).toEqual({ 'dau-pha': 3, big: 12 })
+  })
+})
+
+describe('catalog.read-counts.unavailable', () => {
+  it('catalog.read-counts.unavailable: fetchCounts 503 rejects with SourceError server', async () => {
+    const fetchFn = fakeFetch(() => new Response('busy', { status: 503 }))
+    const source = createR2Source(cfg, fetchFn as unknown as typeof fetch)
+
+    const err = await captureSourceError(source.fetchCounts())
+
+    expect(err.kind).toBe('server')
+    expect(err.status).toBe(503)
+  })
+
+  it('catalog.read-counts.unavailable: fetchCounts non-JSON body rejects with SourceError invalid', async () => {
+    const fetchFn = fakeFetch(() => new Response('<html>oops</html>', { status: 200 }))
+    const source = createR2Source(cfg, fetchFn as unknown as typeof fetch)
+
+    const err = await captureSourceError(source.fetchCounts())
+
+    expect(err.kind).toBe('invalid')
+  })
+
+  it('catalog.read-counts.unavailable: fetchCounts with a non-object counts rejects with SourceError invalid', async () => {
+    const fetchFn = fakeFetch(() => jsonResponse(200, { schema: 1, counts: [1, 2] }))
+    const source = createR2Source(cfg, fetchFn as unknown as typeof fetch)
+
+    const err = await captureSourceError(source.fetchCounts())
+
+    expect(err.kind).toBe('invalid')
+  })
+})
