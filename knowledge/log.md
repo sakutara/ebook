@@ -40,3 +40,7 @@
 
 ## 2026-12-01 — Library pages of 50
 - Day, week and "Tất cả truyện" lists load 50 books, then 50 more on scroll; "Tất cả truyện" shows its total. Search, filter and order changes reload from the first 50 ([Library grid](/ui/library.md), decision [0005](/decisions/0005-full-catalog-local-search.md)).
+
+## 2026-12-01 — Orchestra discovery
+- Orchestra installed; project profile in `.claude/orchestra.md`. Wrote [As-is architecture](/product/architecture.md) with known debt (no archived specs, stale gh-pages notes, missing robots.txt, failing reader/resume e2e).
+- Owner decisions: reader/resume e2e failures are non-gating debt; robots.txt to be added in `add-read-counter`; autobuild may rewrite `docs/` on main, worktree agents never touch it; [deploy playbook](/playbooks/deploy.md) corrected (docs/ on main, not gh-pages).

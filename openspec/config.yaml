@@ -40,7 +40,7 @@ context: |
   - Offline-first: every feature works offline unless its spec states why not.
   - Writes go through the outbox; the sync engine resyncs on reconnect (default adapter: local-only).
   - Mobile-first fluid UI with Tailwind v4; PC layout from `lg` (side nav, two panes).
-  - Static build on the local machine, deployed to GitHub Pages (`gh-pages` branch), custom domain https://ebook.fiddle.vn/ (base path `/`, public/CNAME), hash routing.
+  - Static build on the local machine, built into `docs/` and committed on `main` (pre-commit hook), served by GitHub Pages from `main /docs`, custom domain https://ebook.fiddle.vn/ (base path `/`, public/CNAME), hash routing.
   - Every app ships JSON export/import and requests persistent storage.
   
   ## Tech stack
@@ -49,7 +49,7 @@ context: |
   ## Conventions
   - Scenario IDs `<capability>.<behavior>.<variant>`; tests are named with them.
   - Data-writing requirements need `.offline` and `.resync` scenarios; UI requirements need `.layout.narrow` and `.layout.wide`.
-  - Design and specs: Opus 5.5. Tests and code: Haiku 5.5 (`pwa-implementer`), strict TDD.
+  - Design and specs: SA/TL (orchestra). Tests and code: dev agents, strict TDD. Profile: /.claude/orchestra.md.
 
 rules:
   proposal:

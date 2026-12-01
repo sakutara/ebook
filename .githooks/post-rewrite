@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# orchestra: `git pull --rebase` on the trunk doesn't fire post-merge; this covers it. Skip amends.
+[ "${1:-}" = rebase ] || exit 0
+AB="$HOME/.claude/skills/orchestra/scripts/autobuild.sh"
+[ -f "$AB" ] || exit 0
+# Chain to the project's own hook if install.sh moved one aside.
+P="$(dirname "$0")/post-rewrite.project"
+[ -x "$P" ] && "$P" "$@"
+exec bash "$AB"

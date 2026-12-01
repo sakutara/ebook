@@ -13,7 +13,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "deploy": "npm run test && npm run build",
-    "check:okf": "node .claude/skills/pwa-miniapp-sdd/scripts/check-okf.mjs knowledge",
+    "check:okf": "node ~/.claude/skills/orchestra/scripts/check-okf.mjs knowledge",
     "pretest": "node scripts/make-fixtures.mjs",
     "pretest:e2e": "node scripts/make-fixtures.mjs",
     "worker:dev": "wrangler dev -c worker/wrangler.toml",

@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# orchestra: local CI after `git merge` / `git pull` (incl. fast-forward); builds only on the trunk.
+# $1 = 1 for a squash merge: nothing is committed yet, so skip.
+[ "${1:-0}" = 1 ] && { echo "autobuild: squash merge — run 'npm run autobuild' after you commit"; exit 0; }
+AB="$HOME/.claude/skills/orchestra/scripts/autobuild.sh"
+[ -f "$AB" ] || { echo "autobuild: $AB not found (orchestra not installed on this machine), skipped"; exit 0; }
+# Chain to the project's own hook if install.sh moved one aside.
+P="$(dirname "$0")/post-merge.project"
+[ -x "$P" ] && "$P" "$@"
+exec bash "$AB"

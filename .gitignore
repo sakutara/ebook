@@ -35,3 +35,6 @@ playwright-report/
 .wrangler/
 worker/.wrangler/
 worker/.dev.vars
+.orchestra/
+.claude/worktrees/
+.autobuild/

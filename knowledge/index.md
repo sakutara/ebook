@@ -5,6 +5,7 @@ okf_version: "0.2"
 # Product
 
 * [Overview](product/overview.md) - Tủ Truyện: EPUB library served from Cloudflare R2, offline reading, resume
+* [As-is architecture](product/architecture.md) - Modules, stores, Worker API, flows, tests, known debt (2026-12-01)
 
 # Decisions
 

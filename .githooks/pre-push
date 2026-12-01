@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# orchestra: only the trunk branch may reach the remote. Task branches are local-only.
+# stdin lines: <local ref> <local sha> <remote ref> <remote sha>
+MAIN=$(git config --get orchestra.main || echo main)
+input=$(cat)
+while read -r _local_ref _local_sha remote_ref _remote_sha; do
+  [ -z "$remote_ref" ] && continue
+  if [ "$remote_ref" != "refs/heads/$MAIN" ]; then
+    echo "pre-push (orchestra): refusing to push '$remote_ref' — only $MAIN goes to the remote." >&2
+    exit 1
+  fi
+done <<< "$input"
+# Chain to the project's own pre-push hook if install.sh moved one aside.
+hook="$(dirname "$0")/pre-push.project"
+[ -x "$hook" ] && { printf '%s\n' "$input" | "$hook" "$@"; exit $?; }
+exit 0
