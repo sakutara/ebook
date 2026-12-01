@@ -208,8 +208,12 @@ export function LibraryPage({ services }: LibraryPageProps) {
     if (main.length > 0) return { recent: { day, week: [] }, mainCards: main }
     return { recent: { day: [], week: [] }, mainCards: without([]) }
   }, [loaded, showRecentRows, catalogCards, cards, continueIds])
-  // "10 truyện hot nhất": the filtered books (before paging) ranked by the snapshot.
-  const hotList = useMemo(() => (loaded ? hotCards(cards, rank) : []), [loaded, cards, rank])
+  // "10 truyện hot nhất": the filtered books (before paging) ranked by the snapshot, minus the
+  // books already in "Đọc tiếp" so the row still gets up to 10 others.
+  const hotList = useMemo(
+    () => (loaded ? hotCards(cards.filter((c) => !continueIds.has(c.book.id)), rank) : []),
+    [loaded, cards, continueIds, rank],
+  )
   const paging = { resetKey: listKey, memory: listPages }
   const { visible, sentinelRef, hasMore } = useIncrementalList(mainCards, { ...paging, memoryId: 'main' })
   const dayList = useIncrementalList(recent.day, { ...paging, memoryId: 'recent-day', horizontal: true })

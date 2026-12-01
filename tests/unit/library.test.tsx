@@ -1174,6 +1174,28 @@ describe('library.hot (page)', () => {
     expect(hotNames()[9]).toBe('Hạng 10: Bản 02, 3 lượt đọc')
   })
 
+  it('library.hot.exclude-continue: a book shown in "Đọc tiếp" is left out, the next 10 by count fill the row', async () => {
+    const books = Array.from({ length: 12 }, (_, i) => book(`b${i}`, `Bản ${String(i).padStart(2, '0')}`))
+    await seed(books, books.map((b) => file(b.id)), [progressRow('b11', 0.5)])
+    await db.settings.put(countsRow(Object.fromEntries(books.map((b, i) => [b.id, i + 1]))))
+    render(<LibraryPage services={makeServices({ config: true, source: true }) as any} />)
+    await waitFor(() => expect(hotItems()).toHaveLength(10))
+    expect(screen.getByRole('region', { name: 'Đọc tiếp (1)' })).toBeInTheDocument()
+    expect(hotNames()).not.toContain('Hạng 1: Bản 11, 12 lượt đọc')
+    expect(hotNames()[0]).toBe('Hạng 1: Bản 10, 11 lượt đọc')
+    expect(hotNames()[9]).toBe('Hạng 10: Bản 01, 2 lượt đọc')
+  })
+
+  it('library.hot.exclude-continue: with a filter active the continue row is hidden, so nothing is excluded', async () => {
+    await seed([book('a', 'Bản a'), book('b', 'Bản b')], [file('a'), file('b')], [progressRow('b', 0.5)])
+    await db.settings.put(countsRow({ a: 1, b: 9 }))
+    filter.value = 'saved'
+    render(<LibraryPage services={makeServices({ config: true, source: true }) as any} />)
+    await waitFor(() => expect(hotItems()).toHaveLength(2))
+    expect(screen.queryByRole('region', { name: /Đọc tiếp/ })).toBeNull()
+    expect(hotNames()).toEqual(['Hạng 1: Bản b, 9 lượt đọc', 'Hạng 2: Bản a, 1 lượt đọc'])
+  })
+
   it('library.hot.filter: with "Đã lưu" the row lists only the filtered books by count, totals unchanged', async () => {
     await seed([book('a', 'Bản a'), book('b', 'Bản b'), book('c', 'Bản c')], [file('a'), file('b')])
     await db.settings.put(countsRow({ a: 1, b: 9, c: 100 }))
