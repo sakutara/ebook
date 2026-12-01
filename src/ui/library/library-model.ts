@@ -2,6 +2,7 @@ import type { Book, BookFile, Progress } from '../../db/db'
 import { isStale } from '../../cache/book-cache'
 import { matchesQuery } from '../../domain/title'
 import { genreKey } from '../../domain/genre'
+import { HOT_LIMIT } from '../../domain/read-count'
 
 export interface CardModel {
   book: Book
@@ -24,7 +25,7 @@ export interface CardFilters {
   sort?: SortMode
 }
 
-export type SortMode = 'newest' | 'az'
+export type SortMode = 'newest' | 'az' | 'reads'
 
 export const DAY_MS = 24 * 60 * 60 * 1000
 export const WEEK_MS = 7 * DAY_MS
@@ -116,14 +117,35 @@ export function buildCards(
     .filter((c) => genre === '' || c.book.genres.some((g) => genreKey(g) === genre))
     .filter((c) => author === '' || c.book.normAuthor === author)
     .filter((c) => matchesQuery(`${c.book.normTitle} ${c.book.normAuthor}`, filters.q))
-    .sort((a, b) => compareCards(a, b, filters.sort ?? 'newest'))
+    .sort((a, b) => compareCards(a, b, filters.sort ?? 'newest', counts?.rank))
 }
 
-/** 'newest': latest EPUB time (modifiedTime) first; 'az': by normTitle. Ties fall back to title, then id. */
-function compareCards(a: CardModel, b: CardModel, sort: SortMode): number {
+/**
+ * 'newest': latest EPUB time (modifiedTime) first; 'az': by normTitle; 'reads': rank desc, then newest.
+ * Ties fall back to title, then id. Without a rank, 'reads' orders like 'newest'.
+ */
+function compareCards(a: CardModel, b: CardModel, sort: SortMode, rank?: Record<string, number>): number {
   const byTitle = a.book.normTitle.localeCompare(b.book.normTitle) || a.book.id.localeCompare(b.book.id)
   if (sort === 'az') return byTitle
-  return b.book.modifiedTime - a.book.modifiedTime || byTitle
+  const byNewest = b.book.modifiedTime - a.book.modifiedTime || byTitle
+  if (sort === 'reads') return (rank?.[b.book.id] ?? 0) - (rank?.[a.book.id] ?? 0) || byNewest
+  return byNewest
+}
+
+/**
+ * The "10 truyện hot nhất" row: cards with rank > 0, highest rank first, ties newest first then title, id.
+ * At most `limit` cards. An undefined rank gives an empty list.
+ */
+export function hotCards(
+  cards: CardModel[],
+  rank: Record<string, number> | undefined,
+  limit = HOT_LIMIT,
+): CardModel[] {
+  if (rank === undefined) return []
+  return cards
+    .filter((c) => (rank[c.book.id] ?? 0) > 0)
+    .sort((a, b) => compareCards(a, b, 'reads', rank))
+    .slice(0, limit)
 }
 
 /** Splits cards (already sorted newest first) into those added within a day and, separately, within a week. */
