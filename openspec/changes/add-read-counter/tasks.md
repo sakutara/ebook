@@ -101,7 +101,7 @@ reader/resume e2e failures do not gate.
   - UI: W2
   - Done when: `SORTS` has `{ value: 'reads', label: 'Đọc nhiều' }`, radios use `px-2 whitespace-nowrap`; arrow keys still move within the radiogroup.
 
-- [ ] 4.3 HotRow component
+- [x] 4.3 HotRow component
   - Scenarios: library.hot.loading, library.hot.layout.narrow, library.hot.layout.wide, library.motion.M1
   - Files: src/ui/library/HotRow.tsx, tests/unit/hot-row.test.tsx
   - Test: `node scripts/make-fixtures.mjs && npx vitest run tests/unit/hot-row.test.tsx && npx tsc -b`
