@@ -67,7 +67,7 @@ reader/resume e2e failures do not gate.
 
 ## 3. Card count line (P2)
 
-- [ ] 3.1 CardModel reads and count line
+- [x] 3.1 CardModel reads and count line
   - Scenarios: library.read-count.zero, library.read-count.never-fetched, library.read-count.format, library.read-count.layout.narrow, library.read-count.layout.wide (unit level)
   - Files: src/ui/library/library-model.ts, src/ui/library/BookCard.tsx, tests/unit/library-model.test.ts, tests/unit/book-card.test.tsx
   - Test: `node scripts/make-fixtures.mjs && npx vitest run tests/unit/library-model.test.ts tests/unit/book-card.test.tsx && npx tsc -b`
