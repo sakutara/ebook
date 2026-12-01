@@ -85,7 +85,7 @@ reader/resume e2e failures do not gate.
 
 ## 4. Order and hot row (P3)
 
-- [ ] 4.1 Model: "reads" order and `hotCards`
+- [x] 4.1 Model: "reads" order and `hotCards`
   - Scenarios: library.sort.reads, library.sort.reads.no-counts, library.sort.reads.filters, library.hot.top10, library.hot.filter, library.hot.empty
   - Files: src/ui/library/library-model.ts, src/ui/library/library-state.ts, tests/unit/library-model.test.ts, tests/unit/library-state.test.ts
   - Test: `node scripts/make-fixtures.mjs && npx vitest run tests/unit/library-model.test.ts tests/unit/library-state.test.ts && npx tsc -b`
