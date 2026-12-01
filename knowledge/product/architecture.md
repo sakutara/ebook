@@ -53,7 +53,7 @@ generated: { by: claude-opus-5-5, at: 2026-12-01T08:30:00+07:00 }
 
 # Known debt
 
-- No OpenSpec change was ever archived: `openspec/specs/` holds only `sync`; five changes in `openspec/changes/` (`add-ebook-library-reader` 30/31 tasks, task 8.1 open). Their MODIFIED deltas target specs that don't exist, so archive would refuse them.
+- Only `add-read-counter` is archived: `openspec/specs/` holds `sync` plus read-counter-only `app-shell`, `catalog`, `library`, `worker`; five changes in `openspec/changes/` (`add-ebook-library-reader` 30/31 tasks, task 8.1 open). Their MODIFIED deltas target specs that don't exist, so archive would refuse them.
 - Recent features (library sort, recent rows, pages of 50, TOC toggle, wake lock, no text selection, share link) went in without change folders; they live only in `knowledge/ui/*` and `knowledge/log.md`.
 - `docs/robots.txt` missing (owner approved; dev task in `add-read-counter`). `npm run test:e2e` overwrites `docs/` with a test-env build (`VITE_R2_BASE_URL=https://r2.test`).
 - Post-merge autobuild rewrites `docs/` in the main working tree (`vite.config.ts` ignores `OUT_DIR`) — intended by the owner; worktree agents never touch `docs/`.
@@ -61,4 +61,4 @@ generated: { by: claude-opus-5-5, at: 2026-12-01T08:30:00+07:00 }
 
 # In progress
 
-- `add-read-counter` (`.orchestra/state.md`): per-book read count in a Cloudflare database, counted on EPUB downloads only. EA written; decision [0009](/decisions/0009-anonymous-read-counter-d1.md) (draft) adds D1 `COUNTS` and `GET /counts.json`.
+- `add-read-counter` merged and archived 2026-12-01 (`openspec/changes/archive/2026-12-01-add-read-counter/`); decision [0009](/decisions/0009-anonymous-read-counter-d1.md). Worker + D1 owner steps pending ([playbook](/playbooks/deploy-r2-worker.md)).

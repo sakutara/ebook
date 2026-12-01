@@ -70,8 +70,12 @@ decision that allows it). The SA fills it in during discovery; the owner approve
   `.claude/worktrees/` (git-ignored). Task branches/worktrees must never commit `docs/`.
 
 ## Known debt (owner, 2026-12-01)
-- OpenSpec changes never archived: `openspec/specs/` holds only `sync`; five changes stay open in
-  `openspec/changes/` (archive would refuse their MODIFIED deltas). Owner has not decided; leave as is.
+- Five older OpenSpec changes stay unarchived in `openspec/changes/`. Main specs hold `sync` and,
+  since add-read-counter (archived 2026-12-01), read-counter-only `app-shell`, `catalog`, `library`,
+  `worker`; the old changes' MODIFIED deltas target requirements not in them, so archive refuses
+  them. New changes: deltas against these capabilities may only MODIFY requirements that exist
+  there; otherwise ADD. Owner has not decided; leave as is.
+- Owner-pending: D1 setup + Worker deploy for the read counter (`knowledge/playbooks/deploy-r2-worker.md`).
 
 ## Test conventions
 - Scenario IDs `<capability>.<behavior>.<variant>`; test names contain them (`openspec/config.yaml`).

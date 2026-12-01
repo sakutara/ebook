@@ -17,7 +17,7 @@ okf_version: "0.2"
 * [0006 Icon-first, AI-drawn icons](decisions/0006-icon-first-ai-drawn.md) - CTA buttons are icon-only with a custom SVG set
 * [0007 Google Form write-only sink](decisions/0007-google-form-write-only-sink.md) - Story requests POSTed to a public Form; no reads back
 * [0008 R2 + Worker book source](decisions/0008-r2-worker-book-source.md) - Bucket layout, public/admin Worker, deployer page
-* [0009 Anonymous read counter in D1](decisions/0009-anonymous-read-counter-d1.md) - Per-book download totals in Cloudflare D1; narrows 0001 (draft)
+* [0009 Anonymous read counter in D1](decisions/0009-anonymous-read-counter-d1.md) - Per-book download totals in Cloudflare D1; narrows 0001
 
 # Domain
 

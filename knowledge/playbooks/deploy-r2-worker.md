@@ -10,6 +10,12 @@ generated: { by: claude-opus-5-5, at: 2026-12-01T10:00:00+07:00 }
 Steps marked **(owner)** run against the live Cloudflare account and are done by the owner by
 hand; agents never run `wrangler` against production.
 
+> **Pending owner action (add-read-counter, merged 2026-12-01):** the read counter does not run
+> until the owner does, in this order: (1) `npx wrangler d1 create tu-truyen-counts`,
+> (2) paste the `database_id` into `worker/wrangler.toml` (now `REPLACE_WITH_ID_FROM_wrangler_d1_create`;
+> `worker:deploy` fails until then), (3) `npx wrangler d1 migrations apply tu-truyen-counts --remote -c worker/wrangler.toml`,
+> (4) `npm run worker:deploy`, (5) only then push `main` (app release). Details below.
+
 # One-time setup (owner)
 
 1. Create a free Cloudflare account; enable R2 in the dashboard (a card is required, the free tier is not charged).

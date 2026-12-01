@@ -30,6 +30,6 @@ verified:
 - "10 truyện hot nhất" row: under "Đọc tiếp", above "Truyện mới trong ngày"; same sideways-row item as the recent rows
   (`w-28 sm:w-32`, snap) plus a rank pill `#1`…`#10` on the cover and the count line. Up to 10 items, no paging, follows
   the active search / Đã lưu / genre / author (also shown when filters hide the other rows), hidden when no matching book has a
-  count > 0. Never deducted from the 50-per-page lists. Order and membership change only on a new view, filter, order or refresh tap.
+  count > 0. Books shown in "Đọc tiếp" are left out before the top 10 is picked (owner, 2026-12-01). Never deducted from the 50-per-page lists. Order and membership change only on a new view, filter, order or refresh tap.
 - Empty states: no config → setup notice; no results → "Không tìm thấy truyện nào"; first
   sync in progress → skeleton cards.

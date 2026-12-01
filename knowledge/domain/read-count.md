@@ -3,7 +3,7 @@ type: Domain Concept
 title: Read count ("lượt đọc")
 description: Per-book total of completed reader-started EPUB downloads, counted by the Worker in D1, cached on the device, shown on cards and used by the "Đọc nhiều" order and the "10 truyện hot nhất" row.
 tags: [counter, worker, library]
-status: draft
+status: stable
 generated: { by: claude-opus-5-5, at: 2026-12-01T10:00:00+07:00 }
 ---
 
@@ -38,7 +38,7 @@ time, all devices. It is not unique readers. Rules: [0009](/decisions/0009-anony
 - Card line: `"<n> lượt đọc"`, `n` with `.` as the thousands separator (`1.234`); hidden when n = 0.
 - "Đọc nhiều" order: n desc, then newest (`modifiedTime` desc), then title, then id.
 - "10 truyện hot nhất": the 10 books with the highest n > 0 among the books that match the
-  active search / Đã lưu / genre / author; same tie-break.
+  active search / Đã lưu / genre / author, leaving out books shown in "Đọc tiếp"; same tie-break.
 - Order and hot-row membership follow a **rank snapshot** taken on library mount, on a new
   search/filter/order, after the refresh button, and when the first counts arrive. Background
   count updates change numbers in place only, so nothing reshuffles under the reader's finger.

@@ -3,7 +3,7 @@ type: Data Store
 title: readCounts (settings row) and D1 read_counts
 description: Server table of per-book download totals in Cloudflare D1 and the device copy kept as one row of the Dexie settings table.
 tags: [counter, d1, dexie, settings]
-status: draft
+status: stable
 generated: { by: claude-opus-5-5, at: 2026-12-01T10:00:00+07:00 }
 ---
 

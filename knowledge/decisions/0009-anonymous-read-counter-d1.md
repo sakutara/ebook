@@ -3,8 +3,10 @@ type: Decision
 title: 0009 Anonymous per-book read counter in Cloudflare D1
 description: One server-side store is allowed — per-book download totals in a D1 database bound to the book Worker; narrows 0001 and extends 0008. No user or device data leaves the device.
 tags: [worker, d1, counter, backend]
-status: draft
+status: stable
 generated: { by: claude-opus-5-5, at: 2026-12-01T10:00:00+07:00 }
+verified:
+  - { by: human:owner, at: 2026-12-01T12:00:00+07:00 }
 ---
 
 # Context

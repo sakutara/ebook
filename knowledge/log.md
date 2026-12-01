@@ -48,3 +48,7 @@
 ## 2026-12-01 — EA add-read-counter
 - Decision [0009](/decisions/0009-anonymous-read-counter-d1.md) (draft): anonymous per-book read totals in D1, counted by the Worker on finished `r=1` EPUB downloads, served as `/counts.json`; narrows 0001, extends 0008.
 - Added [Read count](/domain/read-count.md), [readCounts / read_counts](/data/read-counts.md), [Motion](/ui/motion.md); updated [R2 source](/domain/r2-source.md), [Library grid](/ui/library.md), [Deploy the R2 Worker](/playbooks/deploy-r2-worker.md) (owner D1 steps).
+
+## 2026-12-01 — add-read-counter archived
+- Merged on `main` (16 tasks incl. 4.5: hot row leaves out "Đọc tiếp" books); archived to `openspec/changes/archive/2026-12-01-add-read-counter/`, main specs `app-shell`, `catalog`, `library`, `worker` created.
+- Decision [0009](/decisions/0009-anonymous-read-counter-d1.md) verified by the owner (stable). Owner D1 + Worker deploy steps pending: [Deploy the R2 Worker](/playbooks/deploy-r2-worker.md).
