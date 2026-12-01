@@ -59,7 +59,7 @@ The "Sắp xếp" radiogroup SHALL offer "Mới nhất", "A-Z" and "Đọc nhi�
 - **THEN** the three options fit on one line
 
 ### Requirement: Row "10 truyện hot nhất"
-The library SHALL show a row "10 truyện hot nhất" under "Đọc tiếp" and above "Truyện mới trong ngày" with at most 10 filtered books having count > 0, highest first, outside the 50-per-page lists. It is hidden when no filtered book has a count.
+The library SHALL show a row "10 truyện hot nhất" under "Đọc tiếp" and above "Truyện mới trong ngày" with at most 10 filtered books having count > 0, highest first, outside the 50-per-page lists and excluding books shown in "Đọc tiếp". It is hidden when no filtered book has a count.
 
 #### Scenario: library.hot.top10
 - **WHEN** 12 books have counts
@@ -72,6 +72,10 @@ The library SHALL show a row "10 truyện hot nhất" under "Đọc tiếp" and 
 #### Scenario: library.hot.filter
 - **WHEN** a genre, author, Đã lưu or search filter is active
 - **THEN** the row lists up to 10 filtered books by count and list totals are unchanged
+
+#### Scenario: library.hot.exclude-continue
+- **WHEN** a book is shown in "Đọc tiếp"
+- **THEN** it is not in the hot row, which lists the top 10 by count of the remaining filtered books
 
 #### Scenario: library.hot.empty
 - **WHEN** no filtered book has count > 0

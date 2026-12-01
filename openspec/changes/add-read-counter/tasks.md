@@ -117,12 +117,20 @@ reader/resume e2e failures do not gate.
   - UI: W1, W2, W5, W7; motion M2, M2.1
   - Done when: hot row between "Đọc tiếp" and recent rows; hidden when empty; rank snapshot set on mount, `listKey` change, refresh-button sync, and when empty and counts arrive; a background update changes numbers only; 50-per-page totals and headings unchanged.
 
+- [ ] 4.5 Hot row excludes books shown in "Đọc tiếp"
+  - Scenarios: library.hot.exclude-continue, library.hot.top10, library.hot.filter
+  - Files: src/ui/library/LibraryPage.tsx, tests/unit/library.test.tsx
+  - Test: `node scripts/make-fixtures.mjs && npx vitest run tests/unit/library.test.tsx && npx tsc -b`
+  - Depends: 4.4
+  - UI: W1, W7
+  - Done when: books in the "Đọc tiếp" row are removed before `hotCards` picks the top 10 (so the row still has up to 10 others); same rule as the recent rows; the 50-per-page lists and headings are unchanged.
+
 ## 5. End to end
 
 - [ ] 5.1 E2E for counts, order, hot row, robots
   - Scenarios: library.read-count.layout.narrow, library.read-count.layout.wide, library.hot.filter, library.sort.reads, library.read-count.offline, library.read-count.download, library.read-count.unavailable, app-shell.robots, library.motion.M1
   - Files: tests/e2e/r2-mock.ts, tests/e2e/read-counter.spec.ts
   - Test: `npm run test:e2e -- tests/e2e/read-counter.spec.ts` then `git checkout -- docs` and remove new untracked `docs/assets/*`
-  - Depends: 4.4, 1.3
+  - Depends: 4.5, 1.3
   - UI: W1-W7; motion M1
   - Done when: mock serves `/counts.json` (switchable 503) and records `r=1`; both projects (mobile 375, desktop 1280) pass with no horizontal page overflow; `/robots.txt` served; `library.motion.M1` checks `scroll-snap` and sideways scroll, with reduced motion emulated.
