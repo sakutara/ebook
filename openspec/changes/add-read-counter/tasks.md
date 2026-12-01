@@ -75,7 +75,7 @@ reader/resume e2e failures do not gate.
   - UI: W1 (card count line), W4
   - Done when: `buildCards(..., counts?)` sets `reads` from `counts.shown`; card shows the line only when > 0 (`text-xs tabular-nums text-ink-muted truncate`) and grows the text-block min-height only when the device has counts.
 
-- [ ] 3.2 LibraryPage passes counts
+- [x] 3.2 LibraryPage passes counts
   - Scenarios: library.read-count.offline, library.read-count.unavailable, library.read-count.download
   - Files: src/ui/library/LibraryPage.tsx, tests/unit/library.test.tsx
   - Test: `node scripts/make-fixtures.mjs && npx vitest run tests/unit/library.test.tsx && npx tsc -b`
