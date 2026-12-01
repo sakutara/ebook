@@ -117,7 +117,7 @@ reader/resume e2e failures do not gate.
   - UI: W1, W2, W5, W7; motion M2, M2.1
   - Done when: hot row between "Đọc tiếp" and recent rows; hidden when empty; rank snapshot set on mount, `listKey` change, refresh-button sync, and when empty and counts arrive; a background update changes numbers only; 50-per-page totals and headings unchanged.
 
-- [ ] 4.5 Hot row excludes books shown in "Đọc tiếp"
+- [x] 4.5 Hot row excludes books shown in "Đọc tiếp"
   - Scenarios: library.hot.exclude-continue, library.hot.top10, library.hot.filter
   - Files: src/ui/library/LibraryPage.tsx, tests/unit/library.test.tsx
   - Test: `node scripts/make-fixtures.mjs && npx vitest run tests/unit/library.test.tsx && npx tsc -b`
