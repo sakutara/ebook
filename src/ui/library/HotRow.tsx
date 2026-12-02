@@ -17,7 +17,7 @@ export interface HotRowProps {
 const SKELETON_ITEMS = 4
 
 /**
- * "10 truyện hot nhất": sideways row of the most-read books. Rendered between "Đọc tiếp" and the
+ * "Truyện hot": sideways row of the most-read books. Rendered between "Đọc tiếp" and the
  * recent rows. Renders nothing when not loading and no card has reads > 0.
  */
 export function HotRow({ cards, onOpen, coverUrlOf, loading = false }: HotRowProps) {
@@ -27,7 +27,7 @@ export function HotRow({ cards, onOpen, coverUrlOf, loading = false }: HotRowPro
   return (
     <section aria-labelledby="hot-heading" class="flex flex-col gap-2">
       <h2 id="hot-heading" class="text-fluid-lg font-semibold">
-        10 truyện hot nhất
+        Truyện hot
       </h2>
       <ul class="-mx-gutter flex snap-x gap-3 overflow-x-auto px-gutter pb-1 [scrollbar-width:thin]">
         {loading

@@ -1,4 +1,4 @@
-/** Number of books shown in the "10 truyện hot nhất" row. */
+/** Number of books shown in the "Truyện hot" row. */
 export const HOT_LIMIT = 10
 
 /**

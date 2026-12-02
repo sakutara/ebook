@@ -133,7 +133,7 @@ function compareCards(a: CardModel, b: CardModel, sort: SortMode, rank?: Record<
 }
 
 /**
- * The "10 truyện hot nhất" row: cards with rank > 0, highest rank first, ties newest first then title, id.
+ * The "Truyện hot" row: cards with rank > 0, highest rank first, ties newest first then title, id.
  * At most `limit` cards. An undefined rank gives an empty list.
  */
 export function hotCards(

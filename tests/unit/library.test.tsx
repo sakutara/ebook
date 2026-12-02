@@ -1025,15 +1025,12 @@ describe('library.paging', () => {
     expect(screen.getByRole('heading', { name: 'Tất cả truyện (120)' })).toBeInTheDocument()
   })
 
-  it('library.paging.recent: the day and week rows each load 50 at a time and show their totals', async () => {
+  it('library.paging.recent: the day and week rows hold 10 each and the overflow moves down', async () => {
     await show([...many('d', 60, 1000), ...many('w', 110, 2 * DAY), ...many('o', 1, 30 * DAY)])
-    expect(rowItems(/^Truyện mới trong ngày \(60\)/)).toBe(50)
-    expect(rowItems(/^Truyện mới trong tuần \(110\)/)).toBe(50)
-    loadMore(row(/^Truyện mới trong tuần/))
-    expect(rowItems(/^Truyện mới trong tuần/)).toBe(100)
-    expect(rowItems(/^Truyện mới trong ngày/)).toBe(50)
-    loadMore(row(/^Truyện mới trong ngày/))
-    expect(rowItems(/^Truyện mới trong ngày/)).toBe(60)
+    expect(rowItems(/^Truyện mới trong ngày \(10\)/)).toBe(10)
+    expect(rowItems(/^Truyện mới trong tuần \(10\)/)).toBe(10)
+    // 50 day books spill past the week row into the main list, with 100 week books and the old one.
+    expect(screen.getByRole('heading', { name: 'Tất cả truyện (151)' })).toBeInTheDocument()
   })
 
   it('library.paging.reset: changing the order reloads the first 50 in the new order', async () => {
@@ -1161,7 +1158,7 @@ describe('library.hot (page)', () => {
     value: { fetchedAt, counts, bumps: {} } satisfies ReadCountsValue,
     updatedAt: 1,
   })
-  const hot = () => screen.queryByRole('region', { name: '10 truyện hot nhất' })
+  const hot = () => screen.queryByRole('region', { name: 'Truyện hot' })
   const hotItems = () => within(hot()!).queryAllByRole('button')
   const hotNames = () => hotItems().map((b) => b.getAttribute('aria-label'))
   const articleNames = () => screen.getAllByRole('article').map((a) => a.getAttribute('aria-label'))
@@ -1187,8 +1184,8 @@ describe('library.hot (page)', () => {
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
     const at = (prefix: string) => headings.findIndex((t) => t?.startsWith(prefix))
     expect(at('Đọc tiếp')).toBeGreaterThanOrEqual(0)
-    expect(at('10 truyện hot nhất')).toBeGreaterThan(at('Đọc tiếp'))
-    expect(at('Truyện mới trong ngày')).toBeGreaterThan(at('10 truyện hot nhất'))
+    expect(at('Truyện hot')).toBeGreaterThan(at('Đọc tiếp'))
+    expect(at('Truyện mới trong ngày')).toBeGreaterThan(at('Truyện hot'))
   })
 
   it('library.hot.top10: 12 books with counts show the 10 highest, #1 first', async () => {

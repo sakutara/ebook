@@ -41,7 +41,7 @@ describe('HotRow', () => {
     const section = container.querySelector('section')
     expect(section).not.toBeNull()
     expect(section!.getAttribute('aria-labelledby')).toBe('hot-heading')
-    const heading = screen.getByRole('heading', { level: 2, name: '10 truyện hot nhất' })
+    const heading = screen.getByRole('heading', { level: 2, name: 'Truyện hot' })
     expect(heading.id).toBe('hot-heading')
 
     const list = within(section!).getByRole('list')
@@ -70,7 +70,7 @@ describe('HotRow', () => {
   it('library.hot.loading: shows the heading and a 4-item aria-hidden skeleton', () => {
     const { container } = render(<HotRow cards={[]} onOpen={vi.fn()} loading />)
 
-    screen.getByRole('heading', { level: 2, name: '10 truyện hot nhất' })
+    screen.getByRole('heading', { level: 2, name: 'Truyện hot' })
     const skeletons = container.querySelectorAll('ul > li')
     expect(skeletons).toHaveLength(4)
     skeletons.forEach((li) => {

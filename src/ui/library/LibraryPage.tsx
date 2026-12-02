@@ -36,6 +36,8 @@ const SCROLL_KEY = 'library.scrollY'
 const LAST_KEY = 'library.lastOpened'
 /** Books read past this fraction count as finished and leave the "Đọc tiếp" row. */
 const FINISHED = 0.99
+/** Most books in each of the "new today" and "new this week" rows. */
+const RECENT_LIMIT = 10
 const GRID = 'grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))]'
 
 /** Link that reopens this book's popup in the web app. */
@@ -192,7 +194,7 @@ export function LibraryPage({ services }: LibraryPageProps) {
     () => new Set(showContinue ? continueCards.map((c) => c.book.id) : []),
     [showContinue, continueCards],
   )
-  // "10 truyện hot nhất": the filtered books (before paging) ranked by the snapshot, minus the
+  // "Truyện hot": the filtered books (before paging) ranked by the snapshot, minus the
   // books already in "Đọc tiếp" so the row still gets up to 10 others.
   const hotList = useMemo(
     () => (loaded ? hotCards(cards.filter((c) => !continueIds.has(c.book.id)), rank) : []),
@@ -205,8 +207,11 @@ export function LibraryPage({ services }: LibraryPageProps) {
   const { recent, mainCards } = useMemo(() => {
     const split = loaded && showRecentRows ? splitRecent(catalogCards, Date.now()) : { day: [], week: [] }
     const unread = (list: CardModel[]) => list.filter((c) => !continueIds.has(c.book.id) && !hotIds.has(c.book.id))
-    const day = unread(split.day)
-    const week = unread(split.week)
+    // Each row holds at most RECENT_LIMIT books; the day row's overflow (newer than any week book)
+    // moves down into the week pool, and what the week row cannot hold goes on to the main list.
+    const dayAll = unread(split.day)
+    const day = dayAll.slice(0, RECENT_LIMIT)
+    const week = [...dayAll.slice(RECENT_LIMIT), ...unread(split.week)].slice(0, RECENT_LIMIT)
     const without = (rows: CardModel[]) => {
       const hidden = new Set(rows.map((c) => c.book.id))
       return unread(cards).filter((c) => !hidden.has(c.book.id))
@@ -243,6 +248,16 @@ export function LibraryPage({ services }: LibraryPageProps) {
   const hasFilters = q !== '' || g !== '' || a !== ''
   const activeFilters = (f === 'saved' ? 1 : 0) + (genreValue !== '' ? 1 : 0) + (authorValue !== '' ? 1 : 0)
   const [filtersOpen, setFiltersOpen] = useState(false)
+  // The search bar sticks just below the sticky app header, whatever its height.
+  const [stickyTop, setStickyTop] = useState('3.5rem')
+  useLayoutEffect(() => {
+    const header = document.querySelector('header')
+    if (!header) return
+    const measure = () => setStickyTop(`${header.getBoundingClientRect().height}px`)
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [])
 
   // Set once the saved scroll position has been restored (see below). Until then the page may be
   // shorter than the saved offset, and the browser's clamped scrollY must not overwrite it.
@@ -411,7 +426,10 @@ export function LibraryPage({ services }: LibraryPageProps) {
   return (
     <section class="py-3 xl:grid xl:grid-cols-[minmax(0,1fr)_17rem] xl:items-start xl:gap-8">
       <div class="flex min-w-0 flex-col gap-4">
-      <div class="flex flex-col gap-2.5">
+      <div
+        class="sticky z-[9] -mx-gutter -mt-3 flex flex-col gap-2.5 bg-surface px-gutter py-3"
+        style={{ top: stickyTop }}
+      >
         <div class="flex items-center gap-2">
           <SearchBar />
           {config && (
