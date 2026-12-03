@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { ReportFormConfig } from '../../config'
 import type { AppDB } from '../../db/db'
 import {
@@ -169,7 +169,9 @@ export function ReportDialog(p: ReportDialogProps) {
     }
   }, [])
 
-  useEffect(() => {
+  // Layout effect: focus and the Esc listener are in place in the same commit that shows the form.
+  // A passive effect runs after paint, so a key pressed right after the form appears would miss it.
+  useLayoutEffect(() => {
     rootRef.current?.focus()
     // Esc closes the form. An open option list handles Esc first and stops it from reaching window.
     const onKey = (e: KeyboardEvent) => {

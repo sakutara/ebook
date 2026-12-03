@@ -493,6 +493,18 @@ describe('report-dialog', () => {
     expect(trap?.closest('[aria-hidden="true"]')).not.toBeNull()
   })
 
+  it('error-report.layers.esc: Esc closes the form whatever element had focus before it opened (window listener, not the opener)', async () => {
+    await seed()
+    const outside = document.createElement('button')
+    document.body.appendChild(outside)
+    outside.focus()
+    const { onClose } = await renderDialog({ initial: { bookId: 'A' }, defaultBroken: true })
+    expect(document.activeElement).toBe(screen.getByRole('dialog'))
+    fireEvent.keyDown(outside, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledTimes(1)
+    outside.remove()
+  })
+
   it('error-report.dialog.layout.narrow: card sits at the top with inset margins, scrolls, and inputs are at least 16 px', async () => {
     await seed()
     await renderDialog({ initial: { bookId: 'A' }, defaultBroken: true })
