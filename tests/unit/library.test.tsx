@@ -1441,6 +1441,28 @@ describe('error-report.layers.back', () => {
   })
 })
 
+describe('error-report.layers.back', () => {
+  it('error-report.layers.back.history: opening the form from the popup pushes depth 2; Back closes only the form, a second Back closes the popup', async () => {
+    history.replaceState(null, '', '#/')
+    await seed([book('a', 'Sách a')], [file('a')])
+    render(<LibraryPage services={makeServices({ config: true, source: true }) as any} {...reportProps()} />)
+    await waitFor(() => expect(card('Sách a')).toBeInTheDocument())
+    fireEvent.click(cover('Sách a'))
+    expect(history.state).toMatchObject({ overlay: true, overlayDepth: 1 })
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Sách a' })).getByRole('button', { name: 'Báo lỗi' }))
+    expect(history.state).toMatchObject({ overlay: true, overlayDepth: 2 })
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate', { state: { overlay: true, overlayDepth: 1 } }))
+    })
+    expect(screen.queryByRole('dialog', { name: 'Báo lỗi truyện' })).toBeNull()
+    expect(screen.getByRole('dialog', { name: 'Sách a' })).toBeInTheDocument()
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate', { state: null }))
+    })
+    expect(screen.queryByRole('dialog', { name: 'Sách a' })).toBeNull()
+  })
+})
+
 describe('error-report.layers.esc', () => {
   it('error-report.layers.esc: Esc closes only the form; a second Esc closes the popup', async () => {
     await seed([book('a', 'Sách a')], [file('a')])
