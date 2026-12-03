@@ -55,3 +55,8 @@
 
 ## 2026-12-03 — add-audiobook-tts
 - Decision [0010](/decisions/0010-on-device-tts.md) (stable, owner-approved 2026-12-03; download needs a confirm step): on-device Vietnamese TTS; added [audioTracks](/data/audio-tracks.md) (Dexie v6).
+
+## 2026-12-03 — add-audiobook-tts archived
+- Merged on `main` (5b4520c); archived to `openspec/changes/archive/2026-12-03-add-audiobook-tts/`, main spec `audiobook` created (5 requirements).
+- Decision [0010](/decisions/0010-on-device-tts.md) confirmed stable, verified by the owner 2026-12-03.
+- Owner-pending: task 1.7 (listen to the voices; real Android phone and iPhone test: screen lock, speed, heat) — not done.

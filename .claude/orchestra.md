@@ -53,7 +53,7 @@ decision that allows it). The SA fills it in during discovery; the owner approve
 | BR (PO) | `openspec/changes/<id>/proposal.md` | `npx openspec validate <id> --strict` |
 | phases / roadmap (PO) | `.orchestra/state.md` (git-ignored) | — |
 | EA (SA) | `openspec/changes/<id>/design.md` (+ `ui.md` for UI changes) | `npx openspec validate <id> --strict` |
-| decisions (SA) | `knowledge/decisions/NNNN-<slug>.md` (next: 0010) | `npm run check:okf` |
+| decisions (SA) | `knowledge/decisions/NNNN-<slug>.md` (next: 0011) | `npm run check:okf` |
 | knowledge base (SA) | `knowledge/` (OKF 0.2, index `knowledge/index.md`, log `knowledge/log.md`) | `npm run check:okf` |
 | specs (TL) | `openspec/changes/<id>/specs/<capability>/spec.md` | `npx openspec validate <id> --strict` |
 | tasks (TL) | `openspec/changes/<id>/tasks.md` (each task: Scenarios, Files, Test command, Done when) | — |
@@ -76,6 +76,7 @@ decision that allows it). The SA fills it in during discovery; the owner approve
   them. New changes: deltas against these capabilities may only MODIFY requirements that exist
   there; otherwise ADD. Owner has not decided; leave as is.
 - Owner-pending: D1 setup + Worker deploy for the read counter (`knowledge/playbooks/deploy-r2-worker.md`).
+- Owner-pending: add-audiobook-tts task 1.7 (listen to the voices; real Android + iPhone test: screen lock, speed, heat). Archived 2026-12-03 with it open.
 
 ## Test conventions
 - Scenario IDs `<capability>.<behavior>.<variant>`; test names contain them (`openspec/config.yaml`).
