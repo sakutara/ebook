@@ -99,7 +99,7 @@
 
 ## 4. Hosts (waves 4 and 5; sequential, they share `main.tsx`)
 
-- [ ] 4.1 Library host: popup button, dialog, toast above
+- [x] 4.1 Library host: popup button, dialog, toast above
   - Scenarios: error-report.entry.popup, error-report.entry.unconfigured, error-report.entry.layout.narrow, error-report.entry.layout.wide, error-report.layers.toast, error-report.layers.back, error-report.layers.esc, error-report.layers.focus
   - Files: src/ui/library/BookSheet.tsx, src/ui/library/LibraryPage.tsx, src/ui/Toast.tsx, src/main.tsx, tests/unit/library.test.tsx
   - Test: `node scripts/make-fixtures.mjs && npx vitest run tests/unit/library.test.tsx tests/unit/app.test.tsx`
