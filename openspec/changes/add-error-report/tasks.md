@@ -125,7 +125,7 @@
   - UI: W1, W3 states
   - Done when: both projects (375 and 1280) pass; popup opens with "File hỏng" and sends it as is, the POST chapter entry is exactly `File hỏng`; book change resets to it; "File hỏng" stays first while a large TOC loads and is selectable; a book with no count or TOC accepts typed text and "File hỏng"; the docs.google.com route is overridden per test to record and fulfil; the offline test shows exactly one POST after reconnect and after reload; no request to the real form id; a book not saved shows the count hint and no book-file request. Existing back e2e (library, filter, settings) still green.
 
-- [ ] 5.2 E2E: reader flow and key lock
+- [x] 5.2 E2E: reader flow and key lock
   - Scenarios: error-report.entry.reader, error-report.entry.layout.narrow, error-report.entry.layout.wide, error-report.prefill.reader, error-report.prefill.reader.nochapter, error-report.broken.reader-keeps, error-report.broken.send, error-report.select.book-change, error-report.layers.no-pageturn, error-report.layers.esc, error-report.layers.back, error-report.layers.toast, error-report.dialog.layout.narrow, error-report.dialog.layout.wide
   - Files: tests/e2e/report-reader.spec.ts
   - Test: `npx playwright test tests/e2e/report-reader.spec.ts` (QA runs it under the machine-wide e2e lock, then the full `npm run test:e2e`)
