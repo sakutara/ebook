@@ -86,9 +86,7 @@ decision that allows it). The SA fills it in during discovery; the owner approve
   `tests/unit/`, deployer in `tests/deployer/`, Worker in `tests/worker/` (fake bucket).
 - E2E (`tests/e2e/`) for anything under `src/ui/**`, routing, service worker/offline, or the
   deployer UI. R2 is mocked by `tests/e2e/r2-mock.ts` (`VITE_R2_BASE_URL=https://r2.test`).
-- Known debt (owner, 2026-12-01): failing e2e in `tests/e2e/reader.spec.ts` and
-  `tests/e2e/resume.spec.ts` (22 reported) are pre-existing on `main` and do NOT gate merges. Any
-  other e2e failure does. (Count unverified: port 5174 was held by the owner's deployer.)
+- E2E is fully green on main (2026-12-03, fix-e2e-debt: 137 passed, 1 skipped = deployer upload runs on desktop only). Any e2e failure gates merges.
 - docs/ rule (owner, 2026-12-01): autobuild after a merge to `main` overwrites `docs/` in the main
   working tree — intended, `vite.config.ts` keeps `outDir: 'docs'` (OUT_DIR is ignored on purpose).
   Agents in task worktrees (TL/dev/QA) never edit, stage or commit `docs/`. `npm run test:e2e`
