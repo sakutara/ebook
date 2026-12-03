@@ -328,9 +328,8 @@ describe('reader page', () => {
     const h = harness()
     render(<ReaderPage id="b1" {...h.deps} />)
     await waitReady(h)
-    // Chrome is hidden once ready; a centre tap in the text reveals it.
-    expect(document.querySelector('header')).toBeNull()
-    tapCenter(h)
+    // The intro controls are up once ready; a centre tap would hide them, so only tap when down.
+    if (!document.querySelector('header')) tapCenter(h)
 
     const header = document.querySelector('header')
     expect(header).not.toBeNull()
@@ -354,7 +353,8 @@ describe('reader page', () => {
     const h = harness()
     render(<ReaderPage id="b1" {...h.deps} />)
     await waitReady(h)
-    tapCenter(h)
+    // The intro controls are up once ready; a centre tap would hide them, so only tap when down.
+    if (!document.querySelector('header')) tapCenter(h)
 
     fireEvent.click(screen.getByRole('button', { name: 'Tuỳ chỉnh chữ' }))
     fireEvent.click(screen.getByRole('button', { name: 'Chữ lớn hơn' }))
@@ -512,6 +512,27 @@ describe('error-report.entry.reader', () => {
     render(<ReaderPage id="b1" {...h.deps} {...reportProp()} />)
     await settle()
     expect(screen.queryByRole('button', { name: 'Báo lỗi' })).toBeNull()
+  })
+
+  it('error-report.entry.reader: the top bar is up in the same turn the book becomes ready, not a frame later', async () => {
+    await db.books.put(bookRow())
+    const h = harness()
+    // The first mutation after the loading overlay is gone is the ready commit. Only microtasks
+    // run before the verdict is taken: no timers, no animation frames. A chrome set from a
+    // passive effect cannot have run yet, a layout effect can.
+    let verdict: Promise<boolean> | undefined
+    const observer = new MutationObserver(() => {
+      if (verdict || document.querySelector('[role="status"]:not([aria-live])')) return
+      verdict = (async () => {
+        for (let i = 0; i < 20; i++) await Promise.resolve()
+        return screen.queryByRole('slider', { name: 'Vị trí trong truyện' }) !== null
+      })()
+    })
+    observer.observe(document.body, { subtree: true, childList: true, attributes: true })
+    render(<ReaderPage id="b1" {...h.deps} />)
+    await vi.waitFor(() => expect(verdict).toBeDefined())
+    observer.disconnect()
+    expect(await verdict).toBe(true)
   })
 
   it('error-report.entry.reader: opening the form clears the intro timer and leaves the top bar up', async () => {

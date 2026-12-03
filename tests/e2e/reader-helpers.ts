@@ -23,6 +23,15 @@ export function bookCard(page: Page, title = TITLE): Locator {
   return page.getByRole('article', { name: title })
 }
 
+/**
+ * Waits until the history entry carries the given overlay depth (0 = no overlay open). Closing an
+ * overlay runs history.back() asynchronously; a reload or goto issued before it settles is
+ * cancelled by Chromium (net::ERR_ABORTED).
+ */
+export async function overlaySettled(page: Page, depth = 0): Promise<void> {
+  await page.waitForFunction((d) => ((history.state as { overlayDepth?: number } | null)?.overlayDepth ?? 0) === d, depth)
+}
+
 /** Opens the book from a fresh library load. */
 export async function openFromLibrary(page: Page, card: Locator = bookEntry(page), bookId = BOOK_ID): Promise<void> {
   await page.goto('./')
@@ -57,6 +66,7 @@ export async function expectSheetStatus(page: Page, card: Locator, status: RegEx
   await expect(dialog).toContainText(status)
   await dialog.getByRole('button', { name: 'Đóng' }).click()
   await expect(dialog).toHaveCount(0)
+  await overlaySettled(page)
 }
 
 /** Opens a library card that is already on screen through its sheet, then waits for the reader to be ready. */

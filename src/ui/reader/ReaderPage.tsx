@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { AppDB } from '../../db/db'
 import { CacheError, getBookFile, type CacheDeps, type GetResult } from '../../cache/book-cache'
 import { createFoliateAdapter } from '../../reader/foliate-adapter'
@@ -130,8 +130,9 @@ export function ReaderPage(p: { id: string } & ReaderDeps) {
   })
 
   // Once the book is ready, show the controls for a moment so the way back is visible,
-  // and on the very first book explain the tap zones.
-  useEffect(() => {
+  // and on the very first book explain the tap zones. A layout effect: the bars are up in the
+  // same commit the book is ready, with no frame without them.
+  useLayoutEffect(() => {
     if (view.kind !== 'ready') return
     setChrome(true)
     if (!hintSeen()) setHint(true)
