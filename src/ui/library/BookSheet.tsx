@@ -17,6 +17,10 @@ export interface BookSheetProps {
   /** Clears this book's reading position (with undo). Only offered when the book has one. */
   onClearHistory?: () => void
   onClose: () => void
+  /** Opens the error report for this book. Absent when no report form is configured (no button). */
+  onReport?: () => void
+  /** True while the report form sits on top: Esc is ignored and focus is left alone. */
+  covered?: boolean
 }
 
 const MB_BYTES = 1048576
@@ -38,17 +42,31 @@ export function BookSheet(p: BookSheetProps) {
   const canDownload = p.online || cached
   const pct = fraction === undefined ? undefined : Math.round(fraction * 100)
   const firstBtn = useRef<HTMLButtonElement>(null)
+  const headerActions = useRef<HTMLDivElement>(null)
+  // Read through refs so the listeners below never need re-registering when `covered` changes.
+  const coveredRef = useRef(p.covered ?? false)
+  coveredRef.current = p.covered ?? false
+  const onCloseRef = useRef(p.onClose)
+  onCloseRef.current = p.onClose
+  const wasCovered = useRef(coveredRef.current)
 
   useBackClose(true, p.onClose)
 
   useEffect(() => {
     firstBtn.current?.focus()
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') p.onClose()
+      if (e.key === 'Escape' && !coveredRef.current) onCloseRef.current()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
+
+  // When the form above closes, focus goes back to the "Báo lỗi" button that opened it.
+  useEffect(() => {
+    const now = p.covered ?? false
+    if (wasCovered.current && !now) headerActions.current?.querySelector<HTMLButtonElement>('button[aria-label="Báo lỗi"]')?.focus()
+    wasCovered.current = now
+  }, [p.covered])
 
   const status = localOnly
     ? 'Chỉ còn trên máy · đã gỡ khỏi máy chủ'
@@ -83,7 +101,17 @@ export function BookSheet(p: BookSheetProps) {
             </p>
             {pct !== undefined && pct > 0 && <p class="text-fluid-sm text-ink-muted">{`Đã đọc ${pct}%`}</p>}
           </div>
-          <IconButton icon="close" label="Đóng" class="-me-2 -mt-2 shrink-0 self-start" onClick={p.onClose} />
+          <div ref={headerActions} class="-me-2 -mt-2 flex shrink-0 flex-col self-start">
+            <IconButton icon="close" label="Đóng" class="size-11" onClick={p.onClose} />
+            {p.onReport && (
+              <IconButton
+                icon="report"
+                label="Báo lỗi"
+                class="size-11 text-ink-muted"
+                onClick={p.onReport}
+              />
+            )}
+          </div>
         </div>
 
         {book.note !== undefined && book.note !== '' && (

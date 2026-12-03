@@ -10,7 +10,8 @@ import { Icon } from '../../src/ui/icons/Icon'
 import { query, filter, genre, author, sort, listPages } from '../../src/ui/library/library-state'
 import { LibraryPage } from '../../src/ui/library/LibraryPage'
 import { SearchBar } from '../../src/ui/library/SearchBar'
-import { toast } from '../../src/ui/toast-store'
+import { toast, showToast } from '../../src/ui/toast-store'
+import { Toast } from '../../src/ui/Toast'
 import type { BookSource } from '../../src/source/r2-source'
 import { READ_COUNTS_KEY, bumpReadCount, type ReadCountsValue } from '../../src/catalog/read-counts'
 
@@ -1330,5 +1331,138 @@ describe('library.hot (page)', () => {
     await waitFor(() => expect(articleNames()).toEqual(['Bản a', 'Bản b']))
     fireEvent.click(screen.getByRole('button', { name: 'Làm mới' }))
     await waitFor(() => expect(articleNames()).toEqual(['Bản b', 'Bản a']))
+  })
+})
+
+// error-report: the popup "Báo lỗi" entry, its layers (Esc, Back, toast, focus). The form config and
+// the flush are injected; no Google Form is contacted.
+const REPORT_CFG = { formId: 'test-form', entryBook: '111', entryChapter: '222', entryContent: '333' }
+
+function reportProps() {
+  return { report: { formConfig: REPORT_CFG, flush: vi.fn(async () => {}) } }
+}
+
+async function openReportFromSheet(title: string) {
+  await waitFor(() => expect(card(title)).toBeInTheDocument())
+  fireEvent.click(cover(title))
+  const sheet = screen.getByRole('dialog', { name: title })
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Báo lỗi' }))
+  return sheet
+}
+
+describe('error-report.entry.popup', () => {
+  it('error-report.entry.popup: the popup header has a "Báo lỗi" button that still works while offline', async () => {
+    syncStatus.value = { ...syncStatus.value, online: false }
+    await seed([book('a', 'Sách a')], [file('a')])
+    render(<LibraryPage services={makeServices({ config: true, source: true }) as any} {...reportProps()} />)
+    await waitFor(() => expect(card('Sách a')).toBeInTheDocument())
+    fireEvent.click(cover('Sách a'))
+    const sheet = screen.getByRole('dialog', { name: 'Sách a' })
+    const btn = within(sheet).getByRole('button', { name: 'Báo lỗi' })
+    expect(btn).toBeEnabled()
+    fireEvent.click(btn)
+    expect(screen.getByRole('dialog', { name: 'Báo lỗi truyện' })).toBeInTheDocument()
+  })
+})
+
+describe('error-report.entry.unconfigured', () => {
+  it('error-report.entry.unconfigured: without a report prop the popup has no "Báo lỗi" button', async () => {
+    await seed([book('a', 'Sách a')], [file('a')])
+    render(<LibraryPage services={makeServices({ config: true, source: true }) as any} />)
+    await waitFor(() => expect(card('Sách a')).toBeInTheDocument())
+    fireEvent.click(cover('Sách a'))
+    const sheet = screen.getByRole('dialog', { name: 'Sách a' })
+    expect(within(sheet).queryByRole('button', { name: 'Báo lỗi' })).toBeNull()
+  })
+})
+
+describe('error-report.entry.layout.narrow', () => {
+  it('error-report.entry.layout.narrow: the close and report buttons form one column in the header, both 44 px', async () => {
+    await seed([book('a', 'Sách a')], [file('a')])
+    render(<LibraryPage services={makeServices({ config: true, source: true }) as any} {...reportProps()} />)
+    await waitFor(() => expect(card('Sách a')).toBeInTheDocument())
+    fireEvent.click(cover('Sách a'))
+    const sheet = screen.getByRole('dialog', { name: 'Sách a' })
+    const close = within(sheet).getByRole('button', { name: 'Đóng' })
+    const report = within(sheet).getByRole('button', { name: 'Báo lỗi' })
+    expect(close.parentElement).toBe(report.parentElement)
+    expect(close.parentElement?.className).toContain('flex-col')
+    expect(close.compareDocumentPosition(report) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(report.className).toContain('size-11')
+    expect(close.className).toContain('size-11')
+  })
+})
+
+describe('error-report.entry.layout.wide', () => {
+  it('error-report.entry.layout.wide: the popup shows the report button with the same column layout at wide size', async () => {
+    await seed([book('a', 'Sách a')], [file('a')])
+    render(<LibraryPage services={makeServices({ config: true, source: true }) as any} {...reportProps()} />)
+    await waitFor(() => expect(card('Sách a')).toBeInTheDocument())
+    fireEvent.click(cover('Sách a'))
+    const sheet = screen.getByRole('dialog', { name: 'Sách a' })
+    const report = within(sheet).getByRole('button', { name: 'Báo lỗi' })
+    expect(report.parentElement?.className).toContain('flex-col')
+    expect(report.className).toContain('size-11')
+  })
+})
+
+describe('error-report.layers.toast', () => {
+  it('error-report.layers.toast: a toast shown while the popup is open sits above it (z-[70])', async () => {
+    await seed([book('a', 'Sách a')], [file('a')])
+    render(
+      <>
+        <LibraryPage services={makeServices({ config: true, source: true }) as any} {...reportProps()} />
+        <Toast />
+      </>,
+    )
+    await waitFor(() => expect(card('Sách a')).toBeInTheDocument())
+    fireEvent.click(cover('Sách a'))
+    act(() => showToast('Đã gửi báo lỗi'))
+    const status = screen.getByRole('status')
+    expect(status.className).toContain('z-[70]')
+    expect(status.className).not.toContain('z-40')
+  })
+})
+
+describe('error-report.layers.back', () => {
+  it('error-report.layers.back: a popstate that closes the form leaves the popup open', async () => {
+    await seed([book('a', 'Sách a')], [file('a')])
+    render(<LibraryPage services={makeServices({ config: true, source: true }) as any} {...reportProps()} />)
+    await openReportFromSheet('Sách a')
+    expect(screen.getByRole('dialog', { name: 'Báo lỗi truyện' })).toBeInTheDocument()
+    // Back pops the form's history entry; the popup's entry, one depth shallower, is now current.
+    // Depth comes from history.state because jsdom keeps history across tests in this file.
+    const formDepth = (history.state as { overlayDepth: number }).overlayDepth
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate', { state: { overlay: true, overlayDepth: formDepth - 1 } }))
+    })
+    expect(screen.queryByRole('dialog', { name: 'Báo lỗi truyện' })).toBeNull()
+    expect(screen.getByRole('dialog', { name: 'Sách a' })).toBeInTheDocument()
+  })
+})
+
+describe('error-report.layers.esc', () => {
+  it('error-report.layers.esc: Esc closes only the form; a second Esc closes the popup', async () => {
+    await seed([book('a', 'Sách a')], [file('a')])
+    render(<LibraryPage services={makeServices({ config: true, source: true }) as any} {...reportProps()} />)
+    await openReportFromSheet('Sách a')
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: 'Báo lỗi truyện' })).toBeNull()
+    expect(screen.getByRole('dialog', { name: 'Sách a' })).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: 'Sách a' })).toBeNull()
+  })
+})
+
+describe('error-report.layers.focus', () => {
+  it('error-report.layers.focus: the form takes focus, and on close focus returns to the popup "Báo lỗi" button', async () => {
+    await seed([book('a', 'Sách a')], [file('a')])
+    render(<LibraryPage services={makeServices({ config: true, source: true }) as any} {...reportProps()} />)
+    await openReportFromSheet('Sách a')
+    expect(screen.getByRole('dialog', { name: 'Báo lỗi truyện' })).toHaveFocus()
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Báo lỗi truyện' })).getByRole('button', { name: 'Đóng' }))
+    expect(screen.queryByRole('dialog', { name: 'Báo lỗi truyện' })).toBeNull()
+    const sheet = screen.getByRole('dialog', { name: 'Sách a' })
+    expect(within(sheet).getByRole('button', { name: 'Báo lỗi' })).toHaveFocus()
   })
 })

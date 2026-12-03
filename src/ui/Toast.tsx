@@ -13,7 +13,7 @@ export function Toast({ raised = false }: { raised?: boolean }) {
     <div
       role="status"
       aria-live="polite"
-      class={`fixed inset-x-gutter ${offset} z-40 flex items-center justify-between gap-2 rounded-2xl bg-ink py-2 pe-2 ps-4 text-surface shadow-float lg:left-auto lg:w-96`}
+      class={`fixed inset-x-gutter ${offset} z-[70] flex items-center justify-between gap-2 rounded-2xl bg-ink py-2 pe-2 ps-4 text-surface shadow-float lg:left-auto lg:w-96`}
     >
       <span class="min-w-0 flex-1 text-fluid-sm">{t.text}</span>
       {t.action && (
