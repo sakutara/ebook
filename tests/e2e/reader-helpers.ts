@@ -24,19 +24,43 @@ export function bookCard(page: Page, title = TITLE): Locator {
 }
 
 /** Opens the book from a fresh library load. */
-export async function openFromLibrary(page: Page, card: Locator = bookCard(page), bookId = BOOK_ID): Promise<void> {
+export async function openFromLibrary(page: Page, card: Locator = bookEntry(page), bookId = BOOK_ID): Promise<void> {
   await page.goto('./')
   await openBook(page, card, bookId)
 }
 
-/** Taps a library card's cover, then "Đọc" in the sheet that opens. */
+/**
+ * The book wherever the library shows it: its card in "Tất cả truyện", or its item in the
+ * "Đọc tiếp" row once it has reading progress (a book in that row is left out of the other lists).
+ */
+export function bookEntry(page: Page, title = TITLE): Locator {
+  return bookCard(page, title).or(page.getByRole('button', { name: `Đọc tiếp ${title}`, exact: true }))
+}
+
+/** Taps a library card's cover (or a "Đọc tiếp" item), then "Đọc" in the sheet that opens. */
 export async function tapRead(page: Page, card: Locator): Promise<void> {
-  await card.locator('[data-cover]').click()
+  await openSheet(card)
   await page.getByRole('dialog').getByRole('button', { name: /^Đọc/ }).click()
 }
 
+/** Opens the book sheet from a library card or a "Đọc tiếp" item. */
+export async function openSheet(card: Locator): Promise<void> {
+  const cover = card.locator('[data-cover]')
+  if ((await cover.count()) > 0) await cover.click()
+  else await card.click()
+}
+
+/** Opens the book sheet, waits for its status line to match, and closes it again. */
+export async function expectSheetStatus(page: Page, card: Locator, status: RegExp | string): Promise<void> {
+  await openSheet(card)
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText(status)
+  await dialog.getByRole('button', { name: 'Đóng' }).click()
+  await expect(dialog).toHaveCount(0)
+}
+
 /** Opens a library card that is already on screen through its sheet, then waits for the reader to be ready. */
-export async function openBook(page: Page, card: Locator = bookCard(page), bookId = BOOK_ID): Promise<void> {
+export async function openBook(page: Page, card: Locator = bookEntry(page), bookId = BOOK_ID): Promise<void> {
   await expect(card).toBeVisible()
   await tapRead(page, card)
   await expect(page).toHaveURL(new RegExp(`#/read/${bookId}$`))

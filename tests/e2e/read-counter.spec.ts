@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { epubPath, makeLibrary, mockR2, type MockCounts } from './r2-mock'
 import { marker, tapRead, waitForReady } from './reader-helpers'
 
-const HOT = '10 truyện hot nhất'
+const HOT = 'Truyện hot'
 const DPK_ID = 'dau-pha-thuong-khung'
 
 /** Reads per book, all distinct so the order is unambiguous. Twelve books, ten shown in the hot row. */

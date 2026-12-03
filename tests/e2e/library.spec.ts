@@ -108,9 +108,13 @@ test('app-shell.routes.reader-fullscreen: scroll position is kept when returning
   // Open a card that is already inside the viewport, so clicking does not scroll the page first.
   const visibleTitle = await page.evaluate(() => {
     const vh = window.innerHeight
+    // Fully inside the viewport and not under the sticky header or search bar, or Playwright scrolls to uncover it.
     const found = [...document.querySelectorAll('article')].find((a) => {
-      const r = a.getBoundingClientRect()
-      return r.top > 0 && r.bottom < vh
+      const cover = a.querySelector('[data-cover]')
+      const r = cover?.getBoundingClientRect()
+      if (!cover || !r || r.top <= 0 || r.bottom >= vh) return false
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+      return hit !== null && cover.contains(hit)
     })
     return found?.getAttribute('aria-label') ?? null
   })
@@ -218,29 +222,29 @@ test('library.filter.genre: a genre chip filters the grid and shows its count; t
   await expect(card(page)).toHaveCount(0)
 })
 
-test('library.paging: rows and the main grid load 50 more on real scrolling, and a new order reloads 50', async ({ page, context }) => {
+test('library.paging: each recent row holds 10 with overflow moving down, the main grid loads 50 more on real scrolling, and a new order reloads 50', async ({ page, context }) => {
   const at = (age: number) => new Date(Date.now() - age).toISOString()
   const DAY = 24 * 60 * 60 * 1000
   const books = makeLibrary(199).map((b, i) => ({ ...b, updatedAt: at(i < 70 ? 60_000 : 30 * DAY) }))
   await mockR2(context, { books })
   await page.goto('./')
 
+  // 70 books are new today: 10 stay in the day row, the next 10 move into the week row, the rest go to the main list.
   const cards = page.locator('article')
-  const row = page.getByRole('region', { name: 'Truyện mới trong ngày (70)' })
-  const rowItems = row.locator('[data-recent-item]')
-  await expect(page.getByRole('heading', { name: 'Tất cả truyện (130)' })).toBeVisible()
-  await expect(cards).toHaveCount(50)
-  await expect(rowItems).toHaveCount(50)
-
-  await row.locator('ul').evaluate((el) => el.scrollTo({ left: el.scrollWidth }))
-  await expect(rowItems).toHaveCount(70)
+  const dayRow = page.getByRole('region', { name: 'Truyện mới trong ngày (10)' })
+  const weekRow = page.getByRole('region', { name: 'Truyện mới trong tuần (10)' })
+  await expect(page.getByRole('heading', { name: 'Tất cả truyện (180)' })).toBeVisible()
+  await expect(dayRow.locator('[data-recent-item]')).toHaveCount(10)
+  await expect(weekRow.locator('[data-recent-item]')).toHaveCount(10)
   await expect(cards).toHaveCount(50)
 
   const toBottom = () => page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
   await toBottom()
   await expect(cards).toHaveCount(100)
   await toBottom()
-  await expect(cards).toHaveCount(130)
+  await expect(cards).toHaveCount(150)
+  await toBottom()
+  await expect(cards).toHaveCount(180)
 
   await openFilters(page)
   await page.getByRole('radio', { name: 'A-Z' }).click()
