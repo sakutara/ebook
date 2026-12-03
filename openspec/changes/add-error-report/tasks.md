@@ -79,7 +79,7 @@
   - UI: —
   - Done when: one internal POST helper used by both adapters, story-request tests untouched and green; `createErrorReportAdapter(cfg, fetchFn?)` posts exact body (test asserts it), omits empty content, keeps the op on failure, null config acknowledges nothing posted per existing routing rule; `src/main.tsx` routes `errorReport.submit` through the routing adapter. All tests inject `fetch`.
 
-- [ ] 2.2 Report options: books, chapters, search, count labels
+- [x] 2.2 Report options: books, chapters, search, count labels
   - Scenarios: error-report.select.rank, error-report.select.books-scope, error-report.select.duplicate-titles, error-report.select.nested-toc, error-report.select.large-list, error-report.chapters.open-book, error-report.chapters.saved, error-report.chapters.count, error-report.chapters.manual, error-report.chapters.no-download, error-report.chapters.race, error-report.chapters.corrupt, error-report.prefill.reader.nochapter, error-report.broken.pinned, error-report.broken.send
   - Files: src/reports/report-options.ts, src/reports/count-labels.ts, tests/unit/report-options.test.ts
   - Test: `node scripts/make-fixtures.mjs && npx vitest run tests/unit/report-options.test.ts`
