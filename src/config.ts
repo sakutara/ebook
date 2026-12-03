@@ -91,3 +91,31 @@ export function getRequestFormConfig(
     entryLanguage: entryLanguage === '' ? undefined : entryLanguage,
   }
 }
+
+export interface ReportFormConfig {
+  formId: string
+  entryBook: string
+  entryChapter: string
+  entryContent?: string
+}
+
+/**
+ * Reads the error-report Google Form configuration from Vite env vars.
+ * null unless formId, book entry and chapter entry are set. entryContent is
+ * undefined when empty. Entry ids may be written as '123' or 'entry.123'.
+ */
+export function getReportFormConfig(
+  env: Record<string, string | undefined> = import.meta.env,
+): ReportFormConfig | null {
+  const formId = (env.VITE_REPORT_FORM_ID ?? '').trim()
+  const entryBook = entryId(env.VITE_REPORT_ENTRY_BOOK)
+  const entryChapter = entryId(env.VITE_REPORT_ENTRY_CHAPTER)
+  if (formId === '' || entryBook === '' || entryChapter === '') return null
+  const entryContent = entryId(env.VITE_REPORT_ENTRY_CONTENT)
+  return {
+    formId,
+    entryBook,
+    entryChapter,
+    entryContent: entryContent === '' ? undefined : entryContent,
+  }
+}
