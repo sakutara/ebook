@@ -98,6 +98,14 @@ async function openReport(page: Page): Promise<Locator> {
   return dialog
 }
 
+/** Waits until the history entry carries the given overlay depth, so a Back press hits a pushed layer. */
+async function waitForOverlayDepth(page: Page, depth: number): Promise<void> {
+  await page.waitForFunction(
+    (d) => (history.state as { overlayDepth?: unknown } | null)?.overlayDepth === d,
+    depth,
+  )
+}
+
 function bookBox(dialog: Locator): Locator {
   return dialog.getByRole('combobox', { name: 'Tên truyện', exact: true })
 }
@@ -352,6 +360,8 @@ test('error-report.send.resync: after a reload the offline report is posted exac
   const { posts } = await setup(context)
   await page.goto('./')
   await page.evaluate(() => navigator.serviceWorker.ready)
+  await page.reload()
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
   await openPopup(page)
   await context.setOffline(true)
   const dialog = await openReport(page)
@@ -388,10 +398,12 @@ test('error-report.layers.back: Back closes only the form, a second Back closes 
   await setup(context)
   const sheet = await openPopup(page)
   await openReport(page)
+  await waitForOverlayDepth(page, 2)
 
   await page.goBack()
   await expect(page.getByRole('dialog', { name: 'Báo lỗi truyện', exact: true })).toHaveCount(0)
   await expect(sheet).toBeVisible()
+  await waitForOverlayDepth(page, 1)
 
   await page.goBack()
   await expect(sheet).toHaveCount(0)
