@@ -107,7 +107,7 @@
   - UI: W1, W3; Toast `z-40` to `z-[70]`
   - Done when: `BookSheet` header has the `close` over `report` column (both 44x44) when `onReport` is given, and `covered` makes it ignore Esc and not re-run its focus effect; `LibraryPage` owns `reportId`, renders `ReportDialog` as sibling after `BookSheet`, own back hook at depth; focus returns to the "Báo lỗi" button on close; `main.tsx` passes `report?: { formConfig, flush }` to `LibraryPage` only (absent config means no button); Toast `z-[70]`.
 
-- [ ] 4.2 Reader host: top bar button, dialog, key lock
+- [x] 4.2 Reader host: top bar button, dialog, key lock
   - Scenarios: error-report.entry.reader, error-report.entry.unconfigured, error-report.entry.layout.narrow, error-report.entry.layout.wide, error-report.prefill.reader, error-report.prefill.snapshot, error-report.layers.no-pageturn, error-report.layers.esc, error-report.layers.back
   - Files: src/ui/reader/ReaderPage.tsx, src/ui/reader/ReaderChrome.tsx, src/main.tsx, tests/unit/reader-page.test.tsx
   - Test: `node scripts/make-fixtures.mjs && npx vitest run tests/unit/reader-page.test.tsx tests/unit/app.test.tsx`
