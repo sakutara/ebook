@@ -89,7 +89,7 @@
 
 ## 3. Dialog (wave 3)
 
-- [ ] 3.1 `ReportDialog`
+- [x] 3.1 `ReportDialog`
   - Scenarios: error-report.prefill.popup, error-report.prefill.reader, error-report.prefill.reader.nochapter, error-report.prefill.snapshot, error-report.select.book-change, error-report.chapters.loading, error-report.chapters.race, error-report.chapters.manual, error-report.chapters.corrupt, error-report.broken.send, error-report.broken.pinned, error-report.broken.reader-keeps, error-report.send.online, error-report.send.missing, error-report.send.throttle, error-report.send.honeypot, error-report.send.busy, error-report.send.write-failure, error-report.send.offline, error-report.send.failure-keeps, error-report.layers.esc, error-report.layers.focus, error-report.dialog.layout.narrow, error-report.dialog.layout.wide
   - Files: src/ui/report/ReportDialog.tsx, tests/unit/report-dialog.test.tsx
   - Test: `node scripts/make-fixtures.mjs && npx vitest run tests/unit/report-dialog.test.tsx`
