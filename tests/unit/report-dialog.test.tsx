@@ -21,10 +21,16 @@ const loads = vi.hoisted(() => ({
   next: null as null | ((db: unknown, bookId: string) => Promise<ChapterOptions>),
 }))
 
+// Lets a test hold the book list back (listReportBooks) until it releases it.
+const books = vi.hoisted(() => ({
+  next: null as null | ((db: unknown) => Promise<unknown[]>),
+}))
+
 vi.mock('../../src/reports/report-options', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/reports/report-options')>()
   return {
     ...actual,
+    listReportBooks: (db: AppDB) => (books.next ? books.next(db) : actual.listReportBooks(db)),
     loadChapterOptions: (db: AppDB, bookId: string, openToc?: TocEntry[]) =>
       loads.next ? loads.next(db, bookId) : actual.loadChapterOptions(db, bookId, openToc),
   }
@@ -34,6 +40,7 @@ let db: AppDB
 
 beforeEach(() => {
   loads.next = null
+  books.next = null
   // Fresh database per test: unique name, so fake-indexeddb state never leaks between tests.
   db = new AppDB(`report-dialog-test-${crypto.randomUUID()}`)
   setOnline(true)
@@ -527,5 +534,99 @@ describe('report-dialog', () => {
     expect(dialog.className).toContain('lg:m-auto')
     const submitBtn = screen.getByRole('button', { name: 'Xác nhận gửi' })
     expect(submitBtn.parentElement?.className).toContain('lg:items-end')
+  })
+})
+
+describe('report-dialog: prefill applied late', () => {
+  // The real loaders, bypassing the module mock above (the mock routes back to these stubs).
+  const realOptions = () => vi.importActual<typeof import('../../src/reports/report-options')>('../../src/reports/report-options')
+  /** Holds a promise until `release` is called; the value is produced on release. */
+  function hold(): { gate: () => Promise<void>; release: () => void } {
+    let open!: () => void
+    const p = new Promise<void>((resolve) => {
+      open = resolve
+    })
+    return { gate: () => p, release: open }
+  }
+
+  it('error-report.select.book-change: a prefilled book applied late keeps the chapter box element, typed text and focus', async () => {
+    await seed()
+    const bookGate = hold()
+    const chapterGate = hold()
+    books.next = async (d) => {
+      await bookGate.gate()
+      return (await realOptions()).listReportBooks(d as AppDB)
+    }
+    loads.next = async (d, bookId) => {
+      await chapterGate.gate()
+      return (await realOptions()).loadChapterOptions(d as AppDB, bookId)
+    }
+    await renderDialog({ initial: { bookId: 'A' }, defaultBroken: true })
+    const el = box('Chương')
+    bookGate.release()
+    await waitFor(() => expect(box('Tên truyện')).toHaveValue('Phàm Nhân'))
+    expect(screen.getByText('Đang đọc mục lục…')).toBeInTheDocument()
+    el.focus()
+    fireEvent.input(el, { target: { value: 'Chương 2' } })
+    chapterGate.release()
+    await waitFor(() => expect(screen.queryByText('Đang đọc mục lục…')).toBeNull())
+    expect(box('Chương')).toBe(el)
+    expect(el).toHaveValue('Chương 2')
+    expect(document.activeElement).toBe(el)
+  })
+
+  it('error-report.select.book-change: the reader chapter typed while the chapters load is not replaced by the open chapter', async () => {
+    await seed()
+    const bookGate = hold()
+    const chapterGate = hold()
+    books.next = async (d) => {
+      await bookGate.gate()
+      return (await realOptions()).listReportBooks(d as AppDB)
+    }
+    loads.next = async (d, bookId) => {
+      await chapterGate.gate()
+      return (await realOptions()).loadChapterOptions(d as AppDB, bookId)
+    }
+    await renderDialog({
+      initial: { bookId: 'A', chapter: { href: 'c2.xhtml', label: 'Chương 2: Gặp' } },
+      openToc: { bookId: 'A', toc: TOC },
+      defaultBroken: false,
+    })
+    const el = box('Chương')
+    bookGate.release()
+    await waitFor(() => expect(box('Tên truyện')).toHaveValue('Phàm Nhân'))
+    el.focus()
+    fireEvent.input(el, { target: { value: 'Chương 1' } })
+    chapterGate.release()
+    await waitFor(() => expect(screen.queryByText('Đang đọc mục lục…')).toBeNull())
+    expect(box('Chương')).toBe(el)
+    expect(el).toHaveValue('Chương 1')
+    expect(document.activeElement).toBe(el)
+  })
+
+  it('error-report.select.book-change: a refusal shown before the book list arrives survives the prefilled book', async () => {
+    await seed()
+    const bookGate = hold()
+    books.next = async (d) => {
+      await bookGate.gate()
+      return (await realOptions()).listReportBooks(d as AppDB)
+    }
+    await renderDialog({ initial: { bookId: 'A' }, defaultBroken: true })
+    submit()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Chọn truyện')
+    bookGate.release()
+    await waitFor(() => expect(box('Tên truyện')).toHaveValue('Phàm Nhân'))
+    expect(screen.getByRole('alert')).toHaveTextContent('Chọn truyện')
+  })
+
+  it('error-report.select.book-change: a user pick of another book remounts a fresh chapter box', async () => {
+    await seed()
+    await renderDialog({ initial: { bookId: 'A' }, defaultBroken: true })
+    await waitFor(() => expect(box('Chương')).toHaveValue('File hỏng'))
+    pickOption('Chương', 'Chương 2')
+    const el = box('Chương')
+    pickOption('Tên truyện', 'Đấu Phá')
+    await waitFor(() => expect(box('Chương')).toHaveValue('File hỏng'))
+    expect(box('Chương')).not.toBe(el)
   })
 })
