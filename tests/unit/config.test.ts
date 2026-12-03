@@ -216,6 +216,12 @@ describe('error-report.config.read: getReportFormConfig', () => {
     expect(getReportFormConfig({ ...REPORT_ENV, VITE_REPORT_ENTRY_CHAPTER: undefined })).toBeNull()
   })
 
+  it('error-report.entry.unconfigured: getReportFormConfig returns null when form id or book/chapter entry is missing', () => {
+    expect(getReportFormConfig({ ...REPORT_ENV, VITE_REPORT_FORM_ID: undefined })).toBeNull()
+    expect(getReportFormConfig({ ...REPORT_ENV, VITE_REPORT_ENTRY_BOOK: undefined })).toBeNull()
+    expect(getReportFormConfig({ ...REPORT_ENV, VITE_REPORT_ENTRY_CHAPTER: undefined })).toBeNull()
+  })
+
   it('error-report.config.read: returns null for an empty env', () => {
     expect(getReportFormConfig({})).toBeNull()
   })
