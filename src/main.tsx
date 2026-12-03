@@ -2,9 +2,9 @@ import './polyfills'
 import { render } from 'preact'
 import './styles/app.css'
 import { App } from './app'
-import { getDonateConfig, getRequestFormConfig } from './config'
+import { getDonateConfig, getReportFormConfig, getRequestFormConfig } from './config'
 import { db } from './db/db'
-import { createFormAdapter, createRoutingAdapter } from './sync/form-adapter'
+import { createErrorReportAdapter, createFormAdapter, createRoutingAdapter } from './sync/form-adapter'
 import { localOnlyAdapter } from './sync/adapters'
 import { createSyncEngine } from './sync/sync-engine'
 import { initPWA } from './pwa'
@@ -21,7 +21,10 @@ initPWA()
 const engine = createSyncEngine(
   db,
   createRoutingAdapter(
-    { 'storyRequest.submit': createFormAdapter(db, getRequestFormConfig()) },
+    {
+      'storyRequest.submit': createFormAdapter(db, getRequestFormConfig()),
+      'errorReport.submit': createErrorReportAdapter(getReportFormConfig()),
+    },
     localOnlyAdapter,
   ),
 )

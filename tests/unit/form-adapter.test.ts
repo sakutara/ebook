@@ -3,9 +3,10 @@ import { AppDB } from '../../src/db/db'
 import { enqueue } from '../../src/sync/outbox'
 import { createSyncEngine } from '../../src/sync/sync-engine'
 import { localOnlyAdapter, type SyncAdapter } from '../../src/sync/adapters'
-import { createFormAdapter, createRoutingAdapter } from '../../src/sync/form-adapter'
+import { createErrorReportAdapter, createFormAdapter, createRoutingAdapter } from '../../src/sync/form-adapter'
 import { submitRequest } from '../../src/requests/request-repo'
-import type { RequestFormConfig } from '../../src/config'
+import { submitReport } from '../../src/reports/report-repo'
+import type { ReportFormConfig, RequestFormConfig } from '../../src/config'
 import { setOnline } from '../setup'
 
 const cfg: RequestFormConfig = { formId: 'test-form', entryTitle: '111', entryAuthor: '222', entryKey: '333' }
@@ -140,5 +141,121 @@ describe('form adapter', () => {
     expect(bodies[0]).toMatchObject({ 'entry.555': '凡人修仙传', 'entry.666': 'Trung' })
     expect(bodies[1]).not.toHaveProperty('entry.555')
     expect(bodies[1]).not.toHaveProperty('entry.666')
+  })
+})
+
+describe('error report adapter', () => {
+  const reportCfg: ReportFormConfig = {
+    formId: 'report-form',
+    entryBook: '1344153239',
+    entryChapter: '961734574',
+    entryContent: '633734950',
+  }
+  const REPORT_URL = 'https://docs.google.com/forms/d/e/report-form/formResponse'
+  const input = { book: 'Phàm Nhân Tu Tiên', chapter: 'Chương 12', content: 'Sai chính tả' }
+
+  it('error-report.send.online: POSTs exactly the three configured entries, urlencoded, no-cors, and acks the op', async () => {
+    await submitReport(db, input, 1_000)
+    const [op] = await db.outbox.toArray()
+    const fetchFn = okFetch()
+
+    const result = await createErrorReportAdapter(reportCfg, fetchFn).push([op])
+
+    expect(fetchFn).toHaveBeenCalledTimes(1)
+    const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toBe(REPORT_URL)
+    expect(init.method).toBe('POST')
+    expect(init.mode).toBe('no-cors')
+    expect((init.headers as Record<string, string>)['Content-Type']).toBe('application/x-www-form-urlencoded')
+    expect(init.body).toBe(
+      new URLSearchParams({
+        'entry.1344153239': input.book,
+        'entry.961734574': input.chapter,
+        'entry.633734950': input.content,
+      }).toString(),
+    )
+    expect(result).toEqual({ ok: [op.id], failed: [] })
+  })
+
+  it('error-report.send.empty-content: omits the content entry when content is empty and still posts book and chapter', async () => {
+    await submitReport(db, { ...input, content: '   ' }, 1_000)
+    const [op] = await db.outbox.toArray()
+    const fetchFn = okFetch()
+
+    const result = await createErrorReportAdapter(reportCfg, fetchFn).push([op])
+
+    const [, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit]
+    const fields = Object.fromEntries(new URLSearchParams(init.body as string))
+    expect(fields).toEqual({ 'entry.1344153239': input.book, 'entry.961734574': input.chapter })
+    expect(result).toEqual({ ok: [op.id], failed: [] })
+  })
+
+  it('error-report.send.failure-keeps: a rejected fetch fails the op and a later push sends it', async () => {
+    await submitReport(db, input, 1_000)
+    const [op] = await db.outbox.toArray()
+
+    const failing = vi.fn(async () => { throw new TypeError('Failed to fetch') })
+    const first = await createErrorReportAdapter(reportCfg, failing).push([op])
+    expect(first).toEqual({ ok: [], failed: [{ id: op.id, error: 'Failed to fetch' }] })
+    expect(await db.outbox.get(op.id)).toBeDefined()
+
+    const fetchFn = okFetch()
+    const second = await createErrorReportAdapter(reportCfg, fetchFn).push([op])
+    expect(fetchFn).toHaveBeenCalledTimes(1)
+    expect(second).toEqual({ ok: [op.id], failed: [] })
+  })
+
+  it('error-report.send.failure-keeps: null config acknowledges nothing, fails every op and never fetches', async () => {
+    await submitReport(db, input, 1_000)
+    const [op] = await db.outbox.toArray()
+    const fetchFn = okFetch()
+
+    const result = await createErrorReportAdapter(null, fetchFn).push([op])
+
+    expect(fetchFn).not.toHaveBeenCalled()
+    expect(result).toEqual({ ok: [], failed: [{ id: op.id, error: 'form-not-configured' }] })
+  })
+
+  it('error-report.send.resync: an op queued offline is POSTed exactly once after going online and leaves the outbox', async () => {
+    setOnline(false)
+    await submitReport(db, input, 1_000)
+    const fetchFn = okFetch()
+    const engine = createSyncEngine(
+      db,
+      createRoutingAdapter({ 'errorReport.submit': createErrorReportAdapter(reportCfg, fetchFn) }, localOnlyAdapter),
+    )
+    engine.start()
+    setOnline(true)
+    await vi.waitFor(async () => expect(await db.outbox.count()).toBe(0))
+    expect(fetchFn).toHaveBeenCalledTimes(1)
+    engine.stop()
+  })
+
+  it('error-report.send.reuse: story request and error report both post through the shared helper with the same transport', async () => {
+    await submitRequest(db, { title: 'Phàm Nhân Tu Tiên', author: '' }, 1_000)
+    await submitReport(db, input, 20_000)
+    const ops = await db.outbox.orderBy('createdAt').toArray()
+    const fetchFn = okFetch()
+    const router = createRoutingAdapter(
+      {
+        'storyRequest.submit': createFormAdapter(db, cfg, fetchFn),
+        'errorReport.submit': createErrorReportAdapter(
+          { formId: 'report-form', entryBook: '1344153239', entryChapter: '961734574' },
+          fetchFn,
+        ),
+      },
+      localOnlyAdapter,
+    )
+
+    const result = await router.push(ops)
+
+    expect(result.ok.sort()).toEqual(ops.map((o) => o.id).sort())
+    const urls = fetchFn.mock.calls.map(([url]) => url)
+    expect(urls).toEqual([URL_EXPECTED, 'https://docs.google.com/forms/d/e/report-form/formResponse'])
+    for (const [, init] of fetchFn.mock.calls as unknown as [string, RequestInit][]) {
+      expect(init.method).toBe('POST')
+      expect(init.mode).toBe('no-cors')
+      expect((init.headers as Record<string, string>)['Content-Type']).toBe('application/x-www-form-urlencoded')
+    }
   })
 })
