@@ -338,6 +338,7 @@ describe('reader page', () => {
       'Về thư viện',
       'Mục lục',
       'Ẩn mục lục',
+      'Nghe từ trang này',
       'Tuỳ chỉnh chữ',
     ])
     for (const b of buttons) {

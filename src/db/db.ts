@@ -35,6 +35,11 @@ export interface StoryRequest {
   createdAt: number; sentAt: number | null; updatedAt: number; deleted: 0
 }
 
+/** Background music or chapter jingle the reader added from a file on this device. */
+export interface AudioTrack {
+  id: string; kind: 'music' | 'jingle'; name: string; blob: Blob; size: number; createdAt: number
+}
+
 export class AppDB extends Dexie {
   settings!: EntityTable<Setting, 'key'>
   outbox!: EntityTable<OutboxOp, 'id'>
@@ -42,6 +47,7 @@ export class AppDB extends Dexie {
   bookFiles!: EntityTable<BookFile, 'bookId'>
   progress!: EntityTable<Progress, 'id'>
   storyRequests!: EntityTable<StoryRequest, 'id'>
+  audioTracks!: EntityTable<AudioTrack, 'id'>
 
   constructor(name = 'ebook') {
     super(name)
@@ -113,6 +119,16 @@ export class AppDB extends Dexie {
           op.payload = { ...op.payload, key }
         })
       }
+    })
+    this.version(6).stores({
+      settings: 'key',
+      outbox: 'id, createdAt',
+      books: 'id, normTitle, inDrive, lastSeenAt',
+      bookFiles: 'bookId, cachedAt, lastOpenedAt',
+      covers: null,
+      progress: 'id, bookId, normTitle, updatedAt',
+      storyRequests: 'id, &key, createdAt',
+      audioTracks: 'id, kind, createdAt',
     })
   }
 }

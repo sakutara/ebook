@@ -35,6 +35,15 @@ export const ICON_NAMES = [
   'sliders',
   'saved',
   'share',
+  'listen',
+  'play',
+  'pause',
+  'sentence-prev',
+  'sentence-next',
+  'chapter-prev',
+  'chapter-next',
+  'locate',
+  'music',
 ] as const
 
 export type IconName = (typeof ICON_NAMES)[number]

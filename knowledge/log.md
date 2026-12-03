@@ -52,3 +52,6 @@
 ## 2026-12-01 — add-read-counter archived
 - Merged on `main` (16 tasks incl. 4.5: hot row leaves out "Đọc tiếp" books); archived to `openspec/changes/archive/2026-12-01-add-read-counter/`, main specs `app-shell`, `catalog`, `library`, `worker` created.
 - Decision [0009](/decisions/0009-anonymous-read-counter-d1.md) verified by the owner (stable). Owner D1 + Worker deploy steps pending: [Deploy the R2 Worker](/playbooks/deploy-r2-worker.md).
+
+## 2026-12-03 — add-audiobook-tts
+- Decision [0010](/decisions/0010-on-device-tts.md) (stable, owner-approved 2026-12-03; download needs a confirm step): on-device Vietnamese TTS; added [audioTracks](/data/audio-tracks.md) (Dexie v6).

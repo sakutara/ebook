@@ -17,6 +17,12 @@ export interface ReaderAdapter {
   next(): Promise<void>
   prev(): Promise<void>
   setPrefs(css: string): void
-  onRelocate(cb: (info: RelocateInfo & { tocLabel?: string }) => void): () => void
+  onRelocate(cb: (info: RelocateInfo & { tocLabel?: string; byUser?: boolean }) => void): () => void
+  /** Detached document of a section, for reading its text. Null when it cannot be read aloud. */
+  sectionDocument(index: number): Promise<Document | null>
+  /** The section on screen: its document and the range of the visible page. */
+  visible(): { index: number; doc: Document; range: Range | null } | null
+  /** Shows the page holding a range, picked from the section's rendered document. */
+  goToRange(index: number, pick: (doc: Document) => Range | number): Promise<void>
   destroy(): void
 }

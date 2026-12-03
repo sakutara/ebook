@@ -1,7 +1,7 @@
 import type { AppDB } from '../db/db'
 import { requestKey } from '../domain/request-text'
 
-const SKIP = new Set(['outbox', 'books', 'bookFiles', 'covers'])
+const SKIP = new Set(['outbox', 'books', 'bookFiles', 'covers', 'audioTracks'])
 
 /** Export every table except the outbox as one JSON blob. */
 export async function exportData(db: AppDB): Promise<Blob> {

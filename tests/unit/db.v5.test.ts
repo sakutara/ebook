@@ -90,7 +90,7 @@ describe('db.v5', () => {
 
     const db = await newDb(name)
 
-    expect(db.verno).toBe(5)
+    expect(db.verno).toBe(6)
     const rows = await db.storyRequests.orderBy('createdAt').toArray()
     expect(rows.map((r) => [r.id, r.key])).toEqual([
       ['r1', 'tam quoc'],
