@@ -1,8 +1,14 @@
+import type { JSX } from 'preact'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, cleanup, act } from '@testing-library/preact'
 import { useState } from 'preact/hooks'
 import { goBack, navigate, route } from '../../src/router'
 import { useBackClose } from '../../src/ui/useBackClose'
+import { FilterPanel } from '../../src/ui/library/FilterPanel'
+import { BookSheet } from '../../src/ui/library/BookSheet'
+import type { CardModel } from '../../src/ui/library/library-model'
+import type { Book } from '../../src/db/db'
+import { ConfirmDialog } from '../../src/ui/settings/SettingsPage'
 
 afterEach(() => {
   cleanup()
@@ -60,4 +66,113 @@ describe('app-shell.back.overlay', () => {
     })
     expect(queryByRole('dialog')).toBeNull()
   })
+})
+
+/** Simulates the browser traversing to an entry with `state` (as Back does). */
+function popTo(state: unknown): void {
+  history.replaceState(state, '', '#/')
+  act(() => {
+    window.dispatchEvent(new PopStateEvent('popstate', { state }))
+  })
+}
+
+// error-report.layers.back.regression: the existing overlays keep their Back and in-page close behaviour.
+const book: Book = {
+  id: 'a', name: 'a.epub', title: 'A', normTitle: 'a', author: 'X', normAuthor: 'x', genres: [],
+  description: '', size: 1048576, modifiedTime: 0, md5: 'm', inDrive: 1, lastSeenAt: 0, updatedAt: 0,
+}
+const card: CardModel = { book, cached: false, stale: false, localOnly: false }
+const filterOptions = [{ value: 'all', label: 'All', count: 1 }]
+
+function Toggle(p: { children: (open: boolean, close: () => void) => preact.JSX.Element }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button type="button" data-testid="open" onClick={() => setOpen(true)} />
+      <button type="button" data-testid="close" onClick={() => setOpen(false)} />
+      <span data-testid="state">{open ? 'open' : 'closed'}</span>
+      {p.children(open, () => setOpen(false))}
+    </>
+  )
+}
+
+const overlays: Array<{ name: string; mount: () => preact.JSX.Element }> = [
+  {
+    name: 'FilterPanel',
+    mount: () => (
+      <Toggle>
+        {(open, close) => (
+          <FilterPanel authors={filterOptions} authorValue="" genres={filterOptions} genreValue=""
+            resultCount={1} open={open} onClose={close} />
+        )}
+      </Toggle>
+    ),
+  },
+  {
+    name: 'Settings confirm',
+    mount: () => (
+      <Toggle>
+        {(open, close) => (
+          <ConfirmDialog open={open} message="m" confirmLabel="ok" onConfirm={close} onCancel={close} />
+        )}
+      </Toggle>
+    ),
+  },
+  {
+    name: 'BookSheet',
+    mount: () => (
+      <Toggle>
+        {(open, close) => open ? (
+          <BookSheet card={card} online onRead={close} onDownload={close} onRemoveSaved={close}
+            onShare={close} onClose={close} />
+        ) : null}
+      </Toggle>
+    ),
+  },
+  {
+    name: 'reader sheet',
+    mount: () => <ReaderSheetHarness />,
+  },
+]
+
+/** Same hook call as ReaderPage: one `sheet` state drives the overlay. */
+function ReaderSheetHarness() {
+  const [sheet, setSheet] = useState<'toc' | null>(null)
+  useBackClose(sheet !== null, () => setSheet(null))
+  return (
+    <>
+      <button type="button" data-testid="open" onClick={() => setSheet('toc')} />
+      <button type="button" data-testid="close" onClick={() => setSheet(null)} />
+      <span data-testid="state">{sheet === 'toc' ? 'open' : 'closed'}</span>
+    </>
+  )
+}
+
+describe('error-report.layers.back.regression', () => {
+  for (const o of overlays) {
+    it(`error-report.layers.back.regression: ${o.name} open then Back leaves no extra history entry`, () => {
+      const push = vi.spyOn(history, 'pushState')
+      const back = vi.spyOn(history, 'back').mockImplementation(() => {})
+      const { getByTestId } = render(o.mount())
+      act(() => getByTestId('open').click())
+      expect(push).toHaveBeenCalledTimes(1)
+      expect(getByTestId('state').textContent).toBe('open')
+      popTo(null)
+      expect(getByTestId('state').textContent).toBe('closed')
+      expect(back).not.toHaveBeenCalled()
+      expect(push).toHaveBeenCalledTimes(1)
+    })
+
+    it(`error-report.layers.back.regression: ${o.name} open then in-page close removes its entry once`, () => {
+      const push = vi.spyOn(history, 'pushState')
+      const back = vi.spyOn(history, 'back').mockImplementation(() => {})
+      const { getByTestId } = render(o.mount())
+      act(() => getByTestId('open').click())
+      expect(push).toHaveBeenCalledTimes(1)
+      act(() => getByTestId('close').click())
+      expect(getByTestId('state').textContent).toBe('closed')
+      expect(back).toHaveBeenCalledTimes(1)
+      expect(push).toHaveBeenCalledTimes(1)
+    })
+  }
 })
