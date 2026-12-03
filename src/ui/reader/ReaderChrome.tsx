@@ -16,6 +16,8 @@ export interface ReaderChromeProps {
   onSeek: (fraction: number) => void
   /** Absent while listening. */
   onListen?: () => void
+  /** Absent when no report form is configured, and while the book is not ready. */
+  onReport?: () => void
   /** Player controls, shown above the position slider. */
   children?: ComponentChildren
 }
@@ -41,6 +43,17 @@ export function ReaderChrome(p: ReaderChromeProps) {
           }}
         />
         {p.onListen && <IconButton icon="listen" label="Nghe từ trang này" onClick={() => p.onListen?.()} />}
+        {p.onReport && (
+          <IconButton
+            icon="report"
+            label="Báo lỗi"
+            onClick={(e) => {
+              // The form covers the book: the opener must not keep focus once it is open.
+              ;(e.currentTarget as HTMLElement).blur()
+              p.onReport?.()
+            }}
+          />
+        )}
         <IconButton icon="typography" label="Tuỳ chỉnh chữ" onClick={() => p.onPrefs()} />
       </header>
       <footer class="absolute inset-x-0 bottom-0 z-20 flex flex-col gap-1 border-t border-current/10 bg-[var(--reader-bg)] px-gutter py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-[var(--reader-fg)]">

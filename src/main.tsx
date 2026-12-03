@@ -48,6 +48,7 @@ render(
           id={id}
           db={services.db}
           cacheDeps={services.cacheDeps}
+          report={reportFormConfig ? { formConfig: reportFormConfig, flush: engine.flush } : undefined}
           onNotice={showToast}
           onBack={() => goBack('#/')}
         />

@@ -477,3 +477,153 @@ describe('foliate adapter relocate payload', () => {
     container.remove()
   })
 })
+
+// error-report: the reader "Báo lỗi" entry, its prefill, and its layers. The form config and the
+// flush are injected; no Google Form is contacted.
+const REPORT_CFG = { formId: 'test-form', entryBook: '111', entryChapter: '222' }
+
+function reportProp() {
+  return { report: { formConfig: REPORT_CFG, flush: vi.fn(async () => {}) } }
+}
+
+/** Opens the reader with the book on screen and the relocate position at `href`/`label`. */
+async function openReaderWithReport(h: Harness, href = 'c1', label = 'Chương 1') {
+  await db.books.put(bookRow())
+  render(<ReaderPage id="b1" {...h.deps} {...reportProp()} />)
+  await waitReady(h)
+  act(() => h.adapter.emit({ ...info('c-now'), tocHref: href, tocLabel: label } as RelocateInfo & { tocLabel?: string }))
+}
+
+describe('error-report.entry.reader', () => {
+  it('error-report.entry.reader: the top bar has a "Báo lỗi" button between listen and typography once the book is ready', async () => {
+    const h = harness()
+    await openReaderWithReport(h)
+    const report = screen.getByRole('button', { name: 'Báo lỗi' })
+    const listen = screen.getByRole('button', { name: 'Nghe từ trang này' })
+    const typo = screen.getByRole('button', { name: 'Tuỳ chỉnh chữ' })
+    expect(listen.compareDocumentPosition(report) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(report.compareDocumentPosition(typo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('error-report.entry.reader: the "Báo lỗi" button is absent while the book is still loading', async () => {
+    await db.books.put(bookRow())
+    const h = harness()
+    h.deps.getFile = vi.fn(() => new Promise<GetResult>(() => {})) as unknown as ReaderDeps['getFile']
+    render(<ReaderPage id="b1" {...h.deps} {...reportProp()} />)
+    await settle()
+    expect(screen.queryByRole('button', { name: 'Báo lỗi' })).toBeNull()
+  })
+
+  it('error-report.entry.reader: opening the form clears the intro timer and leaves the top bar up', async () => {
+    const h = harness()
+    await openReaderWithReport(h)
+    const clear = vi.spyOn(globalThis, 'clearTimeout')
+    fireEvent.click(screen.getByRole('button', { name: 'Báo lỗi' }))
+    expect(clear).toHaveBeenCalled()
+    expect(screen.getByRole('dialog', { name: 'Báo lỗi truyện' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Tuỳ chỉnh chữ' })).toBeInTheDocument()
+    clear.mockRestore()
+  })
+})
+
+describe('error-report.entry.unconfigured', () => {
+  it('error-report.entry.unconfigured: without a report prop the reader has no "Báo lỗi" button', async () => {
+    await db.books.put(bookRow())
+    const h = harness()
+    render(<ReaderPage id="b1" {...h.deps} />)
+    await waitReady(h)
+    expect(screen.queryByRole('button', { name: 'Báo lỗi' })).toBeNull()
+  })
+})
+
+describe('error-report.entry.layout.narrow', () => {
+  it('error-report.entry.layout.narrow: the top bar holds five 44 px buttons and a truncated title', async () => {
+    const h = harness()
+    await openReaderWithReport(h)
+    const header = screen.getByRole('banner')
+    // The desktop-only TOC toggle stays in the DOM but is hidden below lg; count what is shown.
+    const buttons = within(header).getAllByRole("button").filter((b) => !b.className.includes("max-lg:hidden"))
+    expect(buttons).toHaveLength(5)
+    for (const b of buttons) expect(b.className).toMatch(/min-h-11|size-11/)
+    const report = within(header).getByRole('button', { name: 'Báo lỗi' })
+    expect(report.className).not.toContain('hidden')
+    const title = within(header).getByRole('heading', { level: 1 })
+    expect(title.className).toContain('truncate')
+    expect(title.className).toContain('min-w-0')
+  })
+})
+
+describe('error-report.entry.layout.wide', () => {
+  it('error-report.entry.layout.wide: the reader top bar shows the report button at wide size', async () => {
+    const h = harness()
+    await openReaderWithReport(h)
+    const report = screen.getByRole('button', { name: 'Báo lỗi' })
+    expect(report.className).not.toContain('hidden')
+    expect(report.className).not.toContain('lg:')
+  })
+})
+
+describe('error-report.prefill.reader', () => {
+  it('error-report.prefill.reader: the form opens with the book and the chapter on screen', async () => {
+    const h = harness()
+    await openReaderWithReport(h, 'c1', 'Chương 1')
+    fireEvent.click(screen.getByRole('button', { name: 'Báo lỗi' }))
+    const dialog = screen.getByRole('dialog', { name: 'Báo lỗi truyện' })
+    await waitFor(() => expect(within(dialog).getByRole("combobox", { name: "Tên truyện" })).toHaveValue("Sách mẫu"))
+    await waitFor(() => expect(within(dialog).getByRole("combobox", { name: "Chương" })).toHaveValue("Chương 1"))
+  })
+})
+
+describe('error-report.prefill.snapshot', () => {
+  it('error-report.prefill.snapshot: a later page change does not change the chapter already filled', async () => {
+    const h = harness()
+    await openReaderWithReport(h, 'c1', 'Chương 1')
+    fireEvent.click(screen.getByRole('button', { name: 'Báo lỗi' }))
+    const dialog = screen.getByRole('dialog', { name: 'Báo lỗi truyện' })
+    await waitFor(() => expect(within(dialog).getByRole("combobox", { name: "Chương" })).toHaveValue("Chương 1"))
+    act(() => h.adapter.emit({ ...info("c-other"), tocHref: "c9", tocLabel: "Chương 9" } as RelocateInfo & { tocLabel?: string }))
+    await settle()
+    expect(within(dialog).getByRole("combobox", { name: "Chương" })).toHaveValue("Chương 1")
+  })
+})
+
+describe('error-report.layers.no-pageturn', () => {
+  it('error-report.layers.no-pageturn: arrow keys do not turn the page while the form is open', async () => {
+    const h = harness()
+    await openReaderWithReport(h)
+    fireEvent.click(screen.getByRole('button', { name: 'Báo lỗi' }))
+    const before = h.adapter.next.mock.calls.length
+    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    expect(h.adapter.next.mock.calls.length).toBe(before)
+    // After the form closes the arrow keys turn pages again.
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: 'Báo lỗi truyện' })).toBeNull()
+    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    expect(h.adapter.next.mock.calls.length).toBe(before + 1)
+  })
+})
+
+describe('error-report.layers.esc', () => {
+  it('error-report.layers.esc: Esc closes only the form and the reader stays as it was', async () => {
+    const h = harness()
+    await openReaderWithReport(h)
+    fireEvent.click(screen.getByRole('button', { name: 'Báo lỗi' }))
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: 'Báo lỗi truyện' })).toBeNull()
+    expect(h.onBack).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Báo lỗi' })).toBeInTheDocument()
+  })
+})
+
+describe('error-report.layers.back', () => {
+  it('error-report.layers.back: Back with the form open closes only the form', async () => {
+    const h = harness()
+    await openReaderWithReport(h)
+    fireEvent.click(screen.getByRole('button', { name: 'Báo lỗi' }))
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate', { state: null }))
+    })
+    expect(screen.queryByRole('dialog', { name: 'Báo lỗi truyện' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Báo lỗi' })).toBeInTheDocument()
+  })
+})

@@ -28,10 +28,16 @@ import { AudioSheet } from './AudioSheet'
 import { ListenBar } from './ListenBar'
 import { useListen } from './useListen'
 import { startWakeLock } from '../../reader/wake-lock'
+import type { ReportFormConfig } from '../../config'
+import { ReportDialog, REPORT_TOAST } from '../report/ReportDialog'
+import { flattenToc, matchCurrentChapter } from '../../reports/report-options'
+import { showToast } from '../toast-store'
 
 export interface ReaderDeps {
   db: AppDB
   cacheDeps: CacheDeps
+  /** Error report: absent when no report form is configured, so the top bar has no "Báo lỗi" button. */
+  report?: { formConfig: ReportFormConfig; flush: () => Promise<void> }
   createAdapter?: (
     container: HTMLElement,
     opts?: { onSectionLoad?: (doc: Document, index: number) => void },
@@ -48,7 +54,13 @@ type View =
   | { kind: 'not-found' }
   | { kind: 'error'; error: 'offline' | 'network' | 'quota' }
 
-type Sheet = null | 'toc' | 'prefs' | 'audio'
+type Sheet = null | 'toc' | 'prefs' | 'audio' | 'report'
+
+/** What the error-report dialog starts with, taken when it opens. */
+interface ReportSnapshot {
+  initial: { bookId: string; chapter?: { href?: string; label: string } }
+  openToc: { bookId: string; toc: TocEntry[] }
+}
 
 const HINT_KEY = 'reader.tapHintSeen'
 /** Set while the reader has hidden the TOC side panel on wide screens. */
@@ -81,6 +93,7 @@ function isControl(target: EventTarget | null): boolean {
 
 export function ReaderPage(p: { id: string } & ReaderDeps) {
   const { id, db, cacheDeps, onNotice } = p
+  const report = p.report
   const createAdapter = p.createAdapter ?? createFoliateAdapter
   const getFile = p.getFile ?? getBookFile
 
@@ -90,13 +103,17 @@ export function ReaderPage(p: { id: string } & ReaderDeps) {
   const [view, setView] = useState<View>({ kind: 'loading' })
   const [title, setTitle] = useState('')
   const [toc, setToc] = useState<TocEntry[]>([])
-  const [loc, setLoc] = useState<{ fraction: number; label: string }>({ fraction: 0, label: '' })
+  const [loc, setLoc] = useState<{ fraction: number; label: string; href?: string }>({ fraction: 0, label: '' })
   const [prefs, setPrefs] = useState<ReaderPrefs>(DEFAULT_PREFS)
   const mediaRef = useRef<MediaKeys | null>(null)
   const prefsRef = useRef<ReaderPrefs>(DEFAULT_PREFS)
   prefsRef.current = prefs
   const [chrome, setChrome] = useState(false)
   const [sheet, setSheet] = useState<Sheet>(null)
+  // The key handlers are created once per load, so they read the open sheet through this ref.
+  const sheetRef = useRef<Sheet>(null)
+  sheetRef.current = sheet
+  const [reportSnap, setReportSnap] = useState<ReportSnapshot | null>(null)
   const [tocOpen, setTocOpen] = useState(() => !tocHidden())
   const [hint, setHint] = useState(false)
   const introTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -171,6 +188,8 @@ export function ReaderPage(p: { id: string } & ReaderDeps) {
     }, 1000)
 
     const onKey = (e: KeyboardEvent): void => {
+      // The error-report form covers the book: its own listener handles Esc and the keys.
+      if (sheetRef.current === 'report') return
       if (e.key === 'Escape') {
         setSheet(null)
         return
@@ -297,8 +316,8 @@ export function ReaderPage(p: { id: string } & ReaderDeps) {
       const normTitle = book?.normTitle ?? ''
       const last: { anchor: Anchor | null } = { anchor: null }
       let saveNow = false
-      unsubscribe = a.onRelocate((info: RelocateInfo & { tocLabel?: string }) => {
-        setLoc({ fraction: info.fraction, label: info.tocLabel ?? '' })
+      unsubscribe = a.onRelocate((info: RelocateInfo & { tocLabel?: string; tocHref?: string }) => {
+        setLoc({ fraction: info.fraction, label: info.tocLabel ?? '', href: info.tocHref })
         const anchor = buildAnchor(info, { id, normTitle }, res.md5)
         last.anchor = anchor
         if (saveNow) {
@@ -359,6 +378,19 @@ export function ReaderPage(p: { id: string } & ReaderDeps) {
   const back = (): void => {
     if (p.onBack) p.onBack()
     else goBack('#/')
+  }
+
+  const openReport = (): void => {
+    // The controls were just used: the intro timer must not hide them behind the form.
+    clearTimeout(introTimer.current)
+    // Snapshot on open: later page or audio changes do not alter what the form starts with.
+    const match = matchCurrentChapter(flattenToc(toc), { href: loc.href, label: loc.label })
+    const chapter = match ? { href: match.href, label: match.raw ?? match.label } : undefined
+    setReportSnap({
+      initial: { bookId: id, chapter },
+      openToc: { bookId: id, toc },
+    })
+    setSheet('report')
   }
 
   const changePrefs = async (next: ReaderPrefs): Promise<void> => {
@@ -495,6 +527,7 @@ export function ReaderPage(p: { id: string } & ReaderDeps) {
             onPrefs={() => setSheet('prefs')}
             onSeek={seek}
             onListen={view.kind === 'ready' && !listen.active ? listen.startHere : undefined}
+            onReport={view.kind === 'ready' && report ? openReport : undefined}
           >
             {listen.active && <ListenBar listen={listen} onSettings={() => setSheet('audio')} />}
           </ReaderChrome>
@@ -514,6 +547,18 @@ export function ReaderPage(p: { id: string } & ReaderDeps) {
       {sheet === 'audio' && <AudioSheet db={db} onPreview={listen.pause} onClose={() => setSheet(null)} />}
       {sheet === 'prefs' && (
         <PrefsSheet prefs={prefs} onChange={(next) => void changePrefs(next)} onClose={() => setSheet(null)} />
+      )}
+      {sheet === 'report' && report && reportSnap && (
+        <ReportDialog
+          db={db}
+          formConfig={report.formConfig}
+          flush={report.flush}
+          initial={reportSnap.initial}
+          openToc={reportSnap.openToc}
+          defaultBroken={false}
+          onClose={() => setSheet(null)}
+          onResult={(outcome) => showToast(REPORT_TOAST[outcome])}
+        />
       )}
     </div>
   )
