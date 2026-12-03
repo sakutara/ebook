@@ -13,7 +13,7 @@
     </svg>
     ```
 
-- [ ] 1.2 Report form config and `.env.example`
+- [x] 1.2 Report form config and `.env.example`
   - Scenarios: error-report.config.read, error-report.entry.unconfigured (config part)
   - Files: src/config.ts, tests/unit/config.test.ts, .env.example
   - Test: `npx vitest run tests/unit/config.test.ts`
