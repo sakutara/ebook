@@ -5,6 +5,7 @@ import { normalize } from '../../src/domain/title'
 import type { ReportFormConfig } from '../../src/config'
 import { createErrorReportAdapter } from '../../src/sync/form-adapter'
 import { createSyncEngine } from '../../src/sync/sync-engine'
+import type { ChapterOptions } from '../../src/reports/report-options'
 import { ReportDialog, REPORT_TOAST, type ReportDialogProps } from '../../src/ui/report/ReportDialog'
 import type { TocEntry } from '../../src/ui/reader/TocPanel'
 import { setOnline } from '../setup'
@@ -15,9 +16,24 @@ const TOC: TocEntry[] = [
   { label: 'Chương 2: Gặp', href: 'c2.xhtml' },
 ]
 
+// Lets a test replace loadChapterOptions with deferred stubs; unset, the real loader runs.
+const loads = vi.hoisted(() => ({
+  next: null as null | ((db: unknown, bookId: string) => Promise<ChapterOptions>),
+}))
+
+vi.mock('../../src/reports/report-options', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/reports/report-options')>()
+  return {
+    ...actual,
+    loadChapterOptions: (db: AppDB, bookId: string, openToc?: TocEntry[]) =>
+      loads.next ? loads.next(db, bookId) : actual.loadChapterOptions(db, bookId, openToc),
+  }
+})
+
 let db: AppDB
 
 beforeEach(() => {
+  loads.next = null
   // Fresh database per test: unique name, so fake-indexeddb state never leaks between tests.
   db = new AppDB(`report-dialog-test-${crypto.randomUUID()}`)
   setOnline(true)
@@ -213,16 +229,34 @@ describe('report-dialog', () => {
     expect(screen.getByRole('option', { name: 'Chương 3' })).toBeInTheDocument()
   })
 
-  it('error-report.chapters.race: a late result for an earlier book is dropped', async () => {
+  it('error-report.chapters.race: A -> B -> A drops the stale first A load (token) and the late B load', async () => {
     await seed()
-    await renderDialog({ defaultBroken: true, openToc: { bookId: 'B', toc: [{ label: 'Gặp Lại', href: 'x' }] } })
-    pickOption('Tên truyện', 'Truyện Mới')
-    pickOption('Tên truyện', 'Đấu Phá')
-    await new Promise((resolve) => setTimeout(resolve, 80))
+    const pending: Array<{ bookId: string; resolve: (r: ChapterOptions) => void }> = []
+    loads.next = (_db, bookId) =>
+      new Promise<ChapterOptions>((resolve) => {
+        pending.push({ bookId, resolve })
+      })
+    await renderDialog({ defaultBroken: true })
+    pickOption('Tên truyện', 'Phàm Nhân') // load 1: A, will be stale
+    pickOption('Tên truyện', 'Đấu Phá') // load 2: B, will be late
+    pickOption('Tên truyện', 'Phàm Nhân') // load 3: A again, current
+    expect(pending.map((c) => c.bookId)).toEqual(['A', 'B', 'A'])
+    const [staleA, lateB, currentA] = pending
+    const chapter = (label: string): ChapterOptions => ({
+      source: 'count',
+      options: [{ id: label, label, value: label }],
+    })
+    currentA.resolve(chapter('Chương Hiện Tại'))
+    await waitFor(() => expect(screen.queryByText('Đang đọc mục lục…')).toBeNull())
+    // Same book id as the current choice, so only the token can drop it.
+    staleA.resolve(chapter('Chương Cũ A'))
+    lateB.resolve(chapter('Chương Của B'))
+    await new Promise((resolve) => setTimeout(resolve, 30))
     fireEvent.click(box('Chương'))
     const options = screen.getAllByRole('option').map((o) => o.textContent)
-    expect(options).toContain('Gặp Lại')
-    expect(options.some((t) => t?.startsWith('Chương'))).toBe(false)
+    expect(options).toContain('Chương Hiện Tại')
+    expect(options).not.toContain('Chương Cũ A')
+    expect(options).not.toContain('Chương Của B')
   })
 
   it('error-report.chapters.manual: no list allows free text, kept on blur and sent as typed', async () => {
@@ -427,6 +461,19 @@ describe('report-dialog', () => {
     expect(onClose).not.toHaveBeenCalled()
     fireEvent.keyDown(box('Chương'), { key: 'Escape' })
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('error-report.layers.focus: a backdrop tap does not close the dialog and keeps the typed text', async () => {
+    await seed()
+    const { onClose } = await renderDialog({ initial: { bookId: 'A' }, defaultBroken: true })
+    await waitFor(() => expect(box('Chương')).toHaveValue('File hỏng'))
+    fireEvent.input(content(), { target: { value: 'Giữ lại nội dung' } })
+    const backdrop = screen.getByRole('dialog').parentElement?.firstElementChild as HTMLElement
+    expect(backdrop).toHaveAttribute('aria-hidden', 'true')
+    fireEvent.click(backdrop)
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(content()).toHaveValue('Giữ lại nội dung')
   })
 
   it('error-report.layers.focus: focus enters the dialog root, Tab is trapped in it and the honeypot is out of the tab order', async () => {
