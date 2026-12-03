@@ -31,12 +31,18 @@ const engine = createSyncEngine(
 engine.start()
 startRouter()
 const services = getServices()
+const reportFormConfig = getReportFormConfig()
 void services.catalogSync.start()
 render(
   <App
     donate={getDonateConfig()}
     pages={{
-      library: () => <LibraryPage services={services} />,
+      library: () => (
+        <LibraryPage
+          services={services}
+          report={reportFormConfig ? { formConfig: reportFormConfig, flush: engine.flush } : undefined}
+        />
+      ),
       reader: ({ id }: { id: string }) => (
         <ReaderPage
           id={id}

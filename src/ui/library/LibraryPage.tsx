@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { AppDB, Book, BookFile, Progress } from '../../db/db'
 import type { Services } from '../../services'
+import type { ReportFormConfig } from '../../config'
 import { catalogStatus, type CatalogStatus } from '../../catalog/catalog-sync'
 import { READ_COUNTS_KEY, shownCounts, type ReadCountsValue } from '../../catalog/read-counts'
 import { syncStatus } from '../../sync/sync-engine'
@@ -10,6 +11,8 @@ import { getBookFile, CacheError } from '../../cache/book-cache'
 import { isSlug } from '../../domain/slug'
 import { epubFileName } from '../../domain/file-name'
 import { showToast } from '../toast-store'
+import { useBackClose } from '../useBackClose'
+import { ReportDialog, REPORT_TOAST } from '../report/ReportDialog'
 import { useLiveQuery } from '../useLiveQuery'
 import { Icon, IconButton } from '../icons/Icon'
 import { removeSavedCopy } from '../cache-actions'
@@ -26,6 +29,8 @@ import { useIncrementalList } from './useIncrementalList'
 
 export interface LibraryPageProps {
   services: Pick<Services, 'db' | 'source' | 'config' | 'catalogSync'>
+  /** Error report: absent when no report form is configured, so the popup has no "Báo lỗi" button. */
+  report?: { formConfig: ReportFormConfig; flush: () => Promise<void> }
 }
 
 type FileMeta = Pick<BookFile, 'bookId' | 'md5' | 'modifiedTime'>
@@ -116,7 +121,7 @@ function saveBlob(blob: Blob, name: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }
 
-export function LibraryPage({ services }: LibraryPageProps) {
+export function LibraryPage({ services, report }: LibraryPageProps) {
   const { db, source, config, catalogSync } = services
 
   // `undefined` means "not delivered yet": the grid waits for all three queries.
@@ -374,6 +379,9 @@ export function LibraryPage({ services }: LibraryPageProps) {
     navigate('#/', { replace: true })
   }, [shared])
   const sheetCard = sheetId === null ? undefined : catalogCards.find((c) => c.book.id === sheetId)
+  // The error report opened from the popup: the book it is for. Its own Back depth sits above the popup's.
+  const [reportId, setReportId] = useState<string | null>(null)
+  useBackClose(reportId !== null, () => setReportId(null))
 
   // Reading needs the file in the cache first: a cached book opens at once, otherwise fetch then open.
   const onRead = (card: CardModel) => {
@@ -619,6 +627,8 @@ export function LibraryPage({ services }: LibraryPageProps) {
           coverUrl={coverUrlOf(sheetCard.book)}
           onClose={() => setSheetId(null)}
           onShare={() => void shareBook(sheetCard.book)}
+          onReport={report ? () => setReportId(sheetCard.book.id) : undefined}
+          covered={reportId !== null}
           onClearHistory={
             sheetCard.fraction === undefined
               ? undefined
@@ -639,6 +649,17 @@ export function LibraryPage({ services }: LibraryPageProps) {
             setSheetId(null)
             void removeSavedCopy(db, sheetCard.book.id, sheetCard.book.title)
           }}
+        />
+      )}
+      {report && reportId !== null && (
+        <ReportDialog
+          db={db}
+          formConfig={report.formConfig}
+          flush={report.flush}
+          initial={{ bookId: reportId }}
+          defaultBroken
+          onClose={() => setReportId(null)}
+          onResult={(outcome) => showToast(REPORT_TOAST[outcome])}
         />
       )}
       </div>
