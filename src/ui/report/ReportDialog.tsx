@@ -110,15 +110,21 @@ export function ReportDialog(p: ReportDialogProps) {
   onCloseRef.current = p.onClose
   const rootRef = useRef<HTMLDivElement>(null)
 
-  /** Chooses a book: resets the chapter, clears errors and starts loading its chapters. */
-  function chooseBook(next: ReportBook): void {
+  /**
+   * Sets the book and starts loading its chapters. A user pick also resets the chapter (remounts the
+   * chapter box, clears its query and errors). The prefilled book, applied when the list arrives,
+   * leaves the chapter box, its text, focus, errors and any chapter the user already chose as they are.
+   */
+  function chooseBook(next: ReportBook, prefilled: boolean): void {
     if (book?.id === next.id) return
     setBook(next)
-    setBookErr(null)
-    setChapterErr(null)
-    setGen((g) => g + 1)
-    setChapter(resetChapter)
-    touchedRef.current = false
+    if (!prefilled) {
+      setBookErr(null)
+      setChapterErr(null)
+      setGen((g) => g + 1)
+      setChapter(resetChapter)
+      touchedRef.current = false
+    }
     setLoaded(null)
     const token = tokens.next()
     const toc = openTocRef.current?.bookId === next.id ? openTocRef.current.toc : undefined
@@ -146,7 +152,7 @@ export function ReportDialog(p: ReportDialogProps) {
         setBooks(list)
         const id = pendingInitialRef.current
         const found = id === null ? undefined : list.find((b) => b.id === id)
-        if (found) chooseBook(found)
+        if (found) chooseBook(found, true)
         else pendingInitialRef.current = null
       })
       .catch(() => {
@@ -326,7 +332,9 @@ export function ReportDialog(p: ReportDialogProps) {
               itemSub={(b) => b.author}
               value={book === null ? null : { kind: 'item', item: book }}
               onChange={(next) => {
-                if (next?.kind === 'item') chooseBook(next.item)
+                // A pick made by the user wins over the prefilled book still waiting for the list.
+                pendingInitialRef.current = null
+                if (next?.kind === 'item') chooseBook(next.item, false)
               }}
             />
             {bookErr && (
@@ -340,24 +348,27 @@ export function ReportDialog(p: ReportDialogProps) {
             <label for="report-chapter" class="text-fluid-sm font-semibold">
               Chương
             </label>
-            <Combobox<ReportOption>
-              key={`chapter-${gen}`}
-              id="report-chapter"
-              ariaLabel="Chương"
-              items={options}
-              itemKey={(o) => o.id}
-              itemLabel={(o) => o.label}
-              pinned={BROKEN}
-              value={chapter}
-              onChange={(next) => {
-                touchedRef.current = true
-                setChapterErr(null)
-                setChapter(next)
-              }}
-              allowFree={allowFree}
-              placeholder={allowFree ? 'Nhập chương' : 'Tìm và chọn chương'}
-              disabled={book === null}
-            />
+            {/* Typing does not call onChange; the input event marks the chapter as chosen by the user. */}
+            <div class="contents" onInput={() => (touchedRef.current = true)}>
+              <Combobox<ReportOption>
+                key={`chapter-${gen}`}
+                id="report-chapter"
+                ariaLabel="Chương"
+                items={options}
+                itemKey={(o) => o.id}
+                itemLabel={(o) => o.label}
+                pinned={BROKEN}
+                value={chapter}
+                onChange={(next) => {
+                  touchedRef.current = true
+                  setChapterErr(null)
+                  setChapter(next)
+                }}
+                allowFree={allowFree}
+                placeholder={allowFree ? 'Nhập chương' : 'Tìm và chọn chương'}
+                disabled={book === null}
+              />
+            </div>
             {hint && (
               <p class="text-fluid-sm text-ink-muted" role={loading ? 'status' : undefined}>
                 {hint}
