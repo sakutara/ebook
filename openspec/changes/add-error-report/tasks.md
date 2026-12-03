@@ -53,7 +53,7 @@
   - UI: —
   - Done when: `readEpubToc(blob): Promise<TocEntry[]>` follows design §3 (dynamic import like `deployer/src/epub-meta.ts`, `.toc` only, zip reader closed) and NEVER rejects: corrupt blob, unreadable zip or missing TOC gives `[]`; tests on the generated fixtures (entries = chapters), a corrupt blob, a non-zip blob and a zip with no TOC (all `[]`, promise resolves).
 
-- [ ] 1.7 Reader reports `tocHref`
+- [x] 1.7 Reader reports `tocHref`
   - Scenarios: error-report.prefill.reader (data part)
   - Files: src/reader/adapter.ts, src/reader/foliate-adapter.ts, tests/unit/reader-page.test.tsx
   - Test: `npx vitest run tests/unit/reader-page.test.tsx`
