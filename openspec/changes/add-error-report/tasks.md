@@ -141,7 +141,7 @@
   - UI: —
   - Done when: the specs wait for the prefilled book before reading or acting on the chapter field; no retries, assertions unchanged.
 
-- [ ] 5.4 Prefilled book no longer remounts or wipes the chapter box (added by TL; defect fix against approved prefill and book-change behaviour, no new scope)
+- [x] 5.4 Prefilled book no longer remounts or wipes the chapter box (added by TL; defect fix against approved prefill and book-change behaviour, no new scope)
   - Scenarios: error-report.prefill.popup, error-report.prefill.reader, error-report.select.book-change
   - Files: src/ui/report/ReportDialog.tsx, tests/unit/report-dialog.test.tsx
   - Test: `npx vitest run tests/unit/report-dialog.test.tsx`
