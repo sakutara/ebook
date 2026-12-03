@@ -5,6 +5,7 @@ import { clearAllProgress } from '../../progress/progress-repo'
 import { exportData, importData } from '../../data/backup'
 import type { AppDB } from '../../db/db'
 import { Icon, IconButton, IconTextButton } from '../icons/Icon'
+import { AudioPanel } from '../audio/AudioPanel'
 import { removeSavedCopies } from '../cache-actions'
 import { useBackClose } from '../useBackClose'
 
@@ -389,6 +390,13 @@ export function SettingsPage(p: SettingsProps) {
         ) : (
           <p class={HINT}>Chưa có truyện nào được lưu trên máy. Truyện được lưu tự động khi bạn mở đọc.</p>
         )}
+      </section>
+
+      <section aria-labelledby="settings-audio" class={SECTION}>
+        <h2 id="settings-audio" class="text-fluid-lg font-semibold">
+          Nghe truyện
+        </h2>
+        <AudioPanel db={db} />
       </section>
 
       <section aria-labelledby="settings-progress" class={SECTION}>

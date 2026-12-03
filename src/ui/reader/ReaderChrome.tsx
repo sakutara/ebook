@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact'
 import { useState } from 'preact/hooks'
 import { IconButton } from '../icons/Icon'
 
@@ -13,6 +14,10 @@ export interface ReaderChromeProps {
   onToggleToc: () => void
   onPrefs: () => void
   onSeek: (fraction: number) => void
+  /** Absent while listening. */
+  onListen?: () => void
+  /** Player controls, shown above the position slider. */
+  children?: ComponentChildren
 }
 
 export function ReaderChrome(p: ReaderChromeProps) {
@@ -35,9 +40,11 @@ export function ReaderChrome(p: ReaderChromeProps) {
             p.onToggleToc()
           }}
         />
+        {p.onListen && <IconButton icon="listen" label="Nghe từ trang này" onClick={() => p.onListen?.()} />}
         <IconButton icon="typography" label="Tuỳ chỉnh chữ" onClick={() => p.onPrefs()} />
       </header>
       <footer class="absolute inset-x-0 bottom-0 z-20 flex flex-col gap-1 border-t border-current/10 bg-[var(--reader-bg)] px-gutter py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-[var(--reader-fg)]">
+        {p.children}
         <div class="flex items-center justify-between gap-2 text-fluid-sm opacity-75">
           <span class="min-w-0 truncate">{drag !== null ? 'Thả tay để đến vị trí này' : p.sectionLabel}</span>
           <span class={`shrink-0 tabular-nums ${drag !== null ? 'font-semibold opacity-100' : ''}`}>{Math.round(shown * 100)}%</span>

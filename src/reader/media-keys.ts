@@ -9,7 +9,7 @@ export interface MediaKeys {
   stop(): void
 }
 
-function silentWavUrl(): string {
+export function silentWavUrl(): string {
   const rate = 8000
   const n = rate // 1 second
   const buf = new ArrayBuffer(44 + n)

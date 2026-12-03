@@ -24,6 +24,9 @@ import { ReaderChrome } from './ReaderChrome'
 import { TocPanel, type TocEntry } from './TocPanel'
 import { startMediaKeys, type MediaKeys } from '../../reader/media-keys'
 import { PrefsSheet } from './PrefsSheet'
+import { AudioSheet } from './AudioSheet'
+import { ListenBar } from './ListenBar'
+import { useListen } from './useListen'
 import { startWakeLock } from '../../reader/wake-lock'
 
 export interface ReaderDeps {
@@ -45,7 +48,7 @@ type View =
   | { kind: 'not-found' }
   | { kind: 'error'; error: 'offline' | 'network' | 'quota' }
 
-type Sheet = null | 'toc' | 'prefs'
+type Sheet = null | 'toc' | 'prefs' | 'audio'
 
 const HINT_KEY = 'reader.tapHintSeen'
 /** Set while the reader has hidden the TOC side panel on wide screens. */
@@ -100,6 +103,15 @@ export function ReaderPage(p: { id: string } & ReaderDeps) {
 
   useBackClose(sheet !== null, () => setSheet(null))
 
+  const listen = useListen({
+    db,
+    adapter: adapterRef,
+    bookId: id,
+    title,
+    chapter: loc.label,
+    onNeedVoice: () => setSheet('audio'),
+  })
+
   // Once the book is ready, show the controls for a moment so the way back is visible,
   // and on the very first book explain the tap zones.
   useEffect(() => {
@@ -113,7 +125,8 @@ export function ReaderPage(p: { id: string } & ReaderDeps) {
   // Media-session page turning (headset / remote / lock screen buttons). Needs a gesture to
   // start playing, so arm on the first tap anywhere; reader taps inside the book arm it too.
   useEffect(() => {
-    if (view.kind !== 'ready' || !prefs.mediaKeys) return
+    // While listening, the same buttons control the voice instead.
+    if (view.kind !== 'ready' || !prefs.mediaKeys || listen.active) return
     const mk = startMediaKeys({
       title,
       onPrev: () => void adapterRef.current?.prev(),
@@ -130,7 +143,7 @@ export function ReaderPage(p: { id: string } & ReaderDeps) {
       mk.stop()
       mediaRef.current = null
     }
-  }, [view.kind, prefs.mediaKeys, title])
+  }, [view.kind, prefs.mediaKeys, title, listen.active])
 
   // Keep the screen awake while a book is open.
   useEffect(() => {
@@ -356,6 +369,7 @@ export function ReaderPage(p: { id: string } & ReaderDeps) {
   }
 
   const seek = (fraction: number): void => {
+    listen.leave()
     void adapterRef.current?.goToFraction(fraction)
   }
 
@@ -363,6 +377,7 @@ export function ReaderPage(p: { id: string } & ReaderDeps) {
   const cssVars = { '--reader-bg': theme.bg, '--reader-fg': theme.fg } as unknown as Record<string, string>
   const showChrome = chrome || view.kind !== 'ready'
   const goTo = (href: string): void => {
+    listen.leave()
     void adapterRef.current?.goTo(href)
   }
 
@@ -479,8 +494,12 @@ export function ReaderPage(p: { id: string } & ReaderDeps) {
             onToggleToc={() => toggleToc(!tocOpen)}
             onPrefs={() => setSheet('prefs')}
             onSeek={seek}
-          />
+            onListen={view.kind === 'ready' && !listen.active ? listen.startHere : undefined}
+          >
+            {listen.active && <ListenBar listen={listen} onSettings={() => setSheet('audio')} />}
+          </ReaderChrome>
         )}
+        {listen.active && !showChrome && <ListenBar compact listen={listen} onSettings={() => setSheet('audio')} />}
       </div>
 
       {sheet === 'toc' && (
@@ -492,6 +511,7 @@ export function ReaderPage(p: { id: string } & ReaderDeps) {
           disabled={view.kind !== 'ready'}
         />
       )}
+      {sheet === 'audio' && <AudioSheet db={db} onPreview={listen.pause} onClose={() => setSheet(null)} />}
       {sheet === 'prefs' && (
         <PrefsSheet prefs={prefs} onChange={(next) => void changePrefs(next)} onClose={() => setSheet(null)} />
       )}

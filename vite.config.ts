@@ -24,8 +24,10 @@ export default defineConfig({
     // GitHub Pages serves the committed /docs folder of main (no CI).
     outDir: 'docs',
   },
+  worker: { format: 'es' },
   optimizeDeps: {
-    exclude: ['foliate-js'],
+    // onnxruntime-web locates its .wasm relative to its own module, which pre-bundling moves.
+    exclude: ['foliate-js', 'onnxruntime-web'],
   },
   plugins: [
     preact(),

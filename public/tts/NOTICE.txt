@@ -1,0 +1,3 @@
+Giọng đọc TinyVoca-Vi v0.2.2 — https://huggingface.co/datmt24/tiny-voca-vi — Apache-2.0.
+Huấn luyện từ VieNeu-TTS v3 Turbo (Apache-2.0). Cách đọc từ tiếng Anh dẫn xuất từ CMUdict,
+Copyright (C) 1993-2015 Carnegie Mellon University. ONNX Runtime Web: MIT, Microsoft.

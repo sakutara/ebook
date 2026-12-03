@@ -18,6 +18,7 @@ okf_version: "0.2"
 * [0007 Google Form write-only sink](decisions/0007-google-form-write-only-sink.md) - Story requests POSTed to a public Form; no reads back
 * [0008 R2 + Worker book source](decisions/0008-r2-worker-book-source.md) - Bucket layout, public/admin Worker, deployer page
 * [0009 Anonymous read counter in D1](decisions/0009-anonymous-read-counter-d1.md) - Per-book download totals in Cloudflare D1; narrows 0001
+* [0010 On-device TTS](decisions/0010-on-device-tts.md) - TinyVoca-Vi voice in a worker, downloaded after the reader confirms
 
 # Domain
 
@@ -38,6 +39,7 @@ okf_version: "0.2"
 * [progress](data/progress.md) - Reading positions (synced via outbox, exported)
 * [readCounts / read_counts](data/read-counts.md) - D1 counter table and the device copy in settings
 * [storyRequests](data/story-requests.md) - Story requests made on this device (outbox → Google Form, exported)
+* [audioTracks](data/audio-tracks.md) - Music and chapter sounds added on this device
 
 # UI
 
