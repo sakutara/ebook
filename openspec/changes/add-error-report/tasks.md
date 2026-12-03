@@ -21,7 +21,7 @@
   - UI: —
   - Done when: `getReportFormConfig(env?)` and `ReportFormConfig` exist as in design §1, tested with injected env only (never ambient); `.env.example` lists the four `VITE_REPORT_*` names, empty, with comments. No real value is written anywhere (the orchestrator adds them to `.env.local`).
 
-- [ ] 1.3 No test can reach the real form
+- [x] 1.3 No test can reach the real form
   - Scenarios: error-report.config.isolated, error-report.config.test-values
   - Files: playwright.config.ts, tests/setup.ts, tests/e2e/r2-mock.ts, tests/unit/no-real-form.test.ts
   - Test: `npx vitest run tests/unit/no-real-form.test.ts && npx tsc -b`
