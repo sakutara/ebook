@@ -61,7 +61,7 @@
   - UI: —
   - Done when: `onRelocate` payload has optional `tocHref` from foliate `detail.tocItem.href`; existing relocate users unchanged; a test asserts the field is passed through.
 
-- [ ] 1.8 `Combobox` component
+- [x] 1.8 `Combobox` component
   - Scenarios: error-report.select.search, error-report.select.listed-only, error-report.select.keyboard, error-report.select.large-list, error-report.chapters.manual, error-report.broken.pinned, error-report.layers.esc (list part)
   - Files: src/ui/report/Combobox.tsx, tests/unit/combobox.test.tsx
   - Test: `npx vitest run tests/unit/combobox.test.tsx`
