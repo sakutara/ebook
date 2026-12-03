@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   getDonateConfig,
   getR2Config,
+  getReportFormConfig,
   getRequestFormConfig,
 } from '../../src/config'
 
@@ -162,5 +163,66 @@ describe('app-shell.config.missing: getR2Config', () => {
     expect(getR2Config({ VITE_R2_BASE_URL: '   ' })).toBeNull()
     expect(getR2Config({ VITE_R2_BASE_URL: 'not a url' })).toBeNull()
     expect(getR2Config({})).toBeNull()
+  })
+})
+
+const REPORT_ENV = {
+  VITE_REPORT_FORM_ID: '1FAIpQLSeHl41N1wHJFT5kRHN0d7Y95hAtE23fS_bmlRSdKT8-ZKHKQQ',
+  VITE_REPORT_ENTRY_BOOK: '1344153239',
+  VITE_REPORT_ENTRY_CHAPTER: '961734574',
+  VITE_REPORT_ENTRY_CONTENT: '633734950',
+}
+
+describe('error-report.config.read: getReportFormConfig', () => {
+  it('error-report.config.read: returns form id and the three entry ids from the env', () => {
+    expect(getReportFormConfig(REPORT_ENV)).toEqual({
+      formId: '1FAIpQLSeHl41N1wHJFT5kRHN0d7Y95hAtE23fS_bmlRSdKT8-ZKHKQQ',
+      entryBook: '1344153239',
+      entryChapter: '961734574',
+      entryContent: '633734950',
+    })
+  })
+
+  it('error-report.config.read: accepts entry ids written as entry.<n> and trims whitespace', () => {
+    const cfg = getReportFormConfig({
+      ...REPORT_ENV,
+      VITE_REPORT_ENTRY_BOOK: ' entry.1344153239 ',
+      VITE_REPORT_ENTRY_CHAPTER: 'entry.961734574',
+    })
+    expect(cfg?.entryBook).toBe('1344153239')
+    expect(cfg?.entryChapter).toBe('961734574')
+  })
+
+  it('error-report.config.read: content entry is optional and undefined when empty', () => {
+    expect(getReportFormConfig({ ...REPORT_ENV, VITE_REPORT_ENTRY_CONTENT: '' })?.entryContent).toBeUndefined()
+    const { VITE_REPORT_ENTRY_CONTENT: _omit, ...noContent } = REPORT_ENV
+    expect(getReportFormConfig(noContent)).toEqual({
+      formId: REPORT_ENV.VITE_REPORT_FORM_ID,
+      entryBook: '1344153239',
+      entryChapter: '961734574',
+    })
+  })
+
+  it('error-report.config.read: returns null when form id is empty, blank or missing', () => {
+    expect(getReportFormConfig({ ...REPORT_ENV, VITE_REPORT_FORM_ID: '' })).toBeNull()
+    expect(getReportFormConfig({ ...REPORT_ENV, VITE_REPORT_FORM_ID: '   ' })).toBeNull()
+    expect(getReportFormConfig({ ...REPORT_ENV, VITE_REPORT_FORM_ID: undefined })).toBeNull()
+  })
+
+  it('error-report.config.read: returns null when book or chapter entry is empty or missing', () => {
+    expect(getReportFormConfig({ ...REPORT_ENV, VITE_REPORT_ENTRY_BOOK: '' })).toBeNull()
+    expect(getReportFormConfig({ ...REPORT_ENV, VITE_REPORT_ENTRY_BOOK: undefined })).toBeNull()
+    expect(getReportFormConfig({ ...REPORT_ENV, VITE_REPORT_ENTRY_CHAPTER: '  ' })).toBeNull()
+    expect(getReportFormConfig({ ...REPORT_ENV, VITE_REPORT_ENTRY_CHAPTER: undefined })).toBeNull()
+  })
+
+  it('error-report.entry.unconfigured: getReportFormConfig returns null when form id or book/chapter entry is missing', () => {
+    expect(getReportFormConfig({ ...REPORT_ENV, VITE_REPORT_FORM_ID: undefined })).toBeNull()
+    expect(getReportFormConfig({ ...REPORT_ENV, VITE_REPORT_ENTRY_BOOK: undefined })).toBeNull()
+    expect(getReportFormConfig({ ...REPORT_ENV, VITE_REPORT_ENTRY_CHAPTER: undefined })).toBeNull()
+  })
+
+  it('error-report.config.read: returns null for an empty env', () => {
+    expect(getReportFormConfig({})).toBeNull()
   })
 })
