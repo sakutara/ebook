@@ -45,7 +45,7 @@
   - UI: —
   - Done when: depth rule of design §5 (`overlayDepth`, `overlay: true` kept for `navigate`); new tests: inner overlay closing itself leaves the outer open, popstate to shallower depth closes, cleanup calls `history.back()` only at own depth; regression tests for each existing user (FilterPanel, Settings confirm, BookSheet, reader sheets) show open → Back and open → in-page close leave no extra history entry. Existing tests unchanged and green. Unit tests only; e2e back tests run in the later e2e tasks and at QA.
 
-- [ ] 1.6 `readEpubToc` for saved books
+- [x] 1.6 `readEpubToc` for saved books
   - Scenarios: error-report.chapters.saved, error-report.chapters.corrupt, error-report.chapters.no-download (reader part), error-report.select.nested-toc (flatten)
   - Files: src/reader/epub-toc.ts, tests/unit/epub-toc.test.ts
   - Test: `node scripts/make-fixtures.mjs && npx vitest run tests/unit/epub-toc.test.ts`
