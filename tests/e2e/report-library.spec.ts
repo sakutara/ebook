@@ -381,6 +381,7 @@ test('error-report.send.resync: after a reload the offline report is posted exac
   await dialog.getByRole('button', { name: 'Xác nhận gửi', exact: true }).click()
   await expect(page.getByText(TOAST_OFFLINE, { exact: true })).toBeVisible()
 
+  await waitForOverlayDepth(page, 1)
   await page.reload({ waitUntil: 'domcontentloaded' })
   await expect(card(page)).toBeVisible()
   expect(posts, 'no POST after reload while offline').toHaveLength(0)

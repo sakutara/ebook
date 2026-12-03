@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { makeLibrary, mockR2 } from './r2-mock'
-import { backToLibrary, bookCard, frameStyle, marker, openBook, openFromLibrary, showChrome } from './reader-helpers'
+import { backToLibrary, bookCard, frameStyle, marker, openBook, openFromLibrary, overlaySettled, showChrome } from './reader-helpers'
 
 const READER_BOOK = { id: 'sach-mau', title: 'Sách Mẫu', fixture: 'book-v1.epub' }
 const FILES = [...makeLibrary(3), READER_BOOK]
@@ -136,7 +136,10 @@ test('app-shell.icons.labelled-exceptions: nav links, filter radios and the conf
     await expect(radio.locator('svg')).toHaveCount(1)
     await expect(radio).toContainText(label)
   }
-  if (drawer) await page.getByRole('button', { name: 'Đóng bộ lọc' }).click()
+  if (drawer) {
+    await page.getByRole('button', { name: 'Đóng bộ lọc' }).click()
+    await overlaySettled(page)
+  }
 
   await cacheBookAndOpenSettings(page)
   await page.getByRole('button', { name: 'Xoá tất cả bản lưu', exact: true }).click()

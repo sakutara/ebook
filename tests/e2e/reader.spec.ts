@@ -184,7 +184,7 @@ test.describe('reader', () => {
     await expect.poll(() => chapterOf(page)).toBe(5)
 
     await page.reload()
-    await expect.poll(() => marker(page)).not.toBeNull()
+    await waitForReady(page)
     await expect(aside).toBeHidden()
     const chapter = await chapterOf(page)
 

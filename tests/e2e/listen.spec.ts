@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { mockR2 } from './r2-mock'
-import { BOOK_ID, TITLE, chapterOf, goToTocEntry, openFromLibrary, pressNext, showChrome, waitForReady } from './reader-helpers'
+import { BOOK_ID, TITLE, chapterOf, goToTocEntry, openFromLibrary, overlaySettled, pressNext, showChrome, waitForReady } from './reader-helpers'
 
 const FILES = [{ id: BOOK_ID, title: TITLE, fixture: 'book-v1.epub' }]
 
@@ -23,6 +23,7 @@ async function download(page: Page): Promise<void> {
   await sheet.getByRole('button', { name: 'Đồng ý tải' }).click()
   await expect(sheet.getByText(/Đã tải bộ giọng đọc/)).toBeVisible({ timeout: 30000 })
   await sheet.getByRole('button', { name: 'Đóng' }).click()
+  await overlaySettled(page)
 }
 
 async function listen(page: Page): Promise<void> {
