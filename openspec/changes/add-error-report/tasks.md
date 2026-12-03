@@ -141,6 +141,14 @@
   - UI: —
   - Done when: the specs wait for the prefilled book before reading or acting on the chapter field; no retries, assertions unchanged.
 
+- [ ] 5.4 Prefilled book no longer remounts or wipes the chapter box (added by TL; defect fix against approved prefill and book-change behaviour, no new scope)
+  - Scenarios: error-report.prefill.popup, error-report.prefill.reader, error-report.select.book-change
+  - Files: src/ui/report/ReportDialog.tsx, tests/unit/report-dialog.test.tsx
+  - Test: `npx vitest run tests/unit/report-dialog.test.tsx`
+  - Depends: 5.3
+  - UI: W3
+  - Done when: applying the prefilled book keeps the chapter input element, query, errors and choice; only a user book pick resets and remounts.
+
 ## Waves
 1: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8 (no file overlap; run up to the capacity limit)
 2: 2.1 (after 1.2), 2.2 (after 1.6)
