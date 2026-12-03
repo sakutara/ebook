@@ -29,7 +29,7 @@
   - UI: —
   - Done when: Playwright `webServer.env` sets `VITE_REPORT_FORM_ID=test-report-form`, `VITE_REPORT_ENTRY_BOOK=444`, `VITE_REPORT_ENTRY_CHAPTER=555`, `VITE_REPORT_ENTRY_CONTENT=666`; `tests/setup.ts` wraps `globalThis.fetch` so any URL containing `docs.google.com` throws unless a test replaced fetch itself; `mockR2` aborts `https://docs.google.com/**` at context level (a test may override the route to record and fulfil). The unit test proves the guard throws and that an injected fetch still works.
 
-- [ ] 1.4 Report outbox repo (no Dexie bump)
+- [x] 1.4 Report outbox repo (no Dexie bump)
   - Scenarios: error-report.send.clean, error-report.send.missing, error-report.send.throttle, error-report.send.busy, error-report.send.write-failure, error-report.send.offline
   - Files: src/reports/report-repo.ts, tests/unit/report-repo.test.ts
   - Test: `node scripts/make-fixtures.mjs && npx vitest run tests/unit/report-repo.test.ts`
