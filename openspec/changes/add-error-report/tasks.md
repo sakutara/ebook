@@ -157,7 +157,7 @@
   - UI: W2
   - Done when: the effect that shows the chrome when the view is ready runs as a layout effect (no frame without bars; showChrome cannot toggle them off); a unit test that fails on the old useEffect; reader.toc.collapse waits for the reader to be ready after the reload. Reference: .orchestra/runs/add-error-report/flake-fix.patch (verify, do not trust).
 
-- [ ] 5.6 E2E waits for the history entry of a closing overlay (flake cause A; tests only)
+- [x] 5.6 E2E waits for the history entry of a closing overlay (flake cause A; tests only)
   - Scenarios: error-report.layers.back, error-report.send.resync
   - Files: tests/e2e/reader-helpers.ts, tests/e2e/icons.spec.ts, tests/e2e/listen.spec.ts, tests/e2e/report-library.spec.ts
   - Test: `npx playwright test tests/e2e/icons.spec.ts tests/e2e/listen.spec.ts tests/e2e/report-library.spec.ts`
