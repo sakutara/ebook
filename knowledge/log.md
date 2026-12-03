@@ -60,3 +60,7 @@
 - Merged on `main` (5b4520c); archived to `openspec/changes/archive/2026-12-03-add-audiobook-tts/`, main spec `audiobook` created (5 requirements).
 - Decision [0010](/decisions/0010-on-device-tts.md) confirmed stable, verified by the owner 2026-12-03.
 - Owner-pending: task 1.7 (listen to the voices; real Android phone and iPhone test: screen lock, speed, heat) — not done.
+
+## 2026-12-03 — EA add-error-report
+- Decision [0011](/decisions/0011-error-report-google-form.md) (draft) and [Error report](/domain/error-report.md): reports go to a second write-only Google Form; icon `report` added to [icons](/ui/icons.md).
+- Plan gate: owner approved decision 0011 and "Chương n" for unsaved books, and added the choice "File hỏng" ([Error report](/domain/error-report.md)).

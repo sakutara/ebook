@@ -64,5 +64,6 @@ button does), then updates the table below.
 | copy | two offset sheets | Sao chép số tài khoản / Sao chép nội dung |
 | send | paper plane | Gửi yêu cầu (form submit, icon + text) |
 | request | book with a plus badge | Yêu cầu (nav) |
+| report | flag with "!" | Báo lỗi (book popup, reader) |
 
 Spec: /openspec/specs/app-shell/spec.md (Requirement "Icon-first actions").

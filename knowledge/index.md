@@ -19,6 +19,7 @@ okf_version: "0.2"
 * [0008 R2 + Worker book source](decisions/0008-r2-worker-book-source.md) - Bucket layout, public/admin Worker, deployer page
 * [0009 Anonymous read counter in D1](decisions/0009-anonymous-read-counter-d1.md) - Per-book download totals in Cloudflare D1; narrows 0001
 * [0010 On-device TTS](decisions/0010-on-device-tts.md) - TinyVoca-Vi voice in a worker, downloaded after the reader confirms
+* [0011 Error report form](decisions/0011-error-report-google-form.md) - Second write-only Google Form; extends 0007
 
 # Domain
 
@@ -30,6 +31,7 @@ okf_version: "0.2"
 * [Donation](domain/donation.md) - VietQR built on device from env bank config, amount and note
 * [Read count](domain/read-count.md) - What counts as a read, local copy and bump, display and rank snapshot
 * [Story request](domain/story-request.md) - Title/author normalisation to Vietnamese Title Case, dedup key
+* [Error report](domain/error-report.md) - Book, chapter and content sent to the owner's form
 
 # Data
 
