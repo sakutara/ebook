@@ -4,12 +4,14 @@ import {
   BOOK_ID,
   TITLE,
   backToLibrary,
-  bookCard,
+  bookEntry,
+  expectSheetStatus,
   chapterOf,
   goToTocEntry,
   marker,
   markerKey,
   openBook,
+  openSheet,
   openFromLibrary,
   percent,
   pressNext,
@@ -24,9 +26,10 @@ const V3: Version = { fixture: 'book-v3.epub', md5: 'm3', updatedAt: '2026-11-10
 const V4: Version = { fixture: 'book-v4.epub', md5: 'm4', updatedAt: '2026-11-10T00:00:00.000Z' }
 
 const REFRESH = { name: 'Làm mới', exact: true } as const
-const STALE_BADGE = 'Có bản mới'
-const CACHED_BADGE = 'Đã lưu'
-const LOCAL_ONLY_BADGE = 'Chỉ còn trên máy'
+const STALE_STATUS = /có bản mới trên máy chủ/
+// The book sheet's status line (the book is in "Đọc tiếp", which has no badges).
+const SAVED_STATUS = /Đã lưu trên máy/
+const LOCAL_ONLY_STATUS = /Chỉ còn trên máy/
 const OLD_COPY_TOAST = 'Đang đọc bản cũ — sẽ cập nhật khi có mạng'
 
 function sachMau(version: Version, extra: Partial<MockBook> = {}): MockBook[] {
@@ -62,7 +65,7 @@ async function refreshCatalog(page: Page, r2: R2MockController, { waitForDownloa
   const before = r2.count(epubPath(BOOK_ID))
   await page.getByRole('button', REFRESH).click()
   await expect.poll(() => r2.count(epubPath(BOOK_ID))).toBeGreaterThan(before)
-  if (waitForDownload) await expect(bookCard(page).getByRole('img', { name: CACHED_BADGE })).toBeVisible()
+  if (waitForDownload) await expectSheetStatus(page, bookEntry(page), SAVED_STATUS)
 }
 
 test.describe('resume', () => {
@@ -171,12 +174,19 @@ test.describe('resume', () => {
 
     r2.setBooks([{ id: 'sach-mau-2', title: BOOK_TITLE, ...V1, md5: 'm1b' }])
     await page.getByRole('button', REFRESH).click()
-    // b2 is listed, and b1 (still cached) is now local-only.
-    await expect(bookCard(page)).toHaveCount(2)
-    await expect(bookCard(page).filter({ hasText: LOCAL_ONLY_BADGE })).toHaveCount(1)
-
-    const reuploaded = bookCard(page).filter({ hasNotText: LOCAL_ONLY_BADGE })
-    await openBook(page, reuploaded, 'sach-mau-2')
+    // Progress follows the title, so both books sit in "Đọc tiếp": b1 (still cached) is local-only, b2 is not.
+    const items = page.getByRole('button', { name: `Đọc tiếp ${TITLE}`, exact: true })
+    await expect(items).toHaveCount(2)
+    const dialog = page.getByRole('dialog')
+    const localOnly: boolean[] = []
+    for (const i of [0, 1]) {
+      await openSheet(items.nth(i))
+      localOnly.push(LOCAL_ONLY_STATUS.test(await dialog.innerText()))
+      await dialog.getByRole('button', { name: 'Đóng' }).click()
+      await expect(dialog).toHaveCount(0)
+    }
+    expect(localOnly.filter(Boolean)).toHaveLength(1)
+    await openBook(page, items.nth(localOnly[0] ? 1 : 0), 'sach-mau-2')
     await expect.poll(() => markerKey(page)).toBe(`C5P${para}`)
   })
 
@@ -204,7 +214,7 @@ test.describe('resume', () => {
     // Holds the v2 download so the copy stays stale while the network goes away.
     r2.setBooks(sachMau(V2, { delayMs: 5000 }))
     await refreshCatalog(page, r2, { waitForDownload: false })
-    await expect(bookCard(page)).toContainText(STALE_BADGE)
+    await expectSheetStatus(page, bookEntry(page), STALE_STATUS)
 
     await context.setOffline(true)
     await openBook(page)
@@ -222,7 +232,7 @@ test.describe('resume', () => {
     const before = r2.count(epubPath(BOOK_ID))
     r2.setBooks([])
     await page.getByRole('button', REFRESH).click()
-    await expect(bookCard(page).getByText(LOCAL_ONLY_BADGE)).toBeVisible()
+    await expectSheetStatus(page, bookEntry(page), LOCAL_ONLY_STATUS)
 
     await openBook(page)
     await expect.poll(() => marker(page)).not.toBeNull()
