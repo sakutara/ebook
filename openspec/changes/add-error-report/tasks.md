@@ -149,6 +149,22 @@
   - UI: W3
   - Done when: applying the prefilled book keeps the chapter input element, query, errors and choice; only a user book pick resets and remounts.
 
+- [ ] 5.5 Reader chrome stays shown once the book is ready (flake cause B; added by TL, fixes a defect that made e2e flaky)
+  - Scenarios: error-report.entry.reader
+  - Files: src/ui/reader/ReaderPage.tsx, tests/unit/reader-page.test.tsx, tests/e2e/reader.spec.ts
+  - Test: `npx vitest run tests/unit/reader-page.test.tsx`
+  - Depends: 5.4
+  - UI: W2
+  - Done when: the effect that shows the chrome when the view is ready runs as a layout effect (no frame without bars; showChrome cannot toggle them off); a unit test that fails on the old useEffect; reader.toc.collapse waits for the reader to be ready after the reload. Reference: .orchestra/runs/add-error-report/flake-fix.patch (verify, do not trust).
+
+- [ ] 5.6 E2E waits for the history entry of a closing overlay (flake cause A; tests only)
+  - Scenarios: error-report.layers.back, error-report.send.resync
+  - Files: tests/e2e/reader-helpers.ts, tests/e2e/icons.spec.ts, tests/e2e/listen.spec.ts, tests/e2e/report-library.spec.ts
+  - Test: `npx playwright test tests/e2e/icons.spec.ts tests/e2e/listen.spec.ts tests/e2e/report-library.spec.ts`
+  - Depends: 5.4
+  - UI: —
+  - Done when: closing an overlay runs history.back() asynchronously and a reload or goto before it settles is cancelled (ERR_ABORTED); `overlaySettled(page, depth = 0)` in reader-helpers is used in listen download(), icons after the drawer closes and expectSheetStatus, and `waitForOverlayDepth(page, 1)` precedes the send.resync reload. No retries, no sleeps. Reference: flake-fix.patch.
+
 ## Waves
 1: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8 (no file overlap; run up to the capacity limit)
 2: 2.1 (after 1.2), 2.2 (after 1.6)
