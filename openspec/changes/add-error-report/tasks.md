@@ -117,7 +117,7 @@
 
 ## 5. End-to-end (wave 6; the two specs share no files)
 
-- [ ] 5.1 E2E: library flow, offline resend, layering in the popup
+- [x] 5.1 E2E: library flow, offline resend, layering in the popup
   - Scenarios: error-report.entry.popup, error-report.entry.unconfigured, error-report.entry.layout.narrow, error-report.entry.layout.wide, error-report.icon.name, error-report.prefill.popup, error-report.broken.send, error-report.broken.pinned, error-report.chapters.manual, error-report.chapters.loading, error-report.select.search, error-report.select.book-change, error-report.chapters.count, error-report.chapters.saved, error-report.chapters.no-download, error-report.send.online, error-report.send.offline, error-report.send.resync, error-report.layers.esc, error-report.layers.back, error-report.layers.toast, error-report.layers.focus, error-report.dialog.layout.narrow, error-report.dialog.layout.wide, error-report.config.isolated, error-report.config.test-values
   - Files: tests/e2e/report-library.spec.ts
   - Test: `npx playwright test tests/e2e/report-library.spec.ts` (QA runs it under the machine-wide e2e lock, then the full `npm run test:e2e`)
