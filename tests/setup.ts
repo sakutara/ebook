@@ -48,3 +48,15 @@ export function triggerIntersect(el: Element, isIntersecting = true) {
 }
 
 globalThis.IntersectionObserver = MockIO as unknown as typeof IntersectionObserver
+
+// Unit tests must never reach the real Google Form. Any request to docs.google.com that reaches
+// this wrapper throws. A test that needs a request there replaces globalThis.fetch itself.
+const realFetch = globalThis.fetch
+globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  const url =
+    typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+  if (url.includes('docs.google.com')) {
+    throw new Error(`error-report.config.isolated: unit test requested ${url} without a stub`)
+  }
+  return realFetch(input, init)
+}) as typeof fetch
