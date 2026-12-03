@@ -37,7 +37,7 @@
   - UI: —
   - Done when: `submitReport`, `reportState`, `REPORT_THROTTLE_MS` as in design §2: one `rw` transaction on `settings`+`outbox` (throttle re-check, `errorReport.lastAt`, enqueue `errorReports`/`errorReport.submit`); cleaning rules; future last-time does not throttle; no new table.
 
-- [ ] 1.5 Nest-safe `useBackClose`
+- [x] 1.5 Nest-safe `useBackClose`
   - Scenarios: error-report.layers.back.nested, error-report.layers.back.regression
   - Files: src/ui/useBackClose.ts, tests/unit/use-back-close.test.tsx, tests/unit/router-back.test.tsx
   - Test: `npx vitest run tests/unit/use-back-close.test.tsx tests/unit/router-back.test.tsx tests/unit/settings.test.tsx tests/unit/library.test.tsx tests/unit/reader-page.test.tsx`
