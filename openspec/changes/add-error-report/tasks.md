@@ -133,6 +133,14 @@
   - UI: W2, W3
   - Done when: both projects pass; book and chapter prefilled from the page on screen, book change clears the chapter, with no current chapter it starts empty and sending is refused until a chapter or "File hỏng" is chosen, "File hỏng" sent exactly; arrows and taps outside the card turn no page while open and do after close; Esc closes list, then form, then nothing else; Back layering; the five-button bar at 375 px has no horizontal overflow and keeps 44 px targets; no request to the real form.
 
+- [ ] 5.3 E2E hardening: settle the report dialog before measuring (added by TL; repairs a flaky test of approved scenarios, no new scope)
+  - Scenarios: error-report.dialog.layout.narrow, error-report.dialog.layout.wide, error-report.prefill.reader
+  - Files: tests/e2e/report-library.spec.ts, tests/e2e/report-reader.spec.ts
+  - Test: `npx playwright test tests/e2e/report-library.spec.ts tests/e2e/report-reader.spec.ts`
+  - Depends: 5.1, 5.2
+  - UI: —
+  - Done when: the specs wait for the prefilled book before reading or acting on the chapter field; no retries, assertions unchanged.
+
 ## Waves
 1: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8 (no file overlap; run up to the capacity limit)
 2: 2.1 (after 1.2), 2.2 (after 1.6)
