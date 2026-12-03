@@ -42,6 +42,11 @@ describe('icons', () => {
     expect([...ICON_NAMES].sort()).toEqual(files)
   })
 
+  it('error-report.icon.name: report is in ICON_NAMES and has a matching svg file', () => {
+    expect(ICON_NAMES).toContain('report')
+    expect(readdirSync(SVG_DIR)).toContain('report.svg')
+  })
+
   it('icons: every svg uses a 24x24 viewBox and currentColor stroke', () => {
     for (const f of readdirSync(SVG_DIR).filter((f) => f.endsWith('.svg'))) {
       const src = readFileSync(`${SVG_DIR}/${f}`, 'utf-8')
