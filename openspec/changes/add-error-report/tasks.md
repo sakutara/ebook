@@ -71,7 +71,7 @@
 
 ## 2. Logic on top of foundations (wave 2)
 
-- [ ] 2.1 Error report adapter and shared POST helper, wired in main
+- [x] 2.1 Error report adapter and shared POST helper, wired in main
   - Scenarios: error-report.send.online, error-report.send.empty-content, error-report.send.failure-keeps, error-report.send.resync, error-report.send.reuse
   - Files: src/sync/form-adapter.ts, src/main.tsx, tests/unit/form-adapter.test.ts
   - Test: `npx vitest run tests/unit/form-adapter.test.ts tests/unit/sync-engine.test.ts tests/unit/request-repo.test.ts`
