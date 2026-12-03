@@ -90,12 +90,25 @@ async function openPopup(page: Page, title = DPK): Promise<Locator> {
   return sheet
 }
 
-/** Presses "Báo lỗi" in the open popup and returns the report dialog. */
-async function openReport(page: Page): Promise<Locator> {
+/**
+ * Presses "Báo lỗi" in the open popup and returns the report dialog once the prefilled book is shown.
+ * The book is applied after the dialog appears and remounts the chapter box, so acting on the chapter
+ * before this settles can hit a detached node.
+ */
+async function openReport(page: Page, book = DPK): Promise<Locator> {
   await page.getByRole('button', { name: 'Báo lỗi', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Báo lỗi truyện', exact: true })
   await expect(dialog).toBeVisible()
+  await expect(bookBox(dialog)).toHaveValue(book)
   return dialog
+}
+
+/** Live font size of a report field, read from the current node; 0 while the node is missing. */
+async function fontSize(page: Page, selector: string): Promise<number> {
+  return page.evaluate((sel) => {
+    const el = document.querySelector(sel)
+    return el ? parseFloat(getComputedStyle(el).fontSize) : 0
+  }, selector)
 }
 
 /** Waits until the history entry carries the given overlay depth, so a Back press hits a pushed layer. */
@@ -210,7 +223,7 @@ test('error-report.broken.pinned: "File hỏng" is the first option of a 4221-ch
 test('error-report.chapters.manual: a book with no count takes free text and sends it', async ({ page, context }) => {
   const { posts } = await setup(context)
   await openPopup(page, TRUYEN_1)
-  const dialog = await openReport(page)
+  const dialog = await openReport(page, TRUYEN_1)
   const chapter = chapterBox(dialog)
   await expect(chapter).toHaveAttribute('placeholder', 'Nhập chương')
   await chapter.fill('Chương tùy ý')
@@ -249,7 +262,7 @@ test('error-report.chapters.count: an unsaved book lists positions with the coun
 test('error-report.chapters.no-download: opening the report for an unsaved book never requests the book file', async ({ page, context }) => {
   const { r2 } = await setup(context)
   await openPopup(page, TRUYEN_2)
-  const dialog = await openReport(page)
+  const dialog = await openReport(page, TRUYEN_2)
   await bookBox(dialog).click()
   await page.getByRole('option', { name: new RegExp(DPK) }).click()
   await expect(dialog.getByText(HINT_COUNT, { exact: true })).toBeVisible()
@@ -456,8 +469,7 @@ test('error-report.dialog.layout.narrow / error-report.dialog.layout.wide: the c
     expect(box.x + box.width, 'inset from the right edge').toBeLessThanOrEqual(vw - 4)
     expect(box.y, 'card sits at the top').toBeLessThanOrEqual(16)
     for (const sel of ['#report-book', '#report-chapter', '#report-content']) {
-      const size = await dialog.locator(sel).evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
-      expect(size, `${sel} text size`).toBeGreaterThanOrEqual(16)
+      await expect.poll(() => fontSize(page, sel), { message: `${sel} text size` }).toBeGreaterThanOrEqual(16)
     }
   } else {
     expect(Math.abs(box.x + box.width / 2 - vw / 2), 'card is centred').toBeLessThanOrEqual(2)

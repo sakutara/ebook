@@ -75,13 +75,27 @@ async function overlayDepth(page: Page): Promise<number> {
   })
 }
 
-/** Opens the report form from the reader's top bar and returns the dialog. */
-async function openReport(page: Page): Promise<Locator> {
+/**
+ * Opens the report form from the reader's top bar and returns the dialog once the prefilled book (and,
+ * when given, the chapter) is shown. The book is applied after the dialog appears and remounts the
+ * chapter box, so acting on the chapter before this settles can hit a detached node.
+ */
+async function openReport(page: Page, chapter?: string): Promise<Locator> {
   await showChrome(page)
   await reportButton(page).click()
   const dialog = reportDialog(page)
   await expect(dialog).toBeVisible()
+  await expect(bookBox(dialog)).toHaveValue(TITLE)
+  if (chapter !== undefined) await expect(chapterBox(dialog)).toHaveValue(chapter)
   return dialog
+}
+
+/** Live font size of a report field, read from the current node; 0 while the node is missing. */
+async function fontSize(page: Page, selector: string): Promise<number> {
+  return page.evaluate((sel) => {
+    const el = document.querySelector(sel)
+    return el ? parseFloat(getComputedStyle(el).fontSize) : 0
+  }, selector)
 }
 
 /** Reader at chapter 5 (via the table of contents), controls hidden, ready for a report. */
@@ -156,8 +170,7 @@ test('error-report.prefill.reader: the open book and the chapter on screen are f
 test('error-report.broken.reader-keeps: the chapter on screen stays selected and "File hỏng" can still be chosen', async ({ page, context }) => {
   const { posts } = await setup(context)
   await readerAtChapter5(page)
-  const dialog = await openReport(page)
-  await expect(chapterBox(dialog)).toHaveValue(CHAPTER_5)
+  const dialog = await openReport(page, CHAPTER_5)
 
   await chapterBox(dialog).click()
   await page.getByRole('option', { name: BROKEN, exact: true }).click()
@@ -170,7 +183,7 @@ test('error-report.broken.reader-keeps: the chapter on screen stays selected and
 test('error-report.prefill.reader.nochapter: a book change leaves the chapter empty, sending is refused until a chapter or "File hỏng" is chosen', async ({ page, context }) => {
   const { posts } = await setup(context)
   await readerAtChapter5(page)
-  const dialog = await openReport(page)
+  const dialog = await openReport(page, CHAPTER_5)
   await bookBox(dialog).click()
   await page.getByRole('option', { name: new RegExp(TRUYEN_1) }).click()
   await expect(bookBox(dialog)).toHaveValue(TRUYEN_1)
@@ -192,7 +205,7 @@ test('error-report.prefill.reader.nochapter: a book change leaves the chapter em
 test('error-report.select.book-change: choosing another book in the reader clears the chapter', async ({ page, context }) => {
   await setup(context)
   await readerAtChapter5(page)
-  const dialog = await openReport(page)
+  const dialog = await openReport(page, CHAPTER_5)
   await bookBox(dialog).click()
   await page.getByRole('option', { name: new RegExp(TRUYEN_1) }).click()
   await expect(bookBox(dialog)).toHaveValue(TRUYEN_1)
@@ -202,7 +215,7 @@ test('error-report.select.book-change: choosing another book in the reader clear
 test('error-report.broken.send: "File hỏng" is sent as the chapter entry, exactly as it is, with the open book', async ({ page, context }) => {
   const { posts } = await setup(context)
   await readerAtChapter5(page)
-  const dialog = await openReport(page)
+  const dialog = await openReport(page, CHAPTER_5)
   await chapterBox(dialog).click()
   await page.getByRole('option', { name: BROKEN, exact: true }).click()
   await dialog.getByRole('button', { name: 'Xác nhận gửi', exact: true }).click()
@@ -300,8 +313,7 @@ test('error-report.dialog.layout.narrow / error-report.dialog.layout.wide: the c
     expect(box.y, 'card sits at the top').toBeLessThanOrEqual(16)
     expect(box.height, 'card fits the viewport height').toBeLessThanOrEqual(vh)
     for (const sel of ['#report-book', '#report-chapter', '#report-content']) {
-      const size = await dialog.locator(sel).evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
-      expect(size, `${sel} text size`).toBeGreaterThanOrEqual(16)
+      await expect.poll(() => fontSize(page, sel), { message: `${sel} text size` }).toBeGreaterThanOrEqual(16)
     }
   } else {
     expect(Math.abs(box.x + box.width / 2 - vw / 2), 'card is centred').toBeLessThanOrEqual(2)
