@@ -1,6 +1,6 @@
 ## 1. Foundations (wave 1, all independent)
 
-- [ ] 1.1 Icon `report`: commit the SVG together with its name
+- [x] 1.1 Icon `report`: commit the SVG together with its name
   - Scenarios: error-report.icon.name
   - Files: src/ui/icons/svg/report.svg, src/ui/icons/Icon.tsx, tests/unit/icons.test.tsx
   - Test: `node scripts/make-fixtures.mjs && npx vitest run tests/unit/icons.test.tsx`
