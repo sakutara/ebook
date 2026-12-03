@@ -159,6 +159,9 @@ export async function mockR2(context: BrowserContext, options: R2MockOptions = {
   let counts: MockCounts | null | 'unavailable' = options.counts ?? null
   const requests: string[] = []
 
+  // e2e never reaches the real Google Form. Rule: register docs.google.com recorders after mockR2; the default is abort, last route wins.
+  await context.route('https://docs.google.com/**', (route) => route.abort())
+
   await context.route(`${R2_ORIGIN}/**`, async (route) => {
     const request = route.request()
     const url = new URL(request.url())

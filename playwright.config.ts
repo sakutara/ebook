@@ -21,6 +21,11 @@ export default defineConfig({
         VITE_REQUEST_ENTRY_TITLE: '111',
         VITE_REQUEST_ENTRY_AUTHOR: '222',
         VITE_REQUEST_ENTRY_KEY: '333',
+        // Shell env wins over .env.local, so e2e never builds the real error-report form id.
+        VITE_REPORT_FORM_ID: 'test-report-form',
+        VITE_REPORT_ENTRY_BOOK: '444',
+        VITE_REPORT_ENTRY_CHAPTER: '555',
+        VITE_REPORT_ENTRY_CONTENT: '666',
       },
     },
     {
