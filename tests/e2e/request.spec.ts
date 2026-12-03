@@ -110,8 +110,9 @@ test('app-shell.layout.narrow / app-shell.layout.wide: three nav items in order,
 })
 
 test('story-request.submit.online: one POST with the expected body, row marked sent and empty outbox', async ({ page, context }) => {
-  const posts = await interceptForm(context)
   await mockR2(context, { books: makeLibrary(3) })
+  // Must come after mockR2: the docs.google.com abort is the default, and the last-registered route wins.
+  const posts = await interceptForm(context)
   await page.goto('./')
   await page.evaluate(() => navigator.serviceWorker.ready)
   await page.goto('./#/request')
@@ -133,8 +134,9 @@ test('story-request.submit.online: one POST with the expected body, row marked s
 })
 
 test('story-request.submit.offline + story-request.submit.resync: offline submit shows Chờ gửi, then one POST and Đã gửi once back online', async ({ page, context }, info) => {
-  const posts = await interceptForm(context)
   await mockR2(context, { books: makeLibrary(3) })
+  // Must come after mockR2: the docs.google.com abort is the default, and the last-registered route wins.
+  const posts = await interceptForm(context)
   await page.goto('./')
   await page.evaluate(() => navigator.serviceWorker.ready)
   await page.goto('./#/request')
