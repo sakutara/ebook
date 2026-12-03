@@ -6,6 +6,7 @@ import { CacheError, type CacheDeps, type GetResult } from '../../src/cache/book
 import type { ReaderAdapter } from '../../src/reader/adapter'
 import type { RelocateInfo } from '../../src/progress/anchor'
 import { loadPrefs } from '../../src/reader/prefs'
+vi.mock('foliate-js/view.js', () => ({}))
 
 type RelocateCb = (info: RelocateInfo & { tocLabel?: string }) => void
 type SectionOpts = { onSectionLoad?: (doc: Document, index: number) => void }
@@ -449,5 +450,30 @@ describe('reader page', () => {
     await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
     expect((within(aside).getByRole('button', { name: 'Chương 1' }) as HTMLButtonElement).disabled).toBe(false)
     expect((within(sheet).getByRole('button', { name: 'Chương 1' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+})
+
+describe('foliate adapter relocate payload', () => {
+  it('error-report.prefill.reader: onRelocate passes the TOC item href as tocHref', async () => {
+    const { createFoliateAdapter } = await import('../../src/reader/foliate-adapter')
+    const container = document.createElement('div')
+    document.body.append(container)
+    const adapter = await createFoliateAdapter(container)
+    const seen: Array<{ tocHref?: string; tocLabel?: string }> = []
+    adapter.onRelocate((info) => { seen.push(info) })
+
+    const view = container.querySelector('foliate-view') as HTMLElement
+    view.dispatchEvent(new CustomEvent('relocate', {
+      detail: { cfi: 'epubcfi(/6/2)', fraction: 0.3, tocItem: { label: 'Chương 2', href: 'c2.xhtml' } },
+    }))
+    await waitFor(() => expect(seen).toHaveLength(1))
+    expect(seen[0].tocHref).toBe('c2.xhtml')
+    expect(seen[0].tocLabel).toBe('Chương 2')
+
+    view.dispatchEvent(new CustomEvent('relocate', { detail: { cfi: 'epubcfi(/6/4)', fraction: 0.4 } }))
+    await waitFor(() => expect(seen).toHaveLength(2))
+    expect(seen[1].tocHref).toBeUndefined()
+    adapter.destroy()
+    container.remove()
   })
 })

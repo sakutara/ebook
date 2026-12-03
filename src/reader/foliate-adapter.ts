@@ -16,7 +16,7 @@ interface FoliateRelocateDetail {
   cfi: string
   fraction?: number
   range?: Range
-  tocItem?: { label?: string }
+  tocItem?: { label?: string; href?: string }
 }
 
 interface RendererRelocateDetail {
@@ -30,7 +30,7 @@ interface LoadDetail {
   index: number
 }
 
-type RelocateCallback = (info: RelocateInfo & { tocLabel?: string; byUser?: boolean }) => void
+type RelocateCallback = (info: RelocateInfo & { tocLabel?: string; tocHref?: string; byUser?: boolean }) => void
 
 /** Renderer reasons that mean the reader turned the page. */
 const USER_REASONS = ['page', 'snap', 'scroll']
@@ -71,7 +71,7 @@ export async function createFoliateAdapter(
     // renderer listener has recorded the new section. Deferring to a microtask lets the
     // synchronous dispatch finish, so `last` reflects this same move.
     queueMicrotask(() => {
-      const info: RelocateInfo & { tocLabel?: string; byUser?: boolean } = {
+      const info: RelocateInfo & { tocLabel?: string; tocHref?: string; byUser?: boolean } = {
         cfi: detail.cfi,
         fraction: detail.fraction ?? 0,
         rangeText: detail.range?.toString() ?? '',
@@ -79,6 +79,7 @@ export async function createFoliateAdapter(
         sectionHref: view.book?.sections[last.index]?.id ?? '',
         sectionFraction: last.fraction ?? 0,
         tocLabel: detail.tocItem?.label,
+        tocHref: detail.tocItem?.href,
         byUser: last.byUser,
       }
       for (const cb of subscribers) cb(info)
