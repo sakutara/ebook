@@ -1,13 +1,15 @@
 ---
 type: Domain Concept
 title: Error report (báo lỗi)
-description: A reader's report of an error in one chapter of one book, posted to the owner's Google Form; designed in add-error-report.
+description: A reader's report of an error in one chapter of one book, posted to the owner's Google Form.
 tags: [error-report, google-form]
-status: draft
+status: stable
 generated: { by: claude-opus-5-5, at: 2026-12-03T10:00:00+07:00 }
 ---
 
 # Shape
+
+Entry points: icon `report` in the book popup and the reader's top bar, only when the form is configured.
 
 | field | rule |
 |---|---|
@@ -20,3 +22,6 @@ no history. One report per 10 s per device, plus a honeypot. Config: `VITE_REPOR
 Delivery: [0011](/decisions/0011-error-report-google-form.md). Compare [Story request](/domain/story-request.md).
 
 The catalog holds a chapter count, never titles ([R2 source](/domain/r2-source.md)).
+
+Code: `src/reports/` (repo, options), `src/reader/epub-toc.ts`, `src/ui/report/`, adapter in
+`src/sync/form-adapter.ts`. Spec: /openspec/specs/error-report/spec.md.

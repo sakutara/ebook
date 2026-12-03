@@ -25,3 +25,6 @@ verified:
   Stored in `settings` key `reader.prefs`; applied via `renderer.setStyles`.
 - Column width capped at ~40 rem on wide screens (`renderer` attribute `max-inline-size`).
 - Loading overlay with download % while a book is being fetched; notices as a toast.
+- When the book becomes ready the controls are kept on by a `useLayoutEffect` (`ReaderPage.tsx`). A plain effect runs after
+  paint and makes the bars blink off, and a tap in that gap hides them.
+- "Báo lỗi" opens the [error report](/domain/error-report.md) form; while it is open no key or tap turns a page.

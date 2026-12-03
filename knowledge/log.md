@@ -64,3 +64,7 @@
 ## 2026-12-03 — EA add-error-report
 - Decision [0011](/decisions/0011-error-report-google-form.md) (draft) and [Error report](/domain/error-report.md): reports go to a second write-only Google Form; icon `report` added to [icons](/ui/icons.md).
 - Plan gate: owner approved decision 0011 and "Chương n" for unsaved books, and added the choice "File hỏng" ([Error report](/domain/error-report.md)).
+
+## 2026-12-03 — add-error-report archived
+- Merged on `main` (f6f1adb); archived to `openspec/changes/archive/2026-12-03-add-error-report/`, main spec `error-report` created (8 requirements). Rules added: overlay history ([App shell](/ui/app-shell.md)), reader controls ([Reader](/ui/reader.md)).
+- Owner-pending: one real test report after deploy.

@@ -31,7 +31,7 @@ generated: { by: claude-opus-5-5, at: 2026-12-01T08:30:00+07:00 }
 
 # Data stores
 
-- IndexedDB `ebook`, Dexie schema **v5** (`src/db/db.ts`): `settings`, `outbox`, `books`, `bookFiles`, `progress`, `storyRequests`; `covers` dropped in v4. Docs: [books](/data/books.md), [bookFiles](/data/book-files.md), [progress](/data/progress.md), [storyRequests](/data/story-requests.md).
+- IndexedDB `ebook`, Dexie schema **v6** (`src/db/db.ts`): `settings`, `outbox`, `books`, `bookFiles`, `progress`, `storyRequests`, `audioTracks` (v6); `covers` dropped in v4. Docs: [books](/data/books.md), [bookFiles](/data/book-files.md), [progress](/data/progress.md), [storyRequests](/data/story-requests.md).
 - R2 bucket: `catalog.json`, `books/<slug>/{metadata.json,cover.jpg,<slug>.epub}` ([R2 source](/domain/r2-source.md)). No server database exists.
 
 # Worker API (`worker/src/handler.ts`)
@@ -48,8 +48,8 @@ generated: { by: claude-opus-5-5, at: 2026-12-01T08:30:00+07:00 }
 
 # Tests (2026-12-01)
 
-- Vitest: 648 tests in 63 files pass (`tests/unit`, `tests/deployer`, `tests/worker`); `tsc -b` and `worker:typecheck` clean.
-- Playwright: 57 tests × 2 projects in `tests/e2e/` (`playwright.config.ts`). Reader and resume specs fail on `main` (owner reports 22; known debt, does not gate merges).
+- Vitest: 906 tests in 77 files pass (`tests/unit`, `tests/deployer`, `tests/worker`); `tsc -b` and `worker:typecheck` clean.
+- Playwright: 209 passed, 1 skipped over 2 projects in `tests/e2e/` (`playwright.config.ts`, 2026-12-03); any failure gates merges.
 
 # Known debt
 

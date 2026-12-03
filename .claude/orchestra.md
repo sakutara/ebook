@@ -16,7 +16,7 @@ decision that allows it). The SA fills it in during discovery; the owner approve
 ## Stack and hard constraints
 - Preact 11 + `@preact/signals`, Vite 8, TypeScript strict (tsc 7), Tailwind v4, Dexie 4,
   vite-plugin-pwa (Workbox, `registerType: 'prompt'`), hash routing (`src/router.ts`).
-- Local-first: user data only in IndexedDB via Dexie (`src/db/db.ts`, db `ebook`, schema v5).
+- Local-first: user data only in IndexedDB via Dexie (`src/db/db.ts`, db `ebook`, schema v6).
   Decision `knowledge/decisions/0001-no-backend-local-first.md` — no server database, narrowed
   by 0008 (R2 Worker, `worker/`) and 0009 (anonymous per-book read counter in D1, draft). Any other server-side store needs its own
   decision first.
@@ -35,7 +35,7 @@ decision that allows it). The SA fills it in during discovery; the owner approve
 |---|---|
 | install deps | `npm ci` (`prepare` sets `core.hooksPath .githooks`) |
 | typecheck | `npx tsc -b` (app + node configs) and `npm run worker:typecheck` |
-| unit tests (all) | `npm test` (vitest; `pretest` regenerates `tests/fixtures/` via `scripts/make-fixtures.mjs`) — 648 tests, 63 files, ~6 s |
+| unit tests (all) | `npm test` (vitest; `pretest` regenerates `tests/fixtures/` via `scripts/make-fixtures.mjs`) — 906 tests, 77 files |
 | unit tests, capped workers | `node scripts/make-fixtures.mjs && npx vitest run --maxWorkers=2` |
 | single test file | `npx vitest run <file>` (fixtures must exist: run `node scripts/make-fixtures.mjs` once in a fresh worktree) |
 | lint | none (no linter configured) |
@@ -76,6 +76,10 @@ decision that allows it). The SA fills it in during discovery; the owner approve
   them. New changes: deltas against these capabilities may only MODIFY requirements that exist
   there; otherwise ADD. Owner has not decided; leave as is.
 - Owner-pending: D1 setup + Worker deploy for the read counter (`knowledge/playbooks/deploy-r2-worker.md`).
+- add-error-report (archived 2026-12-03): `ReportDialog` sets `aria-invalid`/`aria-describedby` on the Combobox input by a DOM
+  effect (the component has no such props). Some Esc/focus unit guards also pass on the old code, so they do not prove the
+  fix; the e2e layering tests do.
+- Owner-pending: after deploy, send one real error report and confirm it reaches the form (the app cannot see a rejected POST).
 - Owner-pending: add-audiobook-tts task 1.7 (listen to the voices; real Android + iPhone test: screen lock, speed, heat). Archived 2026-12-03 with it open.
 
 ## Test conventions
@@ -86,7 +90,15 @@ decision that allows it). The SA fills it in during discovery; the owner approve
   `tests/unit/`, deployer in `tests/deployer/`, Worker in `tests/worker/` (fake bucket).
 - E2E (`tests/e2e/`) for anything under `src/ui/**`, routing, service worker/offline, or the
   deployer UI. R2 is mocked by `tests/e2e/r2-mock.ts` (`VITE_R2_BASE_URL=https://r2.test`).
-- E2E is fully green on main (2026-12-03, fix-e2e-debt: 137 passed, 1 skipped = deployer upload runs on desktop only). Any e2e failure gates merges.
+- E2E is fully green on main (2026-12-03, add-error-report: 209 passed, 1 skipped = deployer upload runs on desktop only). Any e2e failure gates merges.
+- Overlay history: closing an overlay in-page calls `history.back()`, which is asynchronous; Chromium aborts a
+  `page.reload`/`goto` issued before it lands (ERR_ABORTED). After an in-page close, wait with `overlaySettled(page, depth)`
+  (`tests/e2e/reader-helpers.ts`) before navigating. Details: `knowledge/ui/app-shell.md`. Never retry-mask.
+- No test reaches the real Google Forms: `tests/setup.ts` and `mockR2` block docs.google.com; register recorders after `mockR2`;
+  `playwright.config.ts` sets test `VITE_REQUEST_*` / `VITE_REPORT_*` (Vite also reads `.env.local`).
+- Worktrees: `wt.sh` symlinks `node_modules` to the main checkout, and Vite then refuses the onnxruntime wasm outside the
+  root (settings, reader-page, app suites fail to load). Remove the link (`rm node_modules`, never `rm -rf node_modules/`)
+  and run `npm ci` in the worktree.
 - docs/ rule (owner, 2026-12-01): autobuild after a merge to `main` overwrites `docs/` in the main
   working tree — intended, `vite.config.ts` keeps `outDir: 'docs'` (OUT_DIR is ignored on purpose).
   Agents in task worktrees (TL/dev/QA) never edit, stage or commit `docs/`. `npm run test:e2e`
@@ -110,4 +122,4 @@ decision that allows it). The SA fills it in during discovery; the owner approve
   `knowledge/playbooks/deploy-r2-worker.md`, `knowledge/playbooks/publish-books.md`
 - site URL to check: https://ebook.fiddle.vn/ (SW active, library loads from the Worker)
 - preconditions: `npm test` green, owner confirms, `.env.local` has the production
-  `VITE_R2_BASE_URL` and donate/request vars (template `.env.example`); `wrangler login` for Worker.
+  `VITE_R2_BASE_URL`, donate/request vars and the four `VITE_REPORT_*` vars (form id, book, chapter, content; without them the report buttons are hidden) (template `.env.example`); `wrangler login` for Worker.
