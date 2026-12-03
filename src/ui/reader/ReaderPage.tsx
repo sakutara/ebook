@@ -103,7 +103,7 @@ export function ReaderPage(p: { id: string } & ReaderDeps) {
   const [view, setView] = useState<View>({ kind: 'loading' })
   const [title, setTitle] = useState('')
   const [toc, setToc] = useState<TocEntry[]>([])
-  const [loc, setLoc] = useState<{ fraction: number; label: string; href?: string }>({ fraction: 0, label: '' })
+  const [loc, setLoc] = useState<{ fraction: number; label: string; href?: string; page?: number; pages?: number }>({ fraction: 0, label: '' })
   const [prefs, setPrefs] = useState<ReaderPrefs>(DEFAULT_PREFS)
   const mediaRef = useRef<MediaKeys | null>(null)
   const prefsRef = useRef<ReaderPrefs>(DEFAULT_PREFS)
@@ -317,8 +317,8 @@ export function ReaderPage(p: { id: string } & ReaderDeps) {
       const normTitle = book?.normTitle ?? ''
       const last: { anchor: Anchor | null } = { anchor: null }
       let saveNow = false
-      unsubscribe = a.onRelocate((info: RelocateInfo & { tocLabel?: string; tocHref?: string }) => {
-        setLoc({ fraction: info.fraction, label: info.tocLabel ?? '', href: info.tocHref })
+      unsubscribe = a.onRelocate((info: RelocateInfo & { tocLabel?: string; tocHref?: string; page?: number; pages?: number }) => {
+        setLoc({ fraction: info.fraction, label: info.tocLabel ?? '', href: info.tocHref, page: info.page, pages: info.pages })
         const anchor = buildAnchor(info, { id, normTitle }, res.md5)
         last.anchor = anchor
         if (saveNow) {
@@ -500,6 +500,16 @@ export function ReaderPage(p: { id: string } & ReaderDeps) {
           </button>
         )}
 
+        {!showChrome && view.kind === 'ready' && !listen.active && (
+          <div
+            aria-label="Vị trí đang đọc"
+            class="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-center justify-between px-gutter pb-[max(0.25rem,env(safe-area-inset-bottom))] text-fluid-sm tabular-nums opacity-60"
+          >
+            <span>{loc.page && loc.pages ? `Trang ${loc.page}/${loc.pages}` : ''}</span>
+            <span>{Math.round(loc.fraction * 100)}%</span>
+          </div>
+        )}
+
         {hint && view.kind === 'ready' && (
           <button
             type="button"
@@ -521,6 +531,8 @@ export function ReaderPage(p: { id: string } & ReaderDeps) {
             title={title}
             sectionLabel={loc.label}
             fraction={loc.fraction}
+            page={loc.page}
+            pages={loc.pages}
             onBack={back}
             onToc={() => setSheet('toc')}
             tocOpen={tocOpen}

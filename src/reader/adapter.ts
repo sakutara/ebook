@@ -17,7 +17,7 @@ export interface ReaderAdapter {
   next(): Promise<void>
   prev(): Promise<void>
   setPrefs(css: string): void
-  onRelocate(cb: (info: RelocateInfo & { tocLabel?: string; tocHref?: string; byUser?: boolean }) => void): () => void
+  onRelocate(cb: (info: RelocateInfo & { tocLabel?: string; tocHref?: string; byUser?: boolean; page?: number; pages?: number }) => void): () => void
   /** Detached document of a section, for reading its text. Null when it cannot be read aloud. */
   sectionDocument(index: number): Promise<Document | null>
   /** The section on screen: its document and the range of the visible page. */

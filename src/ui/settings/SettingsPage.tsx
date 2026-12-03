@@ -8,6 +8,7 @@ import { Icon, IconButton, IconTextButton } from '../icons/Icon'
 import { AudioPanel } from '../audio/AudioPanel'
 import { removeSavedCopies } from '../cache-actions'
 import { useBackClose } from '../useBackClose'
+import { openWhatsNew } from '../WhatsNew'
 
 export interface SettingsProps {
   db: AppDB
@@ -441,7 +442,10 @@ export function SettingsPage(p: SettingsProps) {
         {notice}
       </p>
 
-      <footer class="text-center text-fluid-sm text-ink-muted">Phiên bản {__APP_VERSION__}</footer>
+      <footer class="flex items-center justify-center gap-1 text-fluid-sm text-ink-muted">
+        Phiên bản {__APP_VERSION__}
+        <IconButton icon="info" label="Có gì mới" onClick={openWhatsNew} />
+      </footer>
 
       <ConfirmDialog
         open={pending !== null}

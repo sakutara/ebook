@@ -6,6 +6,9 @@ export interface ReaderChromeProps {
   title: string
   sectionLabel: string
   fraction: number
+  /** Page within the chapter, when the reader reports it. */
+  page?: number
+  pages?: number
   onBack: () => void
   /** Narrow screens: opens the full-screen TOC. */
   onToc: () => void
@@ -60,7 +63,7 @@ export function ReaderChrome(p: ReaderChromeProps) {
         {p.children}
         <div class="flex items-center justify-between gap-2 text-fluid-sm opacity-75">
           <span class="min-w-0 truncate">{drag !== null ? 'Thả tay để đến vị trí này' : p.sectionLabel}</span>
-          <span class={`shrink-0 tabular-nums ${drag !== null ? 'font-semibold opacity-100' : ''}`}>{Math.round(shown * 100)}%</span>
+          <span class={`shrink-0 tabular-nums ${drag !== null ? 'font-semibold opacity-100' : ''}`}>{p.page && p.pages && drag === null ? `Trang ${p.page}/${p.pages} · ` : ''}{Math.round(shown * 100)}%</span>
         </div>
         <input
           type="range"

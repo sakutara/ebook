@@ -23,6 +23,8 @@ interface RendererRelocateDetail {
   reason?: string
   index: number
   fraction?: number
+  /** Share of the section one page covers (paginated mode only). */
+  size?: number
 }
 
 interface LoadDetail {
@@ -30,7 +32,7 @@ interface LoadDetail {
   index: number
 }
 
-type RelocateCallback = (info: RelocateInfo & { tocLabel?: string; tocHref?: string; byUser?: boolean }) => void
+type RelocateCallback = (info: RelocateInfo & { tocLabel?: string; tocHref?: string; byUser?: boolean; page?: number; pages?: number }) => void
 
 /** Renderer reasons that mean the reader turned the page. */
 const USER_REASONS = ['page', 'snap', 'scroll']
@@ -62,7 +64,7 @@ export async function createFoliateAdapter(
 
   const subscribers = new Set<RelocateCallback>()
   // Latest section-level position, reported by the paginator ('relocate' on view.renderer).
-  let last: { index: number; fraction: number; byUser?: boolean } = { index: 0, fraction: 0 }
+  let last: { index: number; fraction: number; byUser?: boolean; page?: number; pages?: number } = { index: 0, fraction: 0 }
   // Removes the blob-safe 'data' listener installed on the current book (see open()).
   let releaseBlobTransform: (() => void) | null = null
 
@@ -71,7 +73,7 @@ export async function createFoliateAdapter(
     // renderer listener has recorded the new section. Deferring to a microtask lets the
     // synchronous dispatch finish, so `last` reflects this same move.
     queueMicrotask(() => {
-      const info: RelocateInfo & { tocLabel?: string; tocHref?: string; byUser?: boolean } = {
+      const info: Parameters<RelocateCallback>[0] = {
         cfi: detail.cfi,
         fraction: detail.fraction ?? 0,
         rangeText: detail.range?.toString() ?? '',
@@ -81,6 +83,8 @@ export async function createFoliateAdapter(
         tocLabel: detail.tocItem?.label,
         tocHref: detail.tocItem?.href,
         byUser: last.byUser,
+        page: last.page,
+        pages: last.pages,
       }
       for (const cb of subscribers) cb(info)
     })
@@ -105,8 +109,11 @@ export async function createFoliateAdapter(
         : null
       const renderer: FoliateView = view.renderer
       renderer.addEventListener('relocate', (e: Event) => {
-        const { index, fraction, reason } = (e as CustomEvent<RendererRelocateDetail>).detail
-        last = { index, fraction: fraction ?? 0, byUser: USER_REASONS.includes(reason ?? '') }
+        const { index, fraction, reason, size } = (e as CustomEvent<RendererRelocateDetail>).detail
+        // fraction = (page - 1) / pages and size = 1 / pages in paginated mode.
+        const pages = size && size > 0 ? Math.max(1, Math.round(1 / size)) : undefined
+        const page = pages ? Math.min(pages, Math.round((fraction ?? 0) * pages) + 1) : undefined
+        last = { index, fraction: fraction ?? 0, byUser: USER_REASONS.includes(reason ?? ''), page, pages }
       })
       renderer.setAttribute('flow', 'paginated')
       renderer.setAttribute('max-inline-size', '40rem')

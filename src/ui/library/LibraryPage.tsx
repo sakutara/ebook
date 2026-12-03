@@ -86,11 +86,13 @@ const pad = (n: number) => String(n).padStart(2, '0')
 function statusLine(s: CatalogStatus): string | null {
   if (s.state === 'syncing') return 'Đang cập nhật…'
   if (s.state === 'error') return s.error ?? 'Cập nhật thất bại'
-  if (s.lastSyncAt) {
-    const d = new Date(s.lastSyncAt)
-    return `Cập nhật lúc ${pad(d.getHours())}:${pad(d.getMinutes())}`
-  }
   return null
+}
+
+function syncTime(s: CatalogStatus): string | null {
+  if (!s.lastSyncAt) return null
+  const d = new Date(s.lastSyncAt)
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
 /** Stores only the metadata needed for cards; blobs never enter component state. */
@@ -429,6 +431,7 @@ export function LibraryPage({ services, report }: LibraryPageProps) {
   }
 
   const line = statusLine(status)
+  const syncedAt = syncTime(status)
   const syncing = status.state === 'syncing'
 
   return (
@@ -441,13 +444,20 @@ export function LibraryPage({ services, report }: LibraryPageProps) {
         <div class="flex items-center gap-2">
           <SearchBar />
           {config && (
-            <IconButton
-              icon={status.state === 'error' ? 'retry' : 'refresh'}
-              label={status.state === 'error' ? 'Thử lại' : 'Làm mới'}
-              disabled={syncing}
-              class={syncing ? '[&_svg]:animate-spin motion-reduce:[&_svg]:animate-none' : ''}
-              onClick={() => void catalogSync.sync({ force: true }).then(() => takeSnapshot())}
-            />
+            <div class="flex shrink-0 flex-col items-center">
+              <IconButton
+                icon={status.state === 'error' ? 'retry' : 'refresh'}
+                label={status.state === 'error' ? 'Thử lại' : 'Làm mới'}
+                disabled={syncing}
+                class={`!min-h-9 !min-w-9 [&_span]:size-5 ${syncing ? '[&_svg]:animate-spin motion-reduce:[&_svg]:animate-none' : ''}`}
+                onClick={() => void catalogSync.sync({ force: true }).then(() => takeSnapshot())}
+              />
+              {syncedAt && (
+                <span class="-mt-0.5 text-[0.6875rem] leading-none tabular-nums text-ink-muted" title="Cập nhật lần cuối">
+                  {syncedAt}
+                </span>
+              )}
+            </div>
           )}
           <span class="relative xl:hidden">
             <IconButton

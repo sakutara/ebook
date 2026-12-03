@@ -60,3 +60,9 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   }
   return realFetch(input, init)
 }) as typeof fetch
+
+// The "Có gì mới" popup opens once per version; keep it out of tests that are not about it.
+import { beforeEach } from 'vitest'
+beforeEach(() => {
+  if (typeof localStorage !== 'undefined') localStorage.setItem('whatsNewSeen', __APP_VERSION__)
+})

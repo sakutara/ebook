@@ -68,3 +68,8 @@
 ## 2026-12-03 — add-error-report archived
 - Merged on `main` (f6f1adb); archived to `openspec/changes/archive/2026-12-03-add-error-report/`, main spec `error-report` created (8 requirements). Rules added: overlay history ([App shell](/ui/app-shell.md)), reader controls ([Reader](/ui/reader.md)).
 - Owner-pending: one real test report after deploy.
+
+## 2026-12-03 — UI polish + versioning (1.0.0)
+- Library: refresh button smaller with the last-sync time (HH:MM) under it; the "Cập nhật lúc…" line is gone. Book popup: icon-only action row (read, download, share, report | clear history, remove saved).
+- Reader: with the menu hidden, a faint bottom line shows "Trang x/y" (page in chapter) and the whole-book %; the menu footer also shows the page.
+- Versioning: `package.json` version is the single source (`__APP_VERSION__`). Rule MAJOR.minor.patch = 1.x.x big change · x.1.x new feature · x.x.1 bug fix. Each release adds a newest-first entry to `src/changelog.ts`; the "Có gì mới" popup opens once per version (localStorage `whatsNewSeen`) and from the info button in Settings. Icon `info` added.

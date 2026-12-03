@@ -6,6 +6,7 @@ import type { DonateConfig } from './config'
 import { Icon, IconButton, type IconName } from './ui/icons/Icon'
 import { Toast } from './ui/Toast'
 import { DonateBanner } from './ui/donate/DonateBanner'
+import { WhatsNew } from './ui/WhatsNew'
 
 export interface Pages {
   library: ComponentType
@@ -102,6 +103,7 @@ export function App({ pages, donate = null }: { pages: Pages; donate?: DonateCon
         )}
 
         <Toast raised={showBanner} />
+        <WhatsNew />
 
         <div class="fixed inset-x-0 bottom-0 z-10 lg:sticky lg:bottom-0 lg:inset-x-auto">
           <DonateBanner config={donate} />

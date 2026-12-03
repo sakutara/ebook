@@ -29,9 +29,6 @@ function sizeText(bytes: number): string {
   return `${(bytes / MB_BYTES).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} MB`
 }
 
-const BIG_BTN =
-  'inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full px-5 text-fluid-base font-semibold transition duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 disabled:active:scale-100 motion-reduce:transition-none'
-
 /**
  * The choice shown after tapping a cover: read the book, or download its EPUB file.
  * A bottom sheet on phones, a centred card from md. Back, Escape and the backdrop close it.
@@ -41,8 +38,7 @@ export function BookSheet(p: BookSheetProps) {
   const canRead = p.online || cached
   const canDownload = p.online || cached
   const pct = fraction === undefined ? undefined : Math.round(fraction * 100)
-  const firstBtn = useRef<HTMLButtonElement>(null)
-  const headerActions = useRef<HTMLDivElement>(null)
+  const actions = useRef<HTMLDivElement>(null)
   // Read through refs so the listeners below never need re-registering when `covered` changes.
   const coveredRef = useRef(p.covered ?? false)
   coveredRef.current = p.covered ?? false
@@ -53,7 +49,7 @@ export function BookSheet(p: BookSheetProps) {
   useBackClose(true, p.onClose)
 
   useEffect(() => {
-    firstBtn.current?.focus()
+    actions.current?.querySelector<HTMLButtonElement>('button')?.focus()
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !coveredRef.current) onCloseRef.current()
     }
@@ -64,7 +60,7 @@ export function BookSheet(p: BookSheetProps) {
   // When the form above closes, focus goes back to the "Báo lỗi" button that opened it.
   useEffect(() => {
     const now = p.covered ?? false
-    if (wasCovered.current && !now) headerActions.current?.querySelector<HTMLButtonElement>('button[aria-label="Báo lỗi"]')?.focus()
+    if (wasCovered.current && !now) actions.current?.querySelector<HTMLButtonElement>('button[aria-label="Báo lỗi"]')?.focus()
     wasCovered.current = now
   }, [p.covered])
 
@@ -101,17 +97,7 @@ export function BookSheet(p: BookSheetProps) {
             </p>
             {pct !== undefined && pct > 0 && <p class="text-fluid-sm text-ink-muted">{`Đã đọc ${pct}%`}</p>}
           </div>
-          <div ref={headerActions} class="-me-2 -mt-2 flex shrink-0 flex-col self-start">
-            <IconButton icon="close" label="Đóng" class="size-11" onClick={p.onClose} />
-            {p.onReport && (
-              <IconButton
-                icon="report"
-                label="Báo lỗi"
-                class="size-11 text-ink-muted"
-                onClick={p.onReport}
-              />
-            )}
-          </div>
+          <IconButton icon="close" label="Đóng" class="-me-2 -mt-2 size-11 shrink-0 self-start" onClick={p.onClose} />
         </div>
 
         {book.note !== undefined && book.note !== '' && (
@@ -136,53 +122,32 @@ export function BookSheet(p: BookSheetProps) {
           </p>
         )}
 
-        <div class="mt-5 grid gap-2">
-          <button
-            ref={firstBtn}
-            type="button"
+        <div ref={actions} class="mt-5 flex flex-wrap items-center justify-center gap-2">
+          <IconButton
+            icon={canRead ? 'read' : 'cloud-off'}
+            label={canRead ? (pct ? 'Đọc tiếp' : 'Đọc truyện') : 'Cần mạng để đọc'}
+            variant="primary"
             disabled={!canRead}
+            class="size-14"
             onClick={p.onRead}
-            class={`${BIG_BTN} bg-accent text-on-accent shadow-sm hover:brightness-110`}
-          >
-            <Icon name={canRead ? 'read' : 'cloud-off'} />
-            {canRead ? (pct ? 'Đọc tiếp' : 'Đọc truyện') : 'Cần mạng để đọc'}
-          </button>
-          <button
-            type="button"
+          />
+          <IconButton
+            icon={canDownload ? 'download' : 'cloud-off'}
+            label={canDownload ? 'Tải tệp EPUB về máy' : 'Cần mạng để tải'}
             disabled={!canDownload}
+            class="size-12 border border-line bg-surface-2"
             onClick={p.onDownload}
-            class={`${BIG_BTN} border border-line bg-surface-2 text-ink hover:border-ink-muted`}
-          >
-            <Icon name={canDownload ? 'download' : 'cloud-off'} />
-            {canDownload ? 'Tải tệp EPUB về máy' : 'Cần mạng để tải'}
-          </button>
-          <button
-            type="button"
-            onClick={p.onShare}
-            class={`${BIG_BTN} border border-line bg-surface-2 text-ink hover:border-ink-muted`}
-          >
-            <Icon name="share" />
-            Chia sẻ truyện
-          </button>
+          />
+          <IconButton icon="share" label="Chia sẻ truyện" class="size-12 border border-line bg-surface-2" onClick={p.onShare} />
+          {p.onReport && (
+            <IconButton icon="report" label="Báo lỗi" class="size-12 border border-line bg-surface-2" onClick={p.onReport} />
+          )}
+          {(p.onClearHistory || cached) && <span aria-hidden="true" class="mx-1 h-6 w-px bg-line" />}
           {p.onClearHistory && (
-            <button
-              type="button"
-              onClick={p.onClearHistory}
-              class="mx-auto mt-1 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-fluid-sm font-medium text-danger hover:bg-danger-soft"
-            >
-              <Icon name="close" class="size-5" />
-              Xoá lịch sử đọc
-            </button>
+            <IconButton icon="progress-clear" label="Xoá lịch sử đọc" variant="danger" class="size-12" onClick={p.onClearHistory} />
           )}
           {cached && (
-            <button
-              type="button"
-              onClick={p.onRemoveSaved}
-              class="mx-auto mt-1 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-fluid-sm font-medium text-danger hover:bg-danger-soft"
-            >
-              <Icon name="trash" class="size-5" />
-              Xoá bản lưu trên máy
-            </button>
+            <IconButton icon="trash" label="Xoá bản lưu trên máy" variant="danger" class="size-12" onClick={p.onRemoveSaved} />
           )}
         </div>
       </div>

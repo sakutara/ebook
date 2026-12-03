@@ -1377,32 +1377,17 @@ describe('error-report.entry.unconfigured', () => {
 })
 
 describe('error-report.entry.layout.narrow', () => {
-  it('error-report.entry.layout.narrow: the close and report buttons form one column in the header, both 44 px', async () => {
-    await seed([book('a', 'Sách a')], [file('a')])
-    render(<LibraryPage services={makeServices({ config: true, source: true }) as any} {...reportProps()} />)
-    await waitFor(() => expect(card('Sách a')).toBeInTheDocument())
-    fireEvent.click(cover('Sách a'))
-    const sheet = screen.getByRole('dialog', { name: 'Sách a' })
-    const close = within(sheet).getByRole('button', { name: 'Đóng' })
-    const report = within(sheet).getByRole('button', { name: 'Báo lỗi' })
-    expect(close.parentElement).toBe(report.parentElement)
-    expect(close.parentElement?.className).toContain('flex-col')
-    expect(close.compareDocumentPosition(report) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(report.className).toContain('size-11')
-    expect(close.className).toContain('size-11')
-  })
-})
-
-describe('error-report.entry.layout.wide', () => {
-  it('error-report.entry.layout.wide: the popup shows the report button with the same column layout at wide size', async () => {
+  it('error-report.entry.layout.narrow: the report button sits in the icon-only action row of the popup', async () => {
     await seed([book('a', 'Sách a')], [file('a')])
     render(<LibraryPage services={makeServices({ config: true, source: true }) as any} {...reportProps()} />)
     await waitFor(() => expect(card('Sách a')).toBeInTheDocument())
     fireEvent.click(cover('Sách a'))
     const sheet = screen.getByRole('dialog', { name: 'Sách a' })
     const report = within(sheet).getByRole('button', { name: 'Báo lỗi' })
-    expect(report.parentElement?.className).toContain('flex-col')
-    expect(report.className).toContain('size-11')
+    const read = within(sheet).getByRole('button', { name: 'Đọc truyện' })
+    expect(report.parentElement).toBe(read.parentElement)
+    expect(report.textContent?.trim()).toBe('')
+    expect(within(sheet).getByRole('button', { name: 'Đóng' }).textContent?.trim()).toBe('')
   })
 })
 
