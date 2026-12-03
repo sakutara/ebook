@@ -149,7 +149,7 @@
   - UI: W3
   - Done when: applying the prefilled book keeps the chapter input element, query, errors and choice; only a user book pick resets and remounts.
 
-- [ ] 5.5 Reader chrome stays shown once the book is ready (flake cause B; added by TL, fixes a defect that made e2e flaky)
+- [x] 5.5 Reader chrome stays shown once the book is ready (flake cause B; added by TL, fixes a defect that made e2e flaky)
   - Scenarios: error-report.entry.reader
   - Files: src/ui/reader/ReaderPage.tsx, tests/unit/reader-page.test.tsx, tests/e2e/reader.spec.ts
   - Test: `npx vitest run tests/unit/reader-page.test.tsx`
