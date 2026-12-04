@@ -17,7 +17,8 @@ describe('whats-new', () => {
 
   it('the running version has an entry and follows MAJOR.minor.patch', () => {
     expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+$/)
-    expect(CHANGELOG[0].version).toBe(APP_VERSION)
+    // x.x.1 bug-fix releases have no entry: the newest entry shares the running MAJOR.minor.
+    expect(CHANGELOG[0].version.split('.').slice(0, 2)).toEqual(APP_VERSION.split('.').slice(0, 2))
     expect(CHANGELOG[0].items.length).toBeGreaterThan(0)
   })
 
@@ -38,5 +39,12 @@ describe('whats-new', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     act(() => openWhatsNew())
     expect(await screen.findByRole('dialog', { name: 'Có gì mới' })).toBeInTheDocument()
+  })
+})
+
+describe('whats-new patch releases', () => {
+  it('shows only minor/major releases', async () => {
+    const { visibleReleases } = await import('../../src/changelog')
+    expect(visibleReleases().every((r) => r.version.endsWith('.0'))).toBe(true)
   })
 })

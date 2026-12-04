@@ -155,7 +155,10 @@ input, select, textarea { font-size: max(16px, 1em); }
 
 /* Older WebViews (stock Boox browser, Chromium < 108) lack dvh units: without these the reader
    container collapses to zero height and the page looks blank. */
+/* Book popup: nearly full screen, leaving only the sticky app header (3.5rem + safe area) visible. */
+.book-sheet { height: calc(100dvh - 3.5rem - env(safe-area-inset-top)); }
 @supports not (height: 1dvh) {
+  .book-sheet { height: calc(100vh - 3.5rem - env(safe-area-inset-top)); }
   .min-h-dvh { min-height: 100vh; }
   .max-h-\[90dvh\] { max-height: 90vh; }
   .xl\:max-h-\[calc\(100dvh-6rem\)\] { max-height: calc(100vh - 6rem); }

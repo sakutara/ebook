@@ -81,10 +81,10 @@ export function BookSheet(p: BookSheetProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="book-sheet-title"
-        class="relative w-full max-w-md rounded-t-3xl border border-line bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-ink shadow-float md:rounded-3xl"
+        class="book-sheet relative flex w-full max-w-md flex-col rounded-t-3xl border border-line bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-ink shadow-float md:rounded-3xl"
       >
         <div aria-hidden="true" class="mx-auto -mt-2 mb-3 h-1 w-10 rounded-full bg-line md:hidden" />
-        <div class="flex gap-4">
+        <div class="flex shrink-0 gap-4">
           <CoverImage book={{ title: book.title, normTitle: book.normTitle }} src={p.coverUrl} class="w-24 shrink-0" />
           <div class="flex min-w-0 flex-1 flex-col gap-1">
             <h2 id="book-sheet-title" class="line-clamp-3 font-serif text-fluid-lg font-semibold leading-snug">
@@ -103,26 +103,26 @@ export function BookSheet(p: BookSheetProps) {
         {book.note !== undefined && book.note !== '' && (
           <p
             aria-label="Ghi chú"
-            class="mt-4 max-h-40 overflow-y-auto whitespace-pre-line rounded-xl border border-line bg-surface-2 px-3 py-2 text-fluid-sm text-ink-muted"
+            class="mt-4 max-h-40 shrink-0 overflow-y-auto whitespace-pre-line rounded-xl border border-line bg-surface-2 px-3 py-2 text-fluid-sm text-ink-muted"
           >
             {book.note}
           </p>
         )}
 
         {book.chapters !== undefined && (
-          <p class="mt-3 text-fluid-sm font-medium text-ink">{`${book.chapters.toLocaleString('vi-VN')} chương`}</p>
+          <p class="mt-3 shrink-0 text-fluid-sm font-medium text-ink">{`${book.chapters.toLocaleString('vi-VN')} chương`}</p>
         )}
 
         {book.description.trim() !== '' && (
           <p
             aria-label="Mô tả"
-            class="mt-1 max-h-40 overflow-y-auto whitespace-pre-line text-fluid-sm leading-relaxed text-ink-muted"
+            class="mt-1 min-h-0 flex-1 overflow-y-auto whitespace-pre-line text-fluid-sm leading-relaxed text-ink-muted"
           >
             {book.description.trim()}
           </p>
         )}
 
-        <div ref={actions} class="mt-5 flex flex-wrap items-center justify-center gap-2">
+        <div ref={actions} class="mt-auto flex shrink-0 flex-wrap pt-5 items-center justify-center gap-2">
           <IconButton
             icon={canRead ? 'read' : 'cloud-off'}
             label={canRead ? (pct ? 'Đọc tiếp' : 'Đọc truyện') : 'Cần mạng để đọc'}

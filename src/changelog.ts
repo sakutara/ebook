@@ -4,6 +4,8 @@
  * Version rule (package.json `version` is the single source, injected as __APP_VERSION__):
  *   MAJOR.minor.patch → 1.x.x big change · x.1.x new feature · x.x.1 bug fix.
  * To release: bump package.json and put a new entry FIRST here (newest first), a few short lines.
+ * Only x.1.0-level releases (minor or major bump, patch = 0) are shown; x.x.1 bug-fix releases never
+ * appear and never trigger the popup, so they need no entry.
  */
 export interface ReleaseNote {
   version: string
@@ -26,14 +28,26 @@ export const APP_VERSION: string = __APP_VERSION__
 
 const SEEN_KEY = 'whatsNewSeen'
 
-/** Notes for the running version (falls back to the newest entry). */
+/** "MAJOR.minor" of a version: patch bumps share it, so they are not a visible release. */
+function releaseLevel(version: string): string {
+  return version.split('.').slice(0, 2).join('.')
+}
+
+/** Releases worth showing: minor or major bumps only (patch 0). */
+export function visibleReleases(): ReleaseNote[] {
+  return CHANGELOG.filter((r) => r.version.split('.')[2] === '0')
+}
+
+/** Notes for the running release level (falls back to the newest visible entry). */
 export function currentNotes(): ReleaseNote {
-  return CHANGELOG.find((r) => r.version === APP_VERSION) ?? CHANGELOG[0]
+  const shown = visibleReleases()
+  return shown.find((r) => releaseLevel(r.version) === releaseLevel(APP_VERSION)) ?? shown[0]
 }
 
 export function hasUnseenNotes(): boolean {
   try {
-    return localStorage.getItem(SEEN_KEY) !== APP_VERSION
+    const seen = localStorage.getItem(SEEN_KEY)
+    return seen === null || releaseLevel(seen) !== releaseLevel(APP_VERSION)
   } catch {
     return false
   }
