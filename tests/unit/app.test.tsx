@@ -184,6 +184,7 @@ describe('router', () => {
     expect(parseHash('#/read/a%20b')).toEqual({ name: 'read', id: 'a b' })
     expect(parseHash('#/nope/x')).toEqual({ name: 'library' })
     expect(parseHash('#/book/a%20b')).toEqual({ name: 'book', id: 'a b' })
+    expect(parseHash('#/truyen/a%20b')).toEqual({ name: 'book', id: 'a b' })
   })
 
   it('router: hashchange updates the route', () => {

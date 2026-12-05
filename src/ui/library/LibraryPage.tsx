@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { AppDB, Book, BookFile, Progress } from '../../db/db'
 import type { Services } from '../../services'
-import { getR2Config, type ReportFormConfig } from '../../config'
+import type { ReportFormConfig } from '../../config'
 import { catalogStatus, type CatalogStatus } from '../../catalog/catalog-sync'
 import { READ_COUNTS_KEY, shownCounts, type ReadCountsValue } from '../../catalog/read-counts'
 import { syncStatus } from '../../sync/sync-engine'
@@ -45,16 +45,10 @@ const FINISHED = 0.99
 const RECENT_LIMIT = 10
 const GRID = 'grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))]'
 
-/**
- * Link that reopens this book's popup. Prefers the Worker's `/truyen/<id>` page, which carries
- * the Open Graph tags (cover, title) social crawlers need and then redirects into the app;
- * without a Worker configured it falls back to the plain `#/book/<id>` app link.
- */
+/** Link that reopens this book's popup in the web app. */
 export function bookShareUrl(id: string): string {
-  const r2 = getR2Config()
-  if (r2 !== null) return `${r2.baseUrl}/truyen/${encodeURIComponent(id)}`
   const u = new URL(location.href)
-  u.hash = `#/book/${encodeURIComponent(id)}`
+  u.hash = `#/truyen/${encodeURIComponent(id)}`
   u.search = ''
   return u.toString()
 }
@@ -379,7 +373,7 @@ export function LibraryPage({ services, report }: LibraryPageProps) {
   // The action sheet for the tapped cover. Read the card fresh from the list on each render so
   // its badges follow downloads and removals while it is open.
   const [sheetId, setSheetId] = useState<string | null>(null)
-  // A shared link (#/book/<id>) opens that book's popup, then leaves the hash at the library.
+  // A shared link (#/truyen/<id>) opens that book's popup, then leaves the hash at the library.
   const shared = route.value
   useEffect(() => {
     if (shared.name !== 'book') return
