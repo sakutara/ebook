@@ -15,7 +15,7 @@ dashboard step, no code (playbook note for the SA).
   - Depends: —
   - UI: —
   - Done when: `parseListens`/`listenStore` pass; fake D1 supports `batch()` and the listen_stats upsert; existing counter tests still green
-- [ ] 1.2 POST /listens route
+- [x] 1.2 POST /listens route
   - Scenarios: worker.listens.partial, worker.listens.bad-body, worker.listens.too-big, worker.listens.method, worker.listens.unbound, worker.listens.d1-fail, worker.listens.cors
   - Files: worker/src/handler.ts, tests/worker/listens-route.test.ts
   - Test: `npx vitest run tests/worker`
