@@ -250,3 +250,39 @@ describe('deployer.connect.ok: del() and list()', () => {
     expect(url).toBe('https://worker.example.dev/admin/list?prefix=books%2F&cursor=c1')
   })
 })
+
+describe('listen-stats.client.fetch: listenStats()', () => {
+  const body = {
+    from: '2026-11-06',
+    to: '2026-12-05',
+    rows: [{ day: '2026-12-05', book: 'a-story', engine: 'tinyvoca', music: 1, jingle: 0, sessions: 2, minutes: 14 }],
+  }
+
+  it('listen-stats.client.fetch: GET /admin/listen-stats with from and to in the query and Bearer auth', async () => {
+    const { client, fetchMock } = setup(async () => new Response(JSON.stringify(body), { status: 200 }))
+    await client.listenStats('2026-11-06', '2026-12-05')
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toBe('https://worker.example.dev/admin/listen-stats?from=2026-11-06&to=2026-12-05')
+    expect(init.method ?? 'GET').toBe('GET')
+    expect((init.headers as Record<string, string>).Authorization).toBe(`Bearer ${TOKEN}`)
+  })
+
+  it('listen-stats.client.fetch: returns the parsed body typed as from, to and rows', async () => {
+    const { client } = setup(async () => new Response(JSON.stringify(body), { status: 200 }))
+    await expect(client.listenStats('2026-11-06', '2026-12-05')).resolves.toEqual(body)
+  })
+
+  it('listen-stats.client.fetch: omits the query parameters that are not given', async () => {
+    const { client, fetchMock } = setup(async () => new Response(JSON.stringify(body), { status: 200 }))
+    await client.listenStats()
+    const [url] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toBe('https://worker.example.dev/admin/listen-stats')
+  })
+
+  it('listen-stats.client.fetch: maps 401 to AdminError auth', async () => {
+    const { client } = setup(async () => new Response('Unauthorized', { status: 401 }))
+    const err = await errorOf(client.listenStats('2026-11-06', '2026-12-05'))
+    expect(err.kind).toBe('auth')
+    expect(err.status).toBe(401)
+  })
+})
