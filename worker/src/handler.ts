@@ -39,6 +39,8 @@ export interface Env {
   BOOKS: Bucket
   ADMIN_TOKEN: string
   ADMIN_ORIGINS: string
+  /** Web app origin the `/truyen/<slug>` page sends visitors to (default https://ebook.fiddle.vn). */
+  APP_ORIGIN?: string
   /** D1 read counter (optional: an unbound deploy keeps serving files). */
   COUNTS?: D1Like
 }
@@ -64,6 +66,9 @@ export async function handle(
   }
   const key = url.pathname.slice(1)
 
+  const share = SHARE_PATH.exec(url.pathname)
+  if (share) return shareGet(req, url, share[1], env)
+
   if (isPublicKey(key)) {
     if (req.method === 'OPTIONS') {
       return new Response(null, {
@@ -79,6 +84,67 @@ export async function handle(
   }
 
   return textResponse(404, 'Not found', CORS_PUBLIC)
+}
+
+const SHARE_PATH = /^\/truyen\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/
+const DEFAULT_APP_ORIGIN = 'https://ebook.fiddle.vn'
+
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+}
+
+/**
+ * `GET /truyen/<slug>`: the link people paste into Facebook, Zalo, Telegram… Crawlers do not run
+ * JavaScript or read `#fragments`, so this returns a tiny HTML page with Open Graph tags (title,
+ * author, description, cover) and sends real visitors on to the app's book popup.
+ */
+async function shareGet(req: Request, url: URL, slug: string, env: Env): Promise<Response> {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    return textResponse(405, 'Method not allowed', { Allow: 'GET, HEAD' })
+  }
+  const app = (env.APP_ORIGIN ?? DEFAULT_APP_ORIGIN).replace(/\/+$/, '')
+  const target = `${app}/#/book/${encodeURIComponent(slug)}`
+  const obj = await env.BOOKS.get(`books/${slug}/metadata.json`)
+  if (obj === null || !('text' in obj)) {
+    return new Response(null, { status: 302, headers: { Location: app + '/' } })
+  }
+  let meta: { title?: unknown; author?: unknown; description?: unknown; updatedAt?: unknown }
+  try {
+    meta = JSON.parse(await obj.text())
+  } catch {
+    return new Response(null, { status: 302, headers: { Location: target } })
+  }
+  const str = (v: unknown): string => (typeof v === 'string' ? v : '')
+  const title = str(meta.title) || slug
+  const author = str(meta.author)
+  const desc = (str(meta.description).replace(/\s+/g, ' ').trim() || 'Đọc truyện tại Tủ truyện Fiddle').slice(0, 200)
+  const heading = author !== '' ? `${title} — ${author}` : title
+  const v = str(meta.updatedAt)
+  const image = `${url.origin}/books/${slug}/cover.jpg${v !== '' ? `?v=${encodeURIComponent(v)}` : ''}`
+  const shareUrl = `${url.origin}/truyen/${slug}`
+  const e = escapeHtml
+  const html = `<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<title>${e(heading)}</title>
+<meta name="description" content="${e(desc)}">
+<meta property="og:type" content="book">
+<meta property="og:site_name" content="Tủ truyện Fiddle">
+<meta property="og:title" content="${e(heading)}">
+<meta property="og:description" content="${e(desc)}">
+<meta property="og:image" content="${e(image)}">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:url" content="${e(shareUrl)}">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="${e(heading)}">
+<meta name="twitter:description" content="${e(desc)}">
+<meta name="twitter:image" content="${e(image)}">
+<meta http-equiv="refresh" content="0;url=${e(target)}">
+<script>location.replace(${JSON.stringify(target).replace(/</g, '\\u003c')})</script>
+</head><body><a href="${e(target)}">${e(heading)}</a></body></html>`
+  return new Response(req.method === 'HEAD' ? null : html, {
+    status: 200,
+    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300' },
+  })
 }
 
 function isPublicKey(key: string): boolean {

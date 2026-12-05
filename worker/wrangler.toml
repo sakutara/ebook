@@ -14,5 +14,6 @@ migrations_dir = "migrations"
 
 [vars]
 ADMIN_ORIGINS = "http://localhost:5174"
+APP_ORIGIN = "https://ebook.fiddle.vn"
 
 # Secret, not committed: wrangler secret put ADMIN_TOKEN
