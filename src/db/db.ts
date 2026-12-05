@@ -130,6 +130,17 @@ export class AppDB extends Dexie {
       storyRequests: 'id, &key, createdAt',
       audioTracks: 'id, kind, createdAt',
     })
+    this.version(7).stores({
+      settings: 'key',
+      outbox: 'id, createdAt',
+      books: 'id, normTitle, inDrive, lastSeenAt',
+      bookFiles: 'bookId, cachedAt, lastOpenedAt',
+      covers: null,
+      progress: 'id, bookId, normTitle, updatedAt',
+      storyRequests: 'id, &key, createdAt',
+      audioTracks: 'id, kind, createdAt',
+      listenQueue: '++seq, day',
+    })
   }
 }
 
