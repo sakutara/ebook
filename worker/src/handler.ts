@@ -408,6 +408,11 @@ async function handleAdmin(req: Request, url: URL, env: Env): Promise<Response> 
     return listObjects(url, env.BOOKS, cors)
   }
 
+  if (url.pathname === '/admin/listen-stats') {
+    if (req.method !== 'GET') return textResponse(405, 'Method not allowed', { ...cors, Allow: 'GET, OPTIONS' })
+    return listenStatsGet(url, env, cors)
+  }
+
   let key: string
   try {
     key = decodeURIComponent(url.pathname.slice('/admin/'.length))
@@ -432,6 +437,42 @@ async function putObject(req: Request, key: string, bucket: Bucket, cors: Record
   })
   if (!obj) return textResponse(412, 'Precondition failed', cors)
   return jsonResponse(200, { key, etag: obj.etag, size: obj.size }, cors)
+}
+
+const DAY_MS = 86_400_000
+const LISTEN_STATS_DEFAULT_BACK_DAYS = 29
+const LISTEN_STATS_MAX_SPAN_DAYS = 366
+
+/** `YYYY-MM-DD` that is a real UTC calendar date, or null. */
+function parseDay(s: string): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null
+  const t = Date.parse(`${s}T00:00:00Z`)
+  if (Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== s) return null
+  return t
+}
+
+/** `GET /admin/listen-stats?from=&to=`: daily listen rows in an inclusive UTC range (decision 0012). */
+async function listenStatsGet(url: URL, env: Env, cors: Record<string, string>): Promise<Response> {
+  const todayMs = Math.floor(Date.now() / DAY_MS) * DAY_MS
+  const toParam = url.searchParams.get('to')
+  const toMs = toParam === null ? todayMs : parseDay(toParam)
+  if (toMs === null) return textResponse(400, 'Bad range', cors)
+  const fromParam = url.searchParams.get('from')
+  const fromMs = fromParam === null ? toMs - LISTEN_STATS_DEFAULT_BACK_DAYS * DAY_MS : parseDay(fromParam)
+  if (fromMs === null) return textResponse(400, 'Bad range', cors)
+  if (fromMs > toMs || (toMs - fromMs) / DAY_MS > LISTEN_STATS_MAX_SPAN_DAYS) {
+    return textResponse(400, 'Bad range', cors)
+  }
+  const from = new Date(fromMs).toISOString().slice(0, 10)
+  const to = new Date(toMs).toISOString().slice(0, 10)
+
+  if (!env.COUNTS) return textResponse(503, 'Listen stats unavailable', cors)
+  try {
+    const rows = await listenStore(env.COUNTS).range(from, to)
+    return jsonResponse(200, { from, to, rows }, cors)
+  } catch {
+    return textResponse(503, 'Listen stats unavailable', cors)
+  }
 }
 
 async function listObjects(url: URL, bucket: Bucket, cors: Record<string, string>): Promise<Response> {
