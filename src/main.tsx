@@ -2,11 +2,13 @@ import './polyfills'
 import { render } from 'preact'
 import './styles/app.css'
 import { App } from './app'
-import { getDonateConfig, getReportFormConfig, getRequestFormConfig } from './config'
+import { getDonateConfig, getR2Config, getReportFormConfig, getRequestFormConfig } from './config'
 import { db } from './db/db'
 import { createErrorReportAdapter, createFormAdapter, createRoutingAdapter } from './sync/form-adapter'
 import { localOnlyAdapter } from './sync/adapters'
 import { createSyncEngine } from './sync/sync-engine'
+import { createListenQueue } from './stats/listen-queue'
+import { setListenQueue } from './ui/reader/useListen'
 import { initPWA } from './pwa'
 import { startRouter } from './router'
 import { getServices } from './services'
@@ -29,6 +31,12 @@ const engine = createSyncEngine(
   ),
 )
 engine.start()
+const r2Config = getR2Config()
+const listenQueue = r2Config
+  ? createListenQueue({ db, endpoint: `${r2Config.baseUrl}/listens` })
+  : null
+setListenQueue(listenQueue)
+listenQueue?.start()
 startRouter()
 const services = getServices()
 const reportFormConfig = getReportFormConfig()

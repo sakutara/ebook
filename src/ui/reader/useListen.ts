@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import type { AppDB } from '../../db/db'
 import type { ReaderAdapter } from '../../reader/adapter'
+import { createListenRecorder, type ListenRecorder } from '../../stats/listen-recorder'
+import type { ListenQueue } from '../../stats/listen-queue'
+import type { ListenMeta } from '../../tts/listen-session'
 import { createAudioOut, type AudioOut } from '../../tts/audio-out'
 import { createBookText, type ReaderBookText } from '../../tts/book-text'
 import { createEngineStore, type EngineStore } from '../../tts/engines'
@@ -38,6 +41,13 @@ export interface Listen {
 
 const IDLE: PlayerState = { status: 'idle', pos: null, utterance: null }
 
+/** Set once by main.tsx; null when no R2 base url is configured (the recorder then does nothing). */
+let listenQueue: ListenQueue | null = null
+
+export function setListenQueue(q: ListenQueue | null): void {
+  listenQueue = q
+}
+
 export function useListen(p: {
   db: AppDB
   adapter: { current: ReaderAdapter | null }
@@ -58,6 +68,17 @@ export function useListen(p: {
   const prefs = useLiveQuery(() => loadAudioPrefs(db), [db], DEFAULT_AUDIO_PREFS)
   const prefsRef = useRef(prefs)
   prefsRef.current = prefs
+  // One recorder per hook instance; it never throws and never touches the reader.
+  const [recorder] = useState<ListenRecorder>(() => createListenRecorder(listenQueue))
+  const metaOf = (): ListenMeta => {
+    const a = prefsRef.current
+    return {
+      book: p.bookId,
+      engine: engineOf(a.voice) === 'system' ? 'system' : 'tinyvoca',
+      music: a.music !== '',
+      jingle: a.jingle !== '',
+    }
+  }
 
   useEffect(() => session.current?.player.setPrefs(prefs), [prefs])
 
@@ -106,6 +127,7 @@ export function useListen(p: {
   }
 
   const stop = (): void => {
+    recorder.end()
     const s = session.current
     session.current = null
     posRef.current = null
@@ -121,6 +143,7 @@ export function useListen(p: {
 
   const onState = (st: PlayerState): void => {
     if (!session.current) return
+    recorder.status(st.status, metaOf())
     if (st.status === 'idle') {
       // The end of the book.
       stop()
@@ -171,6 +194,9 @@ export function useListen(p: {
 
   // Leaving the book ends the session.
   useEffect(() => stop, [p.bookId])
+
+  // Unmount: flush and detach the recorder's listeners.
+  useEffect(() => () => recorder.dispose(), [recorder])
 
   // The page may not have kept up while the app was in the background.
   useEffect(() => {
