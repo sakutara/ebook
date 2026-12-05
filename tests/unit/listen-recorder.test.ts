@@ -133,8 +133,11 @@ describe('listen-stats.recorder.triggers', () => {
     rec.status('playing', TINY, clock)
     advance(40_000)
     rec.status('paused', TINY, clock)
+    expect(vi.getTimerCount()).toBe(1)
     advance(MAX_PAUSE_MS - MIN)
     rec.status('playing', TINY, clock)
+    // play() must clear the pending pause timer, not leave it armed
+    expect(vi.getTimerCount()).toBe(0)
     advance(MAX_PAUSE_MS * 2)
     await flushPromises()
     expect(raw.add).not.toHaveBeenCalled()
@@ -261,7 +264,10 @@ describe('listen-stats.recorder.triggers', () => {
     rec.status('playing', TINY, clock)
     advance(40_000)
     rec.status('paused', TINY, clock)
+    expect(vi.getTimerCount()).toBe(1)
     rec.dispose()
+    // dispose() must clear the pending pause timer, not just close the session
+    expect(vi.getTimerCount()).toBe(0)
     await flushPromises()
     raw.add.mockClear()
     advance(MAX_PAUSE_MS * 2)
