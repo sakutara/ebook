@@ -159,6 +159,17 @@ export async function mockR2(context: BrowserContext, options: R2MockOptions = {
   let counts: MockCounts | null | 'unavailable' = options.counts ?? null
   const requests: string[] = []
 
+  // The "Có gì mới" popup opens once per version and its modal blocks clicks; keep it out of e2e unless a spec clears the key.
+  const appVersion = JSON.parse(readFileSync(fileURLToPath(new URL('../../package.json', import.meta.url)), 'utf8')).version as string
+  await context.addInitScript((v) => {
+    try {
+      if (localStorage.getItem('whatsNewSeen') === null && !sessionStorage.getItem('whatsNewInit')) {
+        localStorage.setItem('whatsNewSeen', v)
+      }
+      sessionStorage.setItem('whatsNewInit', '1')
+    } catch { /* storage unavailable */ }
+  }, appVersion)
+
   // e2e never reaches the real Google Form. Rule: register docs.google.com recorders after mockR2; the default is abort, last route wins.
   await context.route('https://docs.google.com/**', (route) => route.abort())
 
