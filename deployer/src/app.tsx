@@ -44,7 +44,7 @@ export function App({ store = defaultStore }: AppProps) {
                 aria-selected={tab === t.id}
                 aria-controls={`panel-${t.id}`}
                 onClick={() => setTab(t.id)}
-                class={`min-h-11 cursor-pointer rounded-full px-5 text-fluid-base font-medium transition-colors duration-(--dur-fast) ease-(--ease-out) ${
+                class={`min-h-11 cursor-pointer rounded-full px-5 text-fluid-base font-medium transition-colors duration-150 ${
                   tab === t.id ? 'bg-accent text-on-accent shadow-sm' : 'text-ink-muted hover:text-ink'
                 }`}
               >

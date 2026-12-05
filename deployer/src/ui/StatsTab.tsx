@@ -14,7 +14,7 @@ const WINDOW_DAYS = 30
 const PRESET_DAYS = [7, 30] as const
 
 /** Button colour is the only change on press (M1): colour tokens only, no raw durations. */
-const BUTTON = 'min-h-11 cursor-pointer rounded-full border px-4 text-fluid-sm font-medium transition-colors duration-(--dur-fast) ease-(--ease-out)'
+const BUTTON = 'min-h-11 cursor-pointer rounded-full border px-4 text-fluid-sm font-medium transition-colors'
 const BUTTON_ON = 'border-accent bg-accent text-on-accent'
 const BUTTON_OFF = 'border-line bg-surface-2 text-ink-muted hover:text-ink'
 const INPUT = 'min-h-11 rounded-lg border border-line bg-surface px-3 text-fluid-base text-ink'

@@ -139,7 +139,7 @@ describe('listen-stats tab', () => {
     expect(tokens(tables)).toContain('lg:grid-cols-2')
   })
 
-  it('listen-stats.motion.m1: tab and preset buttons change colour only, with --dur-fast and --ease-out', async () => {
+  it('listen-stats.motion.m1: tab and preset buttons change colour only, like the existing tabs (transition-colors, no raw ms or easing)', async () => {
     const { store, createClient } = await connectedStore(async () => body())
     render(<StatsTab store={store} createClient={createClient} />)
     await screen.findByText(/Engine: TinyVoca/)
@@ -147,8 +147,7 @@ describe('listen-stats tab', () => {
     for (const name of ['7 ngày', '30 ngày']) {
       const t = tokens(screen.getByRole('button', { name }))
       expect(t).toContain('transition-colors')
-      expect(t).toContain('duration-(--dur-fast)')
-      expect(t).toContain('ease-(--ease-out)')
+      expect(t.some((c) => c.startsWith('ease-') || c.startsWith('duration-') || /\[\d+m?s\]/.test(c))).toBe(false)
       expect(t.some((c) => c.startsWith('transition-all') || c.startsWith('duration-1'))).toBe(false)
     }
   })
