@@ -8,7 +8,7 @@ Worker deployed before the app release. Optional Cloudflare rate-limit rule on `
 dashboard step, no code (playbook note for the SA).
 
 ## 1. Worker
-- [ ] 1.1 Ingest module, migration, D1 fake batch
+- [x] 1.1 Ingest module, migration, D1 fake batch
   - Scenarios: worker.listens.validation, worker.listens.day-window, worker.listens.ok, worker.listens.no-identity
   - Files: worker/src/listens.ts, worker/migrations/0002_listen_stats.sql, tests/worker/fake-d1.ts, tests/worker/listens.test.ts
   - Test: `npx vitest run tests/worker/listens.test.ts tests/worker/counter.test.ts`
