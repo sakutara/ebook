@@ -25,3 +25,21 @@ export interface Catalog {
   generatedAt: string
   books: Metadata[]
 }
+
+/** One `GET /admin/listen-stats` row (mirrors worker/src/listens.ts ListenRow). */
+export interface ListenRow {
+  day: string
+  book: string
+  engine: 'tinyvoca' | 'system'
+  music: 0 | 1
+  jingle: 0 | 1
+  sessions: number
+  minutes: number
+}
+
+/** `GET /admin/listen-stats` body. Rows are ordered by day, book. */
+export interface ListenStats {
+  from: string
+  to: string
+  rows: ListenRow[]
+}
