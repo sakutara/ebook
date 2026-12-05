@@ -20,6 +20,7 @@ okf_version: "0.2"
 * [0009 Anonymous read counter in D1](decisions/0009-anonymous-read-counter-d1.md) - Per-book download totals in Cloudflare D1; narrows 0001
 * [0010 On-device TTS](decisions/0010-on-device-tts.md) - TinyVoca-Vi voice in a worker, downloaded after the reader confirms
 * [0011 Error report form](decisions/0011-error-report-google-form.md) - Second write-only Google Form; extends 0007
+* [0012 Anonymous listen stats in D1](decisions/0012-anonymous-listen-stats-d1.md) - Per-day listen-session aggregates in the same D1, admin-only; extends 0009
 
 # Domain
 
@@ -54,6 +55,6 @@ okf_version: "0.2"
 # Playbooks
 
 * [Deploy to GitHub Pages](playbooks/deploy.md) - Local build and gh-pages push to ebook.fiddle.vn
-* [Deploy the R2 Worker](playbooks/deploy-r2-worker.md) - Cloudflare bucket, D1 counter database, secret, wrangler deploy
+* [Deploy the R2 Worker](playbooks/deploy-r2-worker.md) - Cloudflare bucket, D1 counter database, listen-stats migration 0002, optional /listens rate limit, secret, wrangler deploy
 * [Sheet de-duplication](playbooks/sheet-dedupe.md) - Install the Apps Script that removes duplicate story requests
 * [Publish books](playbooks/publish-books.md) - R2 deployer: upload EPUBs, review metadata, delete, rebuild catalog

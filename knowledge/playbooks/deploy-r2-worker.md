@@ -39,6 +39,18 @@ hand; agents never run `wrangler` against production.
 
 A new migration later: add `worker/migrations/NNNN_<name>.sql`, then repeat step 3. Never edit an applied migration.
 
+# Listen stats (owner, once — `add-listen-stats`, [0012](/decisions/0012-anonymous-listen-stats-d1.md))
+
+1. After the change is merged, apply migration 0002 **before** the new Worker gets traffic:
+   `npx wrangler d1 migrations apply tu-truyen-counts --remote -c worker/wrangler.toml`
+   (applies `worker/migrations/0002_listen_stats.sql`).
+2. Check: `npx wrangler d1 execute tu-truyen-counts --remote -c worker/wrangler.toml --command "SELECT count(*) FROM listen_stats"` → 0.
+3. Redeploy the Worker (below), then release the app. An app on an old Worker keeps its queued records and retries.
+4. **Optional (no code):** if `/listens` gets abused, add a Cloudflare dashboard rate-limiting
+   rule (Security → WAF → Rate limiting rules) matching `http.request.method eq "POST"` and
+   URI path `/listens`, e.g. a few requests per 10 s per IP, action Block. Only possible on a
+   custom domain zone (not on `*.workers.dev`); skip it unless inflated stats show up.
+
 # Redeploy after Worker changes (owner)
 
 `npm run worker:typecheck && npx vitest run tests/worker && npm run worker:deploy`
@@ -49,5 +61,6 @@ A new migration later: add `worker/migrations/NNNN_<name>.sql`, then repeat step
 - `curl -X PUT $VITE_R2_BASE_URL/admin/catalog.json` → 401.
 - `curl -s $VITE_R2_BASE_URL/counts.json` → `{"schema":1,"counts":{…}}` (503 = D1 binding missing).
 - Download a book once in the app, wait ≥ 5 minutes (edge cache), `counts.json` shows it +1.
+- `curl -s -X POST -H 'content-type: text/plain' -d '[]' $VITE_R2_BASE_URL/listens` → not 404 (503 = D1 binding missing).
 
 Never commit the token. Rotating it = step 4 of the one-time setup again.

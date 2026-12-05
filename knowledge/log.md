@@ -73,3 +73,7 @@
 - Library: refresh button smaller with the last-sync time (HH:MM) under it; the "Cập nhật lúc…" line is gone. Book popup: icon-only action row (read, download, share, report | clear history, remove saved).
 - Reader: with the menu hidden, a faint bottom line shows "Trang x/y" (page in chapter) and the whole-book %; the menu footer also shows the page.
 - Versioning: `package.json` version is the single source (`__APP_VERSION__`). Rule MAJOR.minor.patch = 1.x.x big change · x.1.x new feature · x.x.1 bug fix. Each release adds a newest-first entry to `src/changelog.ts`; the "Có gì mới" popup opens once per version (localStorage `whatsNewSeen`) and from the info button in Settings. Icon `info` added.
+
+## 2026-12-05 — add-listen-stats: decision 0012 verified
+- Owner approved the plan and [0012](/decisions/0012-anonymous-listen-stats-d1.md) ("Duyệt hết"); 0012 now stable, day window stays ±2 days (default).
+- [Deploy the R2 Worker](/playbooks/deploy-r2-worker.md): new section — apply D1 migration 0002 before the Worker gets traffic; optional dashboard rate-limit rule on `POST /listens`.
