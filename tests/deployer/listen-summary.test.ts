@@ -21,6 +21,17 @@ describe('listen-stats.summary', () => {
     expect(s.totals.engines).toEqual({ tinyvoca: 3, system: 3 })
   })
 
+  it('listen-stats.summary.per-day zero-fills the whole requested range, also outside the first and last row day', () => {
+    const rows = [row({ day: '2026-12-02', book: 'a', sessions: 1, minutes: 5 })]
+    const r = summarize(rows, new Map(), { from: '2026-12-01', to: '2026-12-04' })
+    expect(r.perDay).toEqual([
+      { day: '2026-12-01', sessions: 0, minutes: 0 },
+      { day: '2026-12-02', sessions: 1, minutes: 5 },
+      { day: '2026-12-03', sessions: 0, minutes: 0 },
+      { day: '2026-12-04', sessions: 0, minutes: 0 },
+    ])
+  })
+
   it('listen-stats.summary.per-day fills a day in the range with no rows with zeros', () => {
     const rows: ListenRow[] = [
       row({ day: '2026-12-01', book: 'a', sessions: 2, minutes: 5 }),

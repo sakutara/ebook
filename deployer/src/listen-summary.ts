@@ -11,7 +11,7 @@ export interface ListenSummary {
     jingleRatio: number
     engines: Record<'tinyvoca' | 'system', number>
   }
-  /** Every day from the first to the last row day, zero-filled. Empty when there are no rows. */
+  /** Every day of the range (or first..last row day when no range), zero-filled. */
   perDay: { day: string; sessions: number; minutes: number }[]
   /** Top 10 books by minutes desc, ties by sessions desc, then slug asc. */
   topBooks: { book: string; title: string | null; sessions: number; minutes: number }[]
@@ -25,7 +25,8 @@ function nextDay(day: string): string {
   return d.toISOString().slice(0, 10)
 }
 
-export function summarize(rows: ListenRow[], titles: Map<string, string>): ListenSummary {
+/** `range` (the response's from/to) zero-fills the whole window; without it only first..last row day. */
+export function summarize(rows: ListenRow[], titles: Map<string, string>, range?: { from: string; to: string }): ListenSummary {
   let sessions = 0
   let minutes = 0
   let musicSessions = 0
@@ -53,10 +54,11 @@ export function summarize(rows: ListenRow[], titles: Map<string, string>): Liste
   }
 
   const perDay: ListenSummary['perDay'] = []
-  if (byDay.size > 0) {
-    const days = [...byDay.keys()].sort()
-    const last = days[days.length - 1]
-    for (let day = days[0]; day <= last; day = nextDay(day)) {
+  const days = [...byDay.keys()].sort()
+  const first = range?.from ?? days[0]
+  const last = range?.to ?? days[days.length - 1]
+  if (first !== undefined && last !== undefined) {
+    for (let day = first; day <= last; day = nextDay(day)) {
       const d = byDay.get(day)
       perDay.push({ day, sessions: d?.sessions ?? 0, minutes: d?.minutes ?? 0 })
     }
