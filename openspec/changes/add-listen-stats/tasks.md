@@ -54,7 +54,7 @@ dashboard step, no code (playbook note for the SA).
   - Depends: 2.1
   - UI: —
   - Done when: contract B holds with injected fetch/beacon/now/online; exports `LISTEN_DAY_PAST`; never touches `syncStatus`
-- [ ] 3.2 Recorder
+- [x] 3.2 Recorder
   - Scenarios: listen-stats.recorder.triggers, listen-stats.queue.no-r2
   - Files: src/stats/listen-recorder.ts, tests/unit/listen-recorder.test.ts
   - Test: `npx vitest run tests/unit/listen-recorder.test.ts`
