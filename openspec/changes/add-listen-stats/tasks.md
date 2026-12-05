@@ -22,7 +22,7 @@ dashboard step, no code (playbook note for the SA).
   - Depends: 1.1
   - UI: —
   - Done when: `/listens` is matched in `handle()` before `isPublicKey`; all statuses and CORS as specified; the write is awaited
-- [ ] 1.3 GET /admin/listen-stats
+- [x] 1.3 GET /admin/listen-stats
   - Scenarios: worker.admin.listen-stats.ok, worker.admin.listen-stats.defaults, worker.admin.listen-stats.bad-range, worker.admin.listen-stats.auth, worker.admin.listen-stats.method, worker.admin.listen-stats.unbound, worker.admin.listen-stats.before-key
   - Files: worker/src/handler.ts, tests/worker/admin-listen-stats.test.ts
   - Test: `npx vitest run tests/worker && npm run worker:typecheck`
