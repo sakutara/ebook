@@ -71,7 +71,7 @@ dashboard step, no code (playbook note for the SA).
   - Done when: one recorder per hook, `end()` in stop, `dispose()` on unmount, queue built from `getR2Config()` and started next to `engine.start()`; e2e proves a 503 shows nothing
 
 ## 4. Deployer
-- [ ] 4.1 Admin client listenStats
+- [x] 4.1 Admin client listenStats
   - Scenarios: listen-stats.client.fetch
   - Files: deployer/src/admin-client.ts, deployer/src/types.ts, tests/deployer/admin-client.test.ts
   - Test: `npx vitest run tests/deployer/admin-client.test.ts`
