@@ -38,7 +38,7 @@ dashboard step, no code (playbook note for the SA).
   - Depends: —
   - UI: —
   - Done when: only a new `version(7)` block is added (old blocks untouched); v6 data survives the upgrade
-- [ ] 2.2 Listen session machine
+- [x] 2.2 Listen session machine
   - Scenarios: listen-stats.session.record, listen-stats.session.short, listen-stats.session.cap, listen-stats.session.music-any, listen-stats.session.engine-first, listen-stats.session.non-slug, listen-stats.session.pause-resume, listen-stats.session.pause-long
   - Files: src/tts/listen-session.ts, tests/unit/listen-session.test.ts
   - Test: `npx vitest run tests/unit/listen-session.test.ts`
