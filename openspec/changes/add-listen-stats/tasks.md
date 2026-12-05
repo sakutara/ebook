@@ -62,7 +62,7 @@ dashboard step, no code (playbook note for the SA).
   - UI: —
   - Done when: status mapping, pause timer, pagehide beacon-then-add, visibility tick and `queue === null` no-op work with fake timers
   - Note: two unmerged deps — becomes ready once one is merged and the other is in its PR
-- [ ] 3.3 Wire into useListen and main
+- [x] 3.3 Wire into useListen and main
   - Scenarios: listen-stats.reader.silent, listen-stats.queue.no-r2
   - Files: src/ui/reader/useListen.ts, src/main.tsx, tests/unit/use-listen-stats.test.tsx, tests/e2e/listen-stats.spec.ts
   - Test: `npx vitest run tests/unit/use-listen-stats.test.tsx && npx playwright test tests/e2e/listen-stats.spec.ts`
@@ -85,7 +85,7 @@ dashboard step, no code (playbook note for the SA).
   - Depends: —
   - UI: —
   - Done when: `summarize` matches contract F including ordering and zero fill
-- [ ] 4.3 Thống kê tab
+- [x] 4.3 Thống kê tab
   - Scenarios: listen-stats.tab.render, listen-stats.tab.not-connected, listen-stats.tab.loading, listen-stats.tab.empty, listen-stats.tab.error, listen-stats.tab.layout, listen-stats.motion.m1
   - Files: deployer/src/ui/StatsTab.tsx, deployer/src/app.tsx, tests/deployer/ui-stats.test.tsx, tests/e2e/deployer-stats.spec.ts
   - Test: `npx vitest run tests/deployer/ui-stats.test.tsx && npx playwright test tests/e2e/deployer-stats.spec.ts`
