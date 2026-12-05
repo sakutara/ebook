@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from '@playwright/test'
+import { expect, test, type Locator, type Page, type Route } from '@playwright/test'
 
 /** Local deployer (vite.deployer.config.ts), not the PWA on 4173. */
 const DEPLOYER = 'http://localhost:5174/'
@@ -91,6 +91,40 @@ async function openConnected(page: Page): Promise<void> {
 async function openStats(page: Page): Promise<void> {
   await page.getByRole('tab', { name: 'Thống kê' }).click()
   await expect(page.getByRole('tabpanel', { name: 'Thống kê' })).toBeVisible()
+}
+
+/** Computed transition of an element: property list, duration list, timing list and colours. */
+async function motionOf(loc: Locator) {
+  return loc.evaluate((el) => {
+    const s = getComputedStyle(el)
+    return {
+      property: s.transitionProperty,
+      duration: s.transitionDuration,
+      timing: s.transitionTimingFunction,
+      color: s.color,
+      background: s.backgroundColor,
+    }
+  })
+}
+
+/** Every transitioned property must be a colour property (M1: colour change only, no movement). */
+function expectColourOnly(property: string): void {
+  const list = property.split(',').map((p) => p.trim())
+  expect(list.length).toBeGreaterThan(0)
+  for (const p of list) {
+    expect(p, `transition-property "${p}" is not colour-only`).toMatch(/color$|^fill$|^stroke$|^--tw-gradient-/)
+  }
+}
+
+/** Longest transition duration in milliseconds from a computed `transition-duration` list. */
+function maxDurationMs(duration: string): number {
+  return Math.max(
+    ...duration.split(',').map((d) => {
+      const v = d.trim()
+      const n = parseFloat(v)
+      return v.endsWith('ms') ? n : n * 1000
+    }),
+  )
 }
 
 test.describe('deployer stats tab', () => {
@@ -206,5 +240,60 @@ test.describe('deployer stats tab', () => {
     const top = await page.getByRole('table', { name: '10 truyện nghe nhiều nhất' }).boundingBox()
     expect(perDay!.x).toBeLessThan(top!.x)
     expect(Math.abs(perDay!.y - top!.y)).toBeLessThan(2)
+  })
+
+  test('listen-stats.motion.m1: tab and preset change colour only (<= 150 ms), same under reduced motion, hover and press change colour', async ({
+    page,
+  }) => {
+    const mock = await mockStats(page)
+    mock.answer = { status: 200, body: statsBody(null, null) }
+    await openConnected(page)
+    await openStats(page)
+
+    const tab = page.getByRole('tab', { name: 'Thống kê' })
+    const idleTab = page.locator('[role="tab"][aria-selected="false"]').first()
+    const chip = page.getByRole('button', { name: '7 ngày' })
+    const activeChip = page.getByRole('button', { name: '30 ngày' })
+
+    for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+      await page.emulateMedia({ reducedMotion })
+      for (const el of [tab, chip]) {
+        const m = await motionOf(el)
+        expectColourOnly(m.property)
+        expect(m.property).not.toMatch(/\ball\b|transform|width|height|top|left|margin|padding|opacity/)
+        expect(maxDurationMs(m.duration)).toBeLessThanOrEqual(150)
+        expect(m.timing).toMatch(/^(cubic-bezier|ease)/)
+      }
+    }
+
+    // Hover only exists on pointers that hover (the mobile project emulates a touch device, where
+    // the hover colour never applies); there the press check below still covers the colour change.
+    const canHover = await page.evaluate(() => matchMedia('(hover: hover)').matches)
+    if (canHover) {
+      // Hover on an idle tab changes its text colour (hover:text-ink).
+      const idleBefore = (await motionOf(idleTab)).color
+      await idleTab.hover()
+      await expect.poll(async () => (await motionOf(idleTab)).color).not.toBe(idleBefore)
+
+      // Hover on the idle preset chip changes its text colour.
+      const chipBefore = (await motionOf(chip)).color
+      await chip.hover()
+      await expect.poll(async () => (await motionOf(chip)).color).not.toBe(chipBefore)
+    }
+
+    // Press on the preset chip changes its background colour (it becomes the active chip).
+    const chipBg = (await motionOf(chip)).background
+    await chip.click()
+    await expect.poll(async () => (await motionOf(chip)).background).not.toBe(chipBg)
+    await expect(chip).toHaveAttribute('aria-pressed', 'true')
+
+    // Same colour-only press under reduced motion.
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const activeBg = (await motionOf(activeChip)).background
+    await activeChip.click()
+    await expect.poll(async () => (await motionOf(activeChip)).background).not.toBe(activeBg)
+    const reduced = await motionOf(activeChip)
+    expectColourOnly(reduced.property)
+    expect(maxDurationMs(reduced.duration)).toBeLessThanOrEqual(150)
   })
 })
