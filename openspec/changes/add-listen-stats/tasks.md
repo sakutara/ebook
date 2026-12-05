@@ -78,7 +78,7 @@ dashboard step, no code (playbook note for the SA).
   - Depends: —
   - UI: —
   - Done when: GET with Bearer, query string, typed result, 401 maps to `AdminError('auth')`
-- [ ] 4.2 Summary (pure)
+- [x] 4.2 Summary (pure)
   - Scenarios: listen-stats.summary.totals, listen-stats.summary.per-day, listen-stats.summary.top, listen-stats.summary.empty
   - Files: deployer/src/listen-summary.ts, tests/deployer/listen-summary.test.ts
   - Test: `npx vitest run tests/deployer/listen-summary.test.ts`
