@@ -77,10 +77,12 @@ Base = `VITE_R2_BASE_URL`, e.g. `https://tu-truyen.<account>.workers.dev`.
 | `GET …epub?v=<md5>&download=1` | "Tải" link | adds `Content-Disposition: attachment; filename*=UTF-8''<title>.epub` |
 | `GET …epub?v=<md5>&r=1` | app, reader-started download (`cache: 'no-store'`) | as above; a full `200` whose body finished adds 1 to the book's [read count](/domain/read-count.md) ([0009](/decisions/0009-anonymous-read-counter-d1.md)) |
 | `GET /counts.json` | app, after each catalog sync | `{ "schema": 1, "counts": { "<slug>": n } }` (n > 0 only), `Cache-Control: public, max-age=300`, edge-cached 300 s; `503` when D1 is unbound or fails |
+| `POST /listens` | app, [listen stats](/domain/listen-stats.md) queue / beacon | body `text/plain` `{ "v": 1, "sessions": [...] }` (1–50, ≤ 16 KiB) → `200 { accepted, rejected }`; 400 bad shape, 413 too big, 405 other method, 503 D1 unbound/failing; CORS `*`, `OPTIONS` → 204 ([0012](/decisions/0012-anonymous-listen-stats-d1.md)) |
 | `HEAD` of any of the above | — | headers only |
 | `PUT /admin/<key>` | deployer | bearer token; body = object; `If-Match` honoured; returns `{ key, etag }` |
 | `DELETE /admin/<key>` | deployer | bearer token |
 | `GET /admin/list?prefix=&cursor=` | deployer | bearer token; `{ objects:[{key,size,etag,uploaded}], cursor? }` |
+| `GET /admin/listen-stats?from=&to=` | deployer tab Thống kê | bearer token; default last 30 days (UTC); bad date, from > to or span > 366 days → 400; `200 { from, to, rows }` ordered by day, book; 503 D1 unbound/failing |
 | `OPTIONS *` | browsers | CORS preflight |
 
 Public paths outside `catalog.json` and `books/**` → 404. Admin without a valid token → 401.

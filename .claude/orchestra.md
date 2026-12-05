@@ -16,9 +16,9 @@ decision that allows it). The SA fills it in during discovery; the owner approve
 ## Stack and hard constraints
 - Preact 11 + `@preact/signals`, Vite 8, TypeScript strict (tsc 7), Tailwind v4, Dexie 4,
   vite-plugin-pwa (Workbox, `registerType: 'prompt'`), hash routing (`src/router.ts`).
-- Local-first: user data only in IndexedDB via Dexie (`src/db/db.ts`, db `ebook`, schema v6).
+- Local-first: user data only in IndexedDB via Dexie (`src/db/db.ts`, db `ebook`, schema v7).
   Decision `knowledge/decisions/0001-no-backend-local-first.md` — no server database, narrowed
-  by 0008 (R2 Worker, `worker/`) and 0009 (anonymous per-book read counter in D1, draft). Any other server-side store needs its own
+  by 0008 (R2 Worker, `worker/`) and 0009 (anonymous per-book read counter in D1) and 0012 (anonymous per-day listen stats in the same D1). Any other server-side store needs its own
   decision first.
 - Writes go through the outbox (`src/sync/outbox.ts`, `sync-engine.ts`); offline-first.
 - Dexie: never edit an old `version()` block; add `version(n+1)` + `.upgrade()` and record it in
@@ -35,7 +35,7 @@ decision that allows it). The SA fills it in during discovery; the owner approve
 |---|---|
 | install deps | `npm ci` (`prepare` sets `core.hooksPath .githooks`) |
 | typecheck | `npx tsc -b` (app + node configs) and `npm run worker:typecheck` |
-| unit tests (all) | `npm test` (vitest; `pretest` regenerates `tests/fixtures/` via `scripts/make-fixtures.mjs`) — 906 tests, 77 files |
+| unit tests (all) | `npm test` (vitest; `pretest` regenerates `tests/fixtures/` via `scripts/make-fixtures.mjs`) — 1020 tests, 89 files |
 | unit tests, capped workers | `node scripts/make-fixtures.mjs && npx vitest run --maxWorkers=2` |
 | single test file | `npx vitest run <file>` (fixtures must exist: run `node scripts/make-fixtures.mjs` once in a fresh worktree) |
 | lint | none (no linter configured) |
@@ -53,7 +53,7 @@ decision that allows it). The SA fills it in during discovery; the owner approve
 | BR (PO) | `openspec/changes/<id>/proposal.md` | `npx openspec validate <id> --strict` |
 | phases / roadmap (PO) | `.orchestra/state.md` (git-ignored) | — |
 | EA (SA) | `openspec/changes/<id>/design.md` (+ `ui.md` for UI changes) | `npx openspec validate <id> --strict` |
-| decisions (SA) | `knowledge/decisions/NNNN-<slug>.md` (next: 0012) | `npm run check:okf` |
+| decisions (SA) | `knowledge/decisions/NNNN-<slug>.md` (next: 0013) | `npm run check:okf` |
 | knowledge base (SA) | `knowledge/` (OKF 0.2, index `knowledge/index.md`, log `knowledge/log.md`) | `npm run check:okf` |
 | specs (TL) | `openspec/changes/<id>/specs/<capability>/spec.md` | `npx openspec validate <id> --strict` |
 | tasks (TL) | `openspec/changes/<id>/tasks.md` (each task: Scenarios, Files, Test command, Done when) | — |
@@ -80,6 +80,9 @@ decision that allows it). The SA fills it in during discovery; the owner approve
   effect (the component has no such props). Some Esc/focus unit guards also pass on the old code, so they do not prove the
   fix; the e2e layering tests do.
 - Owner-pending: after deploy, send one real error report and confirm it reaches the form (the app cannot see a rejected POST).
+- add-listen-stats (archived 2026-12-05): `src/changelog.ts` shows the 1.0.0 notes under "Phiên bản 1.0.1" (not fixed).
+  Motion tokens of `knowledge/ui/motion.md` are not in `src/styles/app.css` `@theme`; ui.md follows existing classes (`duration-150`).
+- Owner-pending: D1 migration 0002 (`listen_stats`) then Worker deploy, before the app release that records listens.
 - Owner-pending: add-audiobook-tts task 1.7 (listen to the voices; real Android + iPhone test: screen lock, speed, heat). Archived 2026-12-03 with it open.
 
 ## Test conventions
@@ -90,7 +93,7 @@ decision that allows it). The SA fills it in during discovery; the owner approve
   `tests/unit/`, deployer in `tests/deployer/`, Worker in `tests/worker/` (fake bucket).
 - E2E (`tests/e2e/`) for anything under `src/ui/**`, routing, service worker/offline, or the
   deployer UI. R2 is mocked by `tests/e2e/r2-mock.ts` (`VITE_R2_BASE_URL=https://r2.test`).
-- E2E is fully green on main (2026-12-03, add-error-report: 209 passed, 1 skipped = deployer upload runs on desktop only). Any e2e failure gates merges.
+- E2E is fully green on main (2026-12-05, add-listen-stats: 231 passed, 0 failed). Any e2e failure gates merges.
 - Overlay history: closing an overlay in-page calls `history.back()`, which is asynchronous; Chromium aborts a
   `page.reload`/`goto` issued before it lands (ERR_ABORTED). After an in-page close, wait with `overlaySettled(page, depth)`
   (`tests/e2e/reader-helpers.ts`) before navigating. Details: `knowledge/ui/app-shell.md`. Never retry-mask.

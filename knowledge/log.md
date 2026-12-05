@@ -77,3 +77,10 @@
 ## 2026-12-05 — add-listen-stats: decision 0012 verified
 - Owner approved the plan and [0012](/decisions/0012-anonymous-listen-stats-d1.md) ("Duyệt hết"); 0012 now stable, day window stays ±2 days (default).
 - [Deploy the R2 Worker](/playbooks/deploy-r2-worker.md): new section — apply D1 migration 0002 before the Worker gets traffic; optional dashboard rate-limit rule on `POST /listens`.
+
+## 2026-12-05 — add-listen-stats archived
+- Merged on `main` (76acf0d; unit 1020 tests / 89 files, e2e 231 passed); archived to `openspec/changes/archive/2026-12-05-add-listen-stats/`, main spec `listen-stats` created (7 requirements), `worker` +2 requirements (`POST /listens`, `GET /admin/listen-stats`).
+- Added [Listen stats](/domain/listen-stats.md), [listenQueue / listen_stats](/data/listen-queue.md) (Dexie v7, D1 migration 0002); updated [As-is architecture](/product/architecture.md), [R2 source](/domain/r2-source.md) (Worker routes), [Publish books](/playbooks/publish-books.md) (Thống kê tab).
+- `ui.md` M1 now says "as existing deployer tabs" (`duration-150`): the motion tokens are not in `@theme` yet.
+- Debt noted, not fixed: `src/changelog.ts` 1.0.0 notes appear under "Phiên bản 1.0.1".
+- Owner-pending: apply D1 migration 0002, then Worker deploy, before the app release.

@@ -5,7 +5,7 @@ okf_version: "0.2"
 # Product
 
 * [Overview](product/overview.md) - Tủ Truyện: EPUB library served from Cloudflare R2, offline reading, resume
-* [As-is architecture](product/architecture.md) - Modules, stores, Worker API, flows, tests, known debt (2026-12-01)
+* [As-is architecture](product/architecture.md) - Modules, stores, Worker API, flows, tests, known debt (2026-12-05)
 
 # Decisions
 
@@ -33,6 +33,7 @@ okf_version: "0.2"
 * [Read count](domain/read-count.md) - What counts as a read, local copy and bump, display and rank snapshot
 * [Story request](domain/story-request.md) - Title/author normalisation to Vietnamese Title Case, dedup key
 * [Error report](domain/error-report.md) - Book, chapter and content sent to the owner's form
+* [Listen stats](domain/listen-stats.md) - Listen session rules, offline-first anonymous delivery, D1 aggregates, deployer Thống kê tab
 
 # Data
 
@@ -43,6 +44,7 @@ okf_version: "0.2"
 * [readCounts / read_counts](data/read-counts.md) - D1 counter table and the device copy in settings
 * [storyRequests](data/story-requests.md) - Story requests made on this device (outbox → Google Form, exported)
 * [audioTracks](data/audio-tracks.md) - Music and chapter sounds added on this device
+* [listenQueue / listen_stats](data/listen-queue.md) - Dexie v7 queue of unsent listen sessions and the D1 per-day aggregate table
 
 # UI
 
@@ -57,4 +59,4 @@ okf_version: "0.2"
 * [Deploy to GitHub Pages](playbooks/deploy.md) - Local build and gh-pages push to ebook.fiddle.vn
 * [Deploy the R2 Worker](playbooks/deploy-r2-worker.md) - Cloudflare bucket, D1 counter database, listen-stats migration 0002, optional /listens rate limit, secret, wrangler deploy
 * [Sheet de-duplication](playbooks/sheet-dedupe.md) - Install the Apps Script that removes duplicate story requests
-* [Publish books](playbooks/publish-books.md) - R2 deployer: upload EPUBs, review metadata, delete, rebuild catalog
+* [Publish books](playbooks/publish-books.md) - R2 deployer: upload EPUBs, review metadata, delete, rebuild catalog, Thống kê tab

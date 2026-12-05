@@ -30,3 +30,11 @@ The Worker is deployed and `ADMIN_TOKEN` is set ([Deploy the R2 Worker](/playboo
 
 Upload the new EPUB with the same title (same slug): the status shows "Cập nhật"; readers'
 cached copies refresh automatically because the md5 changes.
+
+# Listen stats (tab "Thống kê")
+
+Third tab of the deployer (`deployer/src/ui/StatsTab.tsx`). With the Worker connected it loads the
+last 30 days from `GET /admin/listen-stats`; presets "7 ngày" / "30 ngày" or two dates (span ≤ 366
+days) then "Xem". Shows sessions, minutes, music/jingle share, engine split, a per-day table and the
+top 10 books by minutes. "Thống kê chưa sẵn sàng (D1)" = migration 0002 not applied or D1 unbound
+([Deploy the R2 Worker](/playbooks/deploy-r2-worker.md)). Meaning of the numbers: [Listen stats](/domain/listen-stats.md).

@@ -53,6 +53,9 @@ the tab: last 30 days.
 
 | id | trigger | element | property: from → to | duration | easing | delay / stagger | interrupt | reduced motion | intent |
 |---|---|---|---|---|---|---|---|---|---|
-| M1 | tab change / preset press | tab and chip buttons | colour (existing `transition-colors`) | `--dur-fast` | `--ease-out` | — | restarts | colour change only, same | AC11 |
+| M1 | tab change / preset press | tab and chip buttons | colour (existing `transition-colors`) | as existing deployer tabs: `duration-150` (Tailwind default 150ms for `transition-colors`) | as existing deployer tabs (Tailwind default `transition-colors` easing) | — | restarts | colour change only, same | AC11 |
 
-New motion tokens in this change: —
+New motion tokens in this change: — . The `--dur-*`/`--ease-*` tokens in `knowledge/ui/motion.md`
+are not yet in `src/styles/app.css` `@theme`; M1 therefore follows the existing deployer tabs
+(`deployer/src/app.tsx` tab buttons: `transition-colors duration-150`; `StatsTab` buttons:
+`transition-colors`, Tailwind default 150ms). Values match `--dur-fast` (150ms) once the tokens land.
