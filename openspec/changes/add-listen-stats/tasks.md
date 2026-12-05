@@ -47,7 +47,7 @@ dashboard step, no code (playbook note for the SA).
   - Done when: contract A of design.md holds with injected `now`, no timers or DOM
 
 ## 3. App delivery
-- [ ] 3.1 Queue and sender
+- [x] 3.1 Queue and sender
   - Scenarios: listen-stats.queue.offline-keep, listen-stats.queue.flush-ok, listen-stats.queue.bad-request, listen-stats.queue.server-error, listen-stats.queue.drop-old, listen-stats.queue.cap, listen-stats.queue.single-flight, listen-stats.queue.beacon, listen-stats.queue.beacon-fallback, listen-stats.queue.no-identity
   - Files: src/stats/listen-queue.ts, tests/unit/listen-queue.test.ts
   - Test: `npx vitest run tests/unit/listen-queue.test.ts`
