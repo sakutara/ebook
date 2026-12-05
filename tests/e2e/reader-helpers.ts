@@ -108,9 +108,10 @@ export async function showChrome(page: Page): Promise<void> {
 export async function percent(page: Page): Promise<number> {
   const wasVisible = await chromeVisible(page)
   if (!wasVisible) await showChrome(page)
-  const text = (await page.getByText(/^\d+%$/).textContent()) ?? ''
+  const text = (await page.getByText(/(?:^|· )\d+%$/).textContent()) ?? ''
+  const pct = /(\d+)%$/.exec(text.trim())?.[1] ?? ''
   if (!wasVisible) await toggleChrome(page)
-  return Number(text.replace('%', ''))
+  return Number(pct)
 }
 
 export interface Marker {
