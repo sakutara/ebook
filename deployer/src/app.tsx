@@ -3,14 +3,16 @@ import { ConnectPanel } from './ui/ConnectPanel'
 import { DraftList } from './ui/DraftCard'
 import { DropZone } from './ui/DropZone'
 import { PublishedTab } from './ui/PublishedTab'
+import { StatsTab } from './ui/StatsTab'
 import { UploadBar } from './ui/UploadBar'
 import { defaultStore, type DeployerStore } from './ui/store-ref'
 
-type Tab = 'upload' | 'published'
+type Tab = 'upload' | 'published' | 'stats'
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'upload', label: 'Tải lên' },
   { id: 'published', label: 'Đã đăng' },
+  { id: 'stats', label: 'Thống kê' },
 ]
 
 export interface AppProps {
@@ -32,7 +34,7 @@ export function App({ store = defaultStore }: AppProps) {
       <div class="mx-auto grid max-w-7xl gap-6 p-4 lg:grid-cols-[20rem_1fr]">
         <ConnectPanel store={store} />
         <div class="grid min-w-0 content-start gap-4">
-          <div role="tablist" aria-label="Chế độ" class="flex w-fit gap-1 rounded-full border border-line bg-surface-2 p-1">
+          <div role="tablist" aria-label="Chế độ" class="flex w-fit max-w-full flex-wrap gap-1 rounded-full border border-line bg-surface-2 p-1">
             {TABS.map((t) => (
               <button
                 key={t.id}
@@ -42,7 +44,7 @@ export function App({ store = defaultStore }: AppProps) {
                 aria-selected={tab === t.id}
                 aria-controls={`panel-${t.id}`}
                 onClick={() => setTab(t.id)}
-                class={`min-h-11 cursor-pointer rounded-full px-5 text-fluid-base font-medium transition-colors duration-150 ${
+                class={`min-h-11 cursor-pointer rounded-full px-5 text-fluid-base font-medium transition-colors duration-(--dur-fast) ease-(--ease-out) ${
                   tab === t.id ? 'bg-accent text-on-accent shadow-sm' : 'text-ink-muted hover:text-ink'
                 }`}
               >
@@ -60,6 +62,11 @@ export function App({ store = defaultStore }: AppProps) {
           {tab === 'published' && (
             <section role="tabpanel" id="panel-published" aria-labelledby="tab-published">
               <PublishedTab store={store} />
+            </section>
+          )}
+          {tab === 'stats' && (
+            <section role="tabpanel" id="panel-stats" aria-labelledby="tab-stats">
+              <StatsTab store={store} />
             </section>
           )}
         </div>
