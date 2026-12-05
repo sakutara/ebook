@@ -31,7 +31,7 @@ dashboard step, no code (playbook note for the SA).
   - Done when: the route sits inside `handleAdmin` after auth and BEFORE the `ADMIN_KEY` check; existing admin tests green
 
 ## 2. App core (pure)
-- [ ] 2.1 Dexie v7 listenQueue
+- [x] 2.1 Dexie v7 listenQueue
   - Scenarios: listen-stats.db.v7
   - Files: src/db/db.ts, tests/unit/listen-db-v7.test.ts
   - Test: `npx vitest run tests/unit/listen-db-v7.test.ts tests/unit/db.v5.test.ts`
