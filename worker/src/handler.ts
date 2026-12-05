@@ -2,6 +2,7 @@
 // edge cache are injected, so the same code runs under Vitest with in-memory fakes.
 
 import { countOnComplete, d1Counter, type D1Like } from './counter'
+import { listenStore, parseListens } from './listens'
 
 export interface BucketObject {
   key: string
@@ -41,8 +42,8 @@ export interface Env {
   ADMIN_ORIGINS: string
   /** Web app origin the `/truyen/<slug>` page sends visitors to (default https://ebook.fiddle.vn). */
   APP_ORIGIN?: string
-  /** D1 read counter (optional: an unbound deploy keeps serving files). */
-  COUNTS?: D1Like
+  /** D1 read counter and listen stats (optional: an unbound deploy keeps serving files). */
+  COUNTS?: D1Like & { batch(stmts: unknown[]): Promise<unknown> }
 }
 export interface EdgeCache {
   match(req: Request): Promise<Response | undefined>
@@ -69,6 +70,8 @@ export async function handle(
   const share = SHARE_PATH.exec(url.pathname)
   if (share) return shareGet(req, url, share[1], env)
 
+  if (url.pathname === '/listens') return listensPost(req, env)
+
   if (isPublicKey(key)) {
     if (req.method === 'OPTIONS') {
       return new Response(null, {
@@ -84,6 +87,44 @@ export async function handle(
   }
 
   return textResponse(404, 'Not found', CORS_PUBLIC)
+}
+
+const LISTENS_MAX_BYTES = 16_384
+const LISTENS_METHODS = 'POST, OPTIONS'
+
+/**
+ * `POST /listens`: anonymous listen-session batches (decision 0012). The body is awaited into
+ * D1 before the answer, so a failed write is reported as 503. Nothing identifying is read or kept.
+ */
+async function listensPost(req: Request, env: Env): Promise<Response> {
+  if (req.method === 'OPTIONS') {
+    return new Response(null, {
+      status: 204,
+      headers: {
+        ...CORS_PUBLIC,
+        'Access-Control-Allow-Methods': LISTENS_METHODS,
+        'Access-Control-Allow-Headers': 'Content-Type',
+      },
+    })
+  }
+  if (req.method !== 'POST') {
+    return textResponse(405, 'Method not allowed', { ...CORS_PUBLIC, Allow: LISTENS_METHODS })
+  }
+  if (!env.COUNTS) return textResponse(503, 'Listens unavailable', CORS_PUBLIC)
+  const declared = Number(req.headers.get('Content-Length') ?? 0)
+  if (declared > LISTENS_MAX_BYTES) return textResponse(413, 'Payload too large', CORS_PUBLIC)
+  const text = await req.text()
+  if (new TextEncoder().encode(text).byteLength > LISTENS_MAX_BYTES) {
+    return textResponse(413, 'Payload too large', CORS_PUBLIC)
+  }
+  const parsed = parseListens(text, Date.now())
+  if (parsed === 'bad') return textResponse(400, 'Bad request', CORS_PUBLIC)
+  try {
+    await listenStore(env.COUNTS).add(parsed.rows, Date.now())
+  } catch {
+    return textResponse(503, 'Listens unavailable', CORS_PUBLIC)
+  }
+  return jsonResponse(200, { accepted: parsed.rows.length, rejected: parsed.rejected }, CORS_PUBLIC)
 }
 
 const SHARE_PATH = /^\/truyen\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/
