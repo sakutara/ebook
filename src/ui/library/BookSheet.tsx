@@ -39,6 +39,7 @@ export function BookSheet(p: BookSheetProps) {
   const canDownload = p.online || cached
   const pct = fraction === undefined ? undefined : Math.round(fraction * 100)
   const actions = useRef<HTMLDivElement>(null)
+  const dialog = useRef<HTMLDivElement>(null)
   // Read through refs so the listeners below never need re-registering when `covered` changes.
   const coveredRef = useRef(p.covered ?? false)
   coveredRef.current = p.covered ?? false
@@ -55,6 +56,84 @@ export function BookSheet(p: BookSheetProps) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  // Phones: drag the sheet down to close it. Only starts when the touch begins with every
+  // scrollable part of the sheet at its top, so scrolling the description still works.
+  useEffect(() => {
+    const el = dialog.current
+    if (!el) return
+    let active = false
+    let dragging = false
+    let startX = 0
+    let startY = 0
+    let startT = 0
+    let dy = 0
+    const isPhone = () => window.matchMedia?.('(max-width: 767px)').matches ?? false
+    const scrolledAway = (target: EventTarget | null) => {
+      for (let n = target instanceof Element ? target : null; n && n !== el; n = n.parentElement) {
+        if (n.scrollTop > 0) return true
+      }
+      return false
+    }
+    const snapBack = () => {
+      el.style.transition = 'transform 200ms ease-out'
+      el.style.transform = ''
+    }
+    const onStart = (e: TouchEvent) => {
+      active = isPhone() && e.touches.length === 1 && !scrolledAway(e.target)
+      if (!active) return
+      startX = e.touches[0].clientX
+      startY = e.touches[0].clientY
+      startT = e.timeStamp
+      dy = 0
+      dragging = false
+    }
+    const onMove = (e: TouchEvent) => {
+      if (!active) return
+      const dx = e.touches[0].clientX - startX
+      dy = e.touches[0].clientY - startY
+      if (!dragging) {
+        if (dy < -8 || (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy))) {
+          active = false
+          return
+        }
+        if (dy < 8) return
+        dragging = true
+        el.style.transition = 'none'
+      }
+      el.style.transform = `translateY(${Math.max(0, dy)}px)`
+    }
+    const onEnd = (e: TouchEvent) => {
+      if (!active) return
+      active = false
+      if (!dragging) return
+      dragging = false
+      const velocity = dy / Math.max(1, e.timeStamp - startT)
+      if (dy > 120 || (dy > 40 && velocity > 0.6)) {
+        el.style.transition = 'transform 180ms ease-in'
+        el.style.transform = 'translateY(100%)'
+        window.setTimeout(() => onCloseRef.current(), 180)
+      } else {
+        snapBack()
+      }
+    }
+    const onCancel = () => {
+      if (!dragging) return
+      active = false
+      dragging = false
+      snapBack()
+    }
+    el.addEventListener('touchstart', onStart, { passive: true })
+    el.addEventListener('touchmove', onMove, { passive: true })
+    el.addEventListener('touchend', onEnd)
+    el.addEventListener('touchcancel', onCancel)
+    return () => {
+      el.removeEventListener('touchstart', onStart)
+      el.removeEventListener('touchmove', onMove)
+      el.removeEventListener('touchend', onEnd)
+      el.removeEventListener('touchcancel', onCancel)
+    }
   }, [])
 
   // When the form above closes, focus goes back to the "Báo lỗi" button that opened it.
@@ -78,6 +157,7 @@ export function BookSheet(p: BookSheetProps) {
     <div class="fixed inset-0 z-50 flex items-end justify-center md:items-center" role="presentation">
       <div class="absolute inset-0 bg-black/50 backdrop-blur-[1px]" aria-hidden="true" onClick={p.onClose} />
       <div
+        ref={dialog}
         role="dialog"
         aria-modal="true"
         aria-labelledby="book-sheet-title"
@@ -85,7 +165,7 @@ export function BookSheet(p: BookSheetProps) {
       >
         <div aria-hidden="true" class="mx-auto -mt-2 mb-3 h-1 w-10 rounded-full bg-line md:hidden" />
         <div class="flex shrink-0 gap-4">
-          <CoverImage book={{ title: book.title, normTitle: book.normTitle }} src={p.coverUrl} class="w-24 shrink-0" />
+          <CoverImage book={{ title: book.title, normTitle: book.normTitle }} src={p.coverUrl} class="w-1/2 shrink-0" />
           <div class="flex min-w-0 flex-1 flex-col gap-1">
             <h2 id="book-sheet-title" class="line-clamp-3 font-serif text-fluid-lg font-semibold leading-snug">
               {book.title}
@@ -122,32 +202,37 @@ export function BookSheet(p: BookSheetProps) {
           </p>
         )}
 
-        <div ref={actions} class="mt-auto flex shrink-0 flex-wrap pt-5 items-center justify-center gap-2">
-          <IconButton
-            icon={canRead ? 'read' : 'cloud-off'}
-            label={canRead ? (pct ? 'Đọc tiếp' : 'Đọc truyện') : 'Cần mạng để đọc'}
-            variant="primary"
-            disabled={!canRead}
-            class="size-14"
-            onClick={p.onRead}
-          />
-          <IconButton
-            icon={canDownload ? 'download' : 'cloud-off'}
-            label={canDownload ? 'Tải tệp EPUB về máy' : 'Cần mạng để tải'}
-            disabled={!canDownload}
-            class="size-12 border border-line bg-surface-2"
-            onClick={p.onDownload}
-          />
-          <IconButton icon="share" label="Chia sẻ truyện" class="size-12 border border-line bg-surface-2" onClick={p.onShare} />
-          {p.onReport && (
-            <IconButton icon="report" label="Báo lỗi" class="size-12 border border-line bg-surface-2" onClick={p.onReport} />
-          )}
-          {(p.onClearHistory || cached) && <span aria-hidden="true" class="mx-1 h-6 w-px bg-line" />}
-          {p.onClearHistory && (
-            <IconButton icon="progress-clear" label="Xoá lịch sử đọc" variant="danger" class="size-12" onClick={p.onClearHistory} />
-          )}
-          {cached && (
-            <IconButton icon="trash" label="Xoá bản lưu trên máy" variant="danger" class="size-12" onClick={p.onRemoveSaved} />
+        <div ref={actions} class="mt-auto flex shrink-0 flex-col gap-3 pt-5">
+          <div class="flex flex-wrap items-center justify-center gap-2">
+            <IconButton
+              icon={canRead ? 'read' : 'cloud-off'}
+              label={canRead ? (pct ? 'Đọc tiếp' : 'Đọc truyện') : 'Cần mạng để đọc'}
+              variant="primary"
+              disabled={!canRead}
+              class="size-14"
+              onClick={p.onRead}
+            />
+            <IconButton
+              icon={canDownload ? 'download' : 'cloud-off'}
+              label={canDownload ? 'Tải tệp EPUB về máy' : 'Cần mạng để tải'}
+              disabled={!canDownload}
+              class="size-12 border border-line bg-surface-2"
+              onClick={p.onDownload}
+            />
+            <IconButton icon="share" label="Chia sẻ truyện" class="size-12 border border-line bg-surface-2" onClick={p.onShare} />
+          </div>
+          {(p.onReport || p.onClearHistory || cached) && (
+            <div class="flex flex-wrap items-center justify-center gap-2 border-t border-line pt-3">
+              {p.onReport && (
+                <IconButton icon="report" label="Báo lỗi" class="size-12 border border-line bg-surface-2" onClick={p.onReport} />
+              )}
+              {p.onClearHistory && (
+                <IconButton icon="progress-clear" label="Xoá lịch sử đọc" variant="danger" class="size-12" onClick={p.onClearHistory} />
+              )}
+              {cached && (
+                <IconButton icon="trash" label="Xoá bản lưu trên máy" variant="danger" class="size-12" onClick={p.onRemoveSaved} />
+              )}
+            </div>
           )}
         </div>
       </div>

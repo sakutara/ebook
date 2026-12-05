@@ -1377,7 +1377,7 @@ describe('error-report.entry.unconfigured', () => {
 })
 
 describe('error-report.entry.layout.narrow', () => {
-  it('error-report.entry.layout.narrow: the report button sits in the icon-only action row of the popup', async () => {
+  it('error-report.entry.layout.narrow: the report button sits in its own row, grouped with the clear-history and remove-saved buttons', async () => {
     await seed([book('a', 'Sách a')], [file('a')])
     render(<LibraryPage services={makeServices({ config: true, source: true }) as any} {...reportProps()} />)
     await waitFor(() => expect(card('Sách a')).toBeInTheDocument())
@@ -1385,7 +1385,9 @@ describe('error-report.entry.layout.narrow', () => {
     const sheet = screen.getByRole('dialog', { name: 'Sách a' })
     const report = within(sheet).getByRole('button', { name: 'Báo lỗi' })
     const read = within(sheet).getByRole('button', { name: 'Đọc truyện' })
-    expect(report.parentElement).toBe(read.parentElement)
+    const removeSaved = within(sheet).getByRole('button', { name: 'Xoá bản lưu trên máy' })
+    expect(report.parentElement).not.toBe(read.parentElement)
+    expect(report.parentElement).toBe(removeSaved.parentElement)
     expect(report.textContent?.trim()).toBe('')
     expect(within(sheet).getByRole('button', { name: 'Đóng' }).textContent?.trim()).toBe('')
   })
@@ -1471,5 +1473,47 @@ describe('error-report.layers.focus', () => {
     expect(screen.queryByRole('dialog', { name: 'Báo lỗi truyện' })).toBeNull()
     const sheet = screen.getByRole('dialog', { name: 'Sách a' })
     expect(within(sheet).getByRole('button', { name: 'Báo lỗi' })).toHaveFocus()
+  })
+})
+
+// book-sheet.swipe: on phones, dragging the popup down closes it; a short drag snaps back.
+describe('book-sheet.swipe', () => {
+  const touch = (el: Element, type: string, y: number, timeStamp: number) => {
+    const ev = new Event(type, { bubbles: true, cancelable: true })
+    Object.defineProperty(ev, 'touches', { value: type === 'touchend' ? [] : [{ clientX: 0, clientY: y }] })
+    Object.defineProperty(ev, 'timeStamp', { value: timeStamp })
+    el.dispatchEvent(ev)
+  }
+  const setPhone = (phone: boolean) => {
+    window.matchMedia = ((q: string) => ({ matches: phone, media: q, addEventListener() {}, removeEventListener() {} })) as any
+  }
+
+  it('book-sheet.swipe.close: a long downward drag on a phone closes the popup', async () => {
+    setPhone(true)
+    await seed([book('a', 'Sách a')], [file('a')])
+    render(<LibraryPage services={makeServices({ config: true, source: true }) as any} />)
+    await waitFor(() => expect(card('Sách a')).toBeInTheDocument())
+    fireEvent.click(cover('Sách a'))
+    const dialog = screen.getByRole('dialog', { name: 'Sách a' })
+    touch(dialog, 'touchstart', 300, 0)
+    touch(dialog, 'touchmove', 380, 50)
+    touch(dialog, 'touchmove', 480, 100)
+    touch(dialog, 'touchend', 480, 120)
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Sách a' })).toBeNull())
+  })
+
+  it('book-sheet.swipe.snap: a short drag snaps back and keeps the popup open', async () => {
+    setPhone(true)
+    await seed([book('a', 'Sách a')], [file('a')])
+    render(<LibraryPage services={makeServices({ config: true, source: true }) as any} />)
+    await waitFor(() => expect(card('Sách a')).toBeInTheDocument())
+    fireEvent.click(cover('Sách a'))
+    const dialog = screen.getByRole('dialog', { name: 'Sách a' })
+    touch(dialog, 'touchstart', 300, 0)
+    touch(dialog, 'touchmove', 340, 50)
+    touch(dialog, 'touchend', 340, 800)
+    await new Promise((r) => setTimeout(r, 250))
+    expect(screen.getByRole('dialog', { name: 'Sách a' })).toBeInTheDocument()
+    expect(dialog.style.transform).toBe('')
   })
 })
