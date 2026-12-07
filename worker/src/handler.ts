@@ -3,7 +3,7 @@
 
 import { countOnComplete, d1Counter, type D1Like } from './counter'
 import { listenStore, parseListens } from './listens'
-import { parseTally, siteStore } from './tally'
+import { parseTally, resolveSiteRange, siteStore } from './tally'
 
 export interface BucketObject {
   key: string
@@ -452,6 +452,11 @@ async function handleAdmin(req: Request, url: URL, env: Env): Promise<Response> 
     return listenStatsGet(url, env, cors)
   }
 
+  if (url.pathname === '/admin/site-stats') {
+    if (req.method !== 'GET') return textResponse(405, 'Method not allowed', { ...cors, Allow: 'GET, OPTIONS' })
+    return siteStatsGet(url, env, cors)
+  }
+
   let key: string
   try {
     key = decodeURIComponent(url.pathname.slice('/admin/'.length))
@@ -511,6 +516,26 @@ async function listenStatsGet(url: URL, env: Env, cors: Record<string, string>):
     return jsonResponse(200, { from, to, rows }, cors)
   } catch {
     return textResponse(503, 'Listen stats unavailable', cors)
+  }
+}
+
+/** `GET /admin/site-stats?from=&to=`: the admin site statistics body (design.md, Contracts F). */
+async function siteStatsGet(url: URL, env: Env, cors: Record<string, string>): Promise<Response> {
+  const range = resolveSiteRange(
+    {
+      from: url.searchParams.get('from') ?? undefined,
+      to: url.searchParams.get('to') ?? undefined,
+    },
+    Date.now(),
+  )
+  if (range === 'bad') return textResponse(400, 'Bad range', cors)
+
+  if (!env.COUNTS) return textResponse(503, 'Site stats unavailable', cors)
+  try {
+    const body = await siteStore(env.COUNTS).read(range)
+    return jsonResponse(200, body, cors)
+  } catch {
+    return textResponse(503, 'Site stats unavailable', cors)
   }
 }
 
