@@ -1,0 +1,66 @@
+// Pure site-analytics model. No I/O, no Dexie. `now` is epoch ms.
+
+export type Screen = 'library' | 'book' | 'read' | 'request' | 'settings' | 'donate'
+export type DlReason = 'offline' | 'network' | 'not-found' | 'server' | 'http' | 'invalid' | 'cancelled' | 'quota' | 'other'
+export type OpenReason = 'offline' | 'download' | 'not-found' | 'corrupt' | 'other'
+export type SiteEvent = 'pv' | 'open' | 'open.fail' | 'dl.start' | 'dl.ok' | 'dl.fail'
+  | 'app.error' | 'user.active' | 'user.new' | 'user.week' | 'user.month'
+export interface SiteCount { day: string; event: SiteEvent; book: string /* '' or slug */; dim: string; n: number }
+export interface UserState { first: string; day: string; week: string; month: string }
+
+const VN_OFFSET_MS = 7 * 60 * 60 * 1000
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** Slug: lowercase words joined by single hyphens, 1–120 chars (length via lookahead). */
+export const BOOK_SLUG: RegExp = /^(?=.{1,120}$)[a-z0-9]+(?:-[a-z0-9]+)*$/
+
+/** YYYY-MM-DD of the Vietnam (UTC+7) calendar day containing `ms`. */
+export function vnDay(ms: number): string {
+  return new Date(ms + VN_OFFSET_MS).toISOString().slice(0, 10)
+}
+
+/** ISO 8601 week of a YYYY-MM-DD day, as 'YYYY-Www' (Monday start). */
+export function isoWeek(day: string): string {
+  const [y, m, d] = day.split('-').map(Number) as [number, number, number]
+  const date = Date.UTC(y, m - 1, d)
+  const dayNum = (new Date(date).getUTCDay() + 6) % 7 // Mon = 0 … Sun = 6
+  const thursday = date + (3 - dayNum) * DAY_MS // the ISO week belongs to the year of its Thursday
+  const thu = new Date(thursday)
+  const year = thu.getUTCFullYear()
+  const jan1 = Date.UTC(year, 0, 1)
+  const week = Math.floor((thursday - jan1) / DAY_MS / 7) + 1
+  return `${year}-W${String(week).padStart(2, '0')}`
+}
+
+/** 'YYYY-MM' of a YYYY-MM-DD day. */
+export function monthOf(day: string): string {
+  return day.slice(0, 7)
+}
+
+export function queueKey(c: Omit<SiteCount, 'n'>): string {
+  return `${c.day}|${c.event}|${c.book}|${c.dim}`
+}
+
+/**
+ * User flags (design.md, AC15–AC18). Returns the new state and the counts to add,
+ * or null when nothing is to be counted (already touched today, or clock moved back).
+ */
+export function userTouch(
+  s: UserState | null,
+  now: number,
+): { state: UserState; counts: SiteCount[] } | null {
+  const today = vnDay(now)
+  if (s && today <= s.day) return null
+
+  const first = s ? s.first : today
+  const week = isoWeek(today)
+  const month = monthOf(today)
+  const base = { day: today, book: '' }
+  const counts: SiteCount[] = []
+  if (!s) counts.push({ ...base, event: 'user.new', dim: '', n: 1 })
+  counts.push({ ...base, event: 'user.active', dim: '', n: 1 })
+  if (!s || week !== s.week) counts.push({ ...base, event: 'user.week', dim: isoWeek(first), n: 1 })
+  if (!s || month !== s.month) counts.push({ ...base, event: 'user.month', dim: '', n: 1 })
+
+  return { state: { first, day: today, week, month }, counts }
+}
