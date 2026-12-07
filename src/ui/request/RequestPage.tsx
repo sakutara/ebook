@@ -159,6 +159,18 @@ export function RequestPage({ db, formConfig, flush }: RequestPageProps) {
         }}
         class="card relative flex w-full flex-col gap-4 p-4 sm:p-5"
       >
+        <section aria-label="Lưu ý khi yêu cầu" class="flex flex-col gap-1 rounded-lg bg-surface-2 p-3 text-fluid-sm">
+          <h2 class="font-semibold">Lưu ý</h2>
+          <ul class="list-disc pl-5">
+            <li>Trang chỉ đăng truyện dịch, không đăng truyện Việt để bảo vệ tác giả Việt Nam.</li>
+            <li>Tuyệt đối không đăng truyện 18+.</li>
+            <li>
+              Yêu cầu chỉ mang giá trị tham khảo. Trang sẽ cố gắng tìm và dịch truyện, nhưng không thể bảo đảm có được
+              mọi truyện theo yêu cầu.
+            </li>
+          </ul>
+        </section>
+
         {formConfig === null && (
           <p role="status" class="text-fluid-sm">
             Chưa cấu hình Google Form
