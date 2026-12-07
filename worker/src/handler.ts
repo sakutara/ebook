@@ -3,6 +3,7 @@
 
 import { countOnComplete, d1Counter, type D1Like } from './counter'
 import { listenStore, parseListens } from './listens'
+import { parseTally, siteStore } from './tally'
 
 export interface BucketObject {
   key: string
@@ -71,6 +72,7 @@ export async function handle(
   if (share) return shareGet(req, url, share[1], env)
 
   if (url.pathname === '/listens') return listensPost(req, env)
+  if (url.pathname === '/tally') return tallyPost(req, env)
 
   if (isPublicKey(key)) {
     if (req.method === 'OPTIONS') {
@@ -123,6 +125,43 @@ async function listensPost(req: Request, env: Env): Promise<Response> {
     await listenStore(env.COUNTS).add(parsed.rows, Date.now())
   } catch {
     return textResponse(503, 'Listens unavailable', CORS_PUBLIC)
+  }
+  return jsonResponse(200, { accepted: parsed.rows.length, rejected: parsed.rejected }, CORS_PUBLIC)
+}
+
+const TALLY_METHODS = 'POST, OPTIONS'
+
+/**
+ * `POST /tally`: anonymous site-count batches (decision 0013). Same limits and answers as
+ * `/listens`; the write is awaited, and nothing identifying (IP, user agent) is read or logged.
+ */
+async function tallyPost(req: Request, env: Env): Promise<Response> {
+  if (req.method === 'OPTIONS') {
+    return new Response(null, {
+      status: 204,
+      headers: {
+        ...CORS_PUBLIC,
+        'Access-Control-Allow-Methods': TALLY_METHODS,
+        'Access-Control-Allow-Headers': 'Content-Type',
+      },
+    })
+  }
+  if (req.method !== 'POST') {
+    return textResponse(405, 'Method not allowed', { ...CORS_PUBLIC, Allow: TALLY_METHODS })
+  }
+  if (!env.COUNTS) return textResponse(503, 'Tally unavailable', CORS_PUBLIC)
+  const declared = Number(req.headers.get('Content-Length') ?? 0)
+  if (declared > LISTENS_MAX_BYTES) return textResponse(413, 'Payload too large', CORS_PUBLIC)
+  const text = await req.text()
+  if (new TextEncoder().encode(text).byteLength > LISTENS_MAX_BYTES) {
+    return textResponse(413, 'Payload too large', CORS_PUBLIC)
+  }
+  const parsed = parseTally(text, Date.now())
+  if (parsed === 'bad') return textResponse(400, 'Bad request', CORS_PUBLIC)
+  try {
+    await siteStore(env.COUNTS).add(parsed.rows, Date.now())
+  } catch {
+    return textResponse(503, 'Tally unavailable', CORS_PUBLIC)
   }
   return jsonResponse(200, { accepted: parsed.rows.length, rejected: parsed.rejected }, CORS_PUBLIC)
 }
