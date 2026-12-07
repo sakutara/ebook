@@ -33,7 +33,7 @@ Waves (suggested; the TL loop is the authority):
   - Depends: 1.1
   - UI: —
   - Done when: `/tally` matched in `handle()` next to `/listens`; 200/400/405/413/503, CORS and OPTIONS 204 as specified; the write is awaited; nothing logged, no IP/UA read
-- [ ] 1.3 Admin read query (siteStore.read) and range rules
+- [x] 1.3 Admin read query (siteStore.read) and range rules
   - Scenarios: worker.admin.site-stats.body, worker.admin.site-stats.clamp, worker.admin.site-stats.bad-range
   - Files: worker/src/tally.ts, tests/worker/fake-d1.ts, tests/worker/site-read.test.ts
   - Test: `npx vitest run tests/worker/site-read.test.ts tests/worker/tally.test.ts`
