@@ -77,7 +77,7 @@ Waves (suggested; the TL loop is the authority):
   - Depends: 2.2
   - UI: —
   - Done when: `downloadReason(e, online)` maps AbortError, SourceError kinds, network offline/online split, QuotaExceededError, other; open-reason helper maps CacheError kinds / corrupt / other per design
-- [ ] 2.4 Queue: count (aggregate, cap, stale drop)
+- [x] 2.4 Queue: count (aggregate, cap, stale drop)
   - Scenarios: site-analytics.queue.aggregate, site-analytics.queue.cap, site-analytics.queue.stale-drop
   - Files: src/stats/site-queue.ts, tests/unit/site-queue-count.test.ts
   - Test: `npx vitest run tests/unit/site-queue-count.test.ts`
