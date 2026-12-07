@@ -40,7 +40,7 @@ Waves (suggested; the TL loop is the authority):
   - Depends: 1.1
   - UI: —
   - Done when: `read()` returns days/books/cohorts/firstDay/prev per contract; clamp to 365 days, prev null when prevFrom < retainedFrom, span > 366 / from > to / to < retainedFrom rejected
-- [ ] 1.4 GET /admin/site-stats route
+- [x] 1.4 GET /admin/site-stats route
   - Scenarios: worker.admin.site-stats.auth, worker.admin.site-stats.defaults, worker.admin.site-stats.unbound, worker.admin.site-stats.bad-range
   - Files: worker/src/handler.ts, tests/worker/admin-site-stats.test.ts
   - Test: `npx vitest run tests/worker && npm run worker:typecheck`
