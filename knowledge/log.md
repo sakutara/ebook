@@ -84,3 +84,10 @@
 - `ui.md` M1 now says "as existing deployer tabs" (`duration-150`): the motion tokens are not in `@theme` yet.
 - Debt noted, not fixed: `src/changelog.ts` 1.0.0 notes appear under "Phiên bản 1.0.1".
 - Owner-pending: apply D1 migration 0002, then Worker deploy, before the app release.
+
+## 2026-12-08 — add-site-analytics: feasibility
+- SA feasibility **feasible-if** written into the change proposal; draft decision [0013](/decisions/0013-anonymous-site-analytics-d1.md) (options A–F, A recommended) awaits owner verification.
+
+## 2026-12-08 — add-site-analytics: EA
+- Owner verified [0013](/decisions/0013-anonymous-site-analytics-d1.md) option A (now stable): Vietnam day (Asia/Ho_Chi_Minh), ingest path `POST /tally`, id-less user flags (DAU/WAU/MAU, weekly cohorts), 1-year retention by Worker cron, Cloudflare Web Analytics via build-time beacon.
+- Added [Site analytics](/domain/site-analytics.md), [siteQueue / site_stats](/data/site-queue.md) (Dexie v8, D1 migration 0003), [Stats dashboard](/ui/stats-dashboard.md); [Motion](/ui/motion.md) tokens move into `@theme` with this change; [Deploy the R2 Worker](/playbooks/deploy-r2-worker.md) gets the 0003 + cron + Web Analytics section.

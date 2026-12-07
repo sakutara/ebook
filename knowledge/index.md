@@ -21,6 +21,7 @@ okf_version: "0.2"
 * [0010 On-device TTS](decisions/0010-on-device-tts.md) - TinyVoca-Vi voice in a worker, downloaded after the reader confirms
 * [0011 Error report form](decisions/0011-error-report-google-form.md) - Second write-only Google Form; extends 0007
 * [0012 Anonymous listen stats in D1](decisions/0012-anonymous-listen-stats-d1.md) - Per-day listen-session aggregates in the same D1, admin-only; extends 0009
+* [0013 Anonymous site analytics in D1](decisions/0013-anonymous-site-analytics-d1.md) - Per-Vietnam-day counts + id-less user flags via POST /tally, 1-year retention, Cloudflare Web Analytics; extends 0012
 
 # Domain
 
@@ -34,6 +35,7 @@ okf_version: "0.2"
 * [Story request](domain/story-request.md) - Title/author normalisation to Vietnamese Title Case, dedup key
 * [Error report](domain/error-report.md) - Book, chapter and content sent to the owner's form
 * [Listen stats](domain/listen-stats.md) - Listen session rules, offline-first anonymous delivery, D1 aggregates, deployer Thống kê tab
+* [Site analytics](domain/site-analytics.md) - Events, Vietnam day, DAU/WAU/MAU and cohort retention without ids, 1-year keep
 
 # Data
 
@@ -45,6 +47,7 @@ okf_version: "0.2"
 * [storyRequests](data/story-requests.md) - Story requests made on this device (outbox → Google Form, exported)
 * [audioTracks](data/audio-tracks.md) - Music and chapter sounds added on this device
 * [listenQueue / listen_stats](data/listen-queue.md) - Dexie v7 queue of unsent listen sessions and the D1 per-day aggregate table
+* [siteQueue / site_stats](data/site-queue.md) - Dexie v8 pre-aggregated site counts, stats.user dates, D1 per-day table (1-year keep)
 
 # UI
 
@@ -52,6 +55,7 @@ okf_version: "0.2"
 * [Library grid](ui/library.md) - Cover grid, search, badges, Đọc/Tải
 * [Reader](ui/reader.md) - Full-screen paginated reader, TOC, typography
 * [Motion](ui/motion.md) - Duration/easing tokens and motion rules
+* [Stats dashboard](ui/stats-dashboard.md) - Deployer Thống kê: inline SVG charts, text alternatives, cohort heat scale
 * [Icon-first actions](ui/icons.md) - IconButton rule, exceptions, the icon set and its labels
 
 # Playbooks

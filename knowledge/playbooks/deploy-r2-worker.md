@@ -51,6 +51,21 @@ A new migration later: add `worker/migrations/NNNN_<name>.sql`, then repeat step
    URI path `/listens`, e.g. a few requests per 10 s per IP, action Block. Only possible on a
    custom domain zone (not on `*.workers.dev`); skip it unless inflated stats show up.
 
+# Site analytics (owner, once — `add-site-analytics`, [0013](/decisions/0013-anonymous-site-analytics-d1.md))
+
+1. After the change is merged, apply migration 0003 **before** the new Worker gets traffic:
+   `npx wrangler d1 migrations apply tu-truyen-counts --remote -c worker/wrangler.toml`
+   (applies `worker/migrations/0003_site_stats.sql`).
+2. Redeploy the Worker (below); the deploy also registers the daily Cron Trigger
+   (`10 20 * * *` UTC = 03:10 Vietnam) that deletes `site_stats` rows older than 365 days.
+   Check it under Workers → tu-truyen → Settings → Triggers.
+3. Cloudflare Web Analytics: dashboard → Web Analytics → Add a site → `ebook.fiddle.vn` →
+   manual JS snippet (the domain is not on Cloudflare DNS) → copy the token into `.env.local`
+   as `VITE_CF_BEACON_TOKEN=…` (public value, not a secret) → rebuild and publish the app.
+4. Release the app. An app on an old Worker keeps its queue (≤ 2 days) and retries.
+5. **Optional:** if abused, widen the listen-stats rate-limiting rule to URI path in
+   `{"/listens" "/tally"}`.
+
 # Redeploy after Worker changes (owner)
 
 `npm run worker:typecheck && npx vitest run tests/worker && npm run worker:deploy`
@@ -62,5 +77,6 @@ A new migration later: add `worker/migrations/NNNN_<name>.sql`, then repeat step
 - `curl -s $VITE_R2_BASE_URL/counts.json` → `{"schema":1,"counts":{…}}` (503 = D1 binding missing).
 - Download a book once in the app, wait ≥ 5 minutes (edge cache), `counts.json` shows it +1.
 - `curl -s -X POST -H 'content-type: text/plain' -d '[]' $VITE_R2_BASE_URL/listens` → not 404 (503 = D1 binding missing).
+- `curl -s -X POST -H 'content-type: text/plain' -d '[]' $VITE_R2_BASE_URL/tally` → 400 (503 = D1 binding missing; 404 = old Worker).
 
 Never commit the token. Rotating it = step 4 of the one-time setup again.
