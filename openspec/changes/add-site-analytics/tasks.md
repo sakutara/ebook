@@ -70,7 +70,7 @@ Waves (suggested; the TL loop is the authority):
   - Depends: —
   - UI: —
   - Done when: `vnDay` (16:59/17:00 UTC), `isoWeek` (2026-12-28 → 2026-W53, 2027-01-04 → 2027-W01), `monthOf`, `queueKey`, types/enums, `BOOK_SLUG`, `userTouch` (first / same day / next day / new week / new month / clock back → null) pass; no I/O
-- [ ] 2.3 Model: failure reasons
+- [x] 2.3 Model: failure reasons
   - Scenarios: site-analytics.dl.reasons, site-analytics.open.corrupt, site-analytics.open.offline
   - Files: src/stats/site-model.ts, tests/unit/site-model-reasons.test.ts
   - Test: `npx vitest run tests/unit/site-model.test.ts tests/unit/site-model-reasons.test.ts`
