@@ -6,6 +6,15 @@ interface Row {
   updated_at: number
 }
 
+interface SiteRecord {
+  day: string
+  event: string
+  book_id: string
+  dim: string
+  n: number
+  updated_at: number
+}
+
 interface ListenRecord {
   day: string
   book_id: string
@@ -26,13 +35,16 @@ interface Bound {
 }
 
 const LISTEN_UPSERT_PREFIX = 'INSERT INTO listen_stats '
+const SITE_UPSERT_PREFIX = 'INSERT INTO site_stats '
+const SITE_PRUNE_SQL = 'DELETE FROM site_stats WHERE day < ?1'
 const LISTEN_RANGE_SQL =
   'SELECT day, book_id, engine, music, jingle, sessions, minutes FROM listen_stats ' +
   'WHERE day BETWEEN ?1 AND ?2 ORDER BY day, book_id'
 
 /**
  * In-memory stand-in for the D1 binding. Understands only the statements the Worker uses:
- * the read-counter upsert and read on `read_counts`, and the listen_stats upsert and range read.
+ * the read-counter upsert and read on `read_counts`, the listen_stats upsert and range read, and
+ * the site_stats upsert and prune delete.
  * Any other SQL throws, so a typo fails the tests loudly. `batch()` runs its statements in order
  * and, like D1, rolls every change back when one of them throws.
  */
@@ -43,6 +55,9 @@ export class FakeD1 implements D1Like {
   batchCount = 0
   private readonly rows = new Map<string, Row>()
   private readonly listenRows = new Map<string, ListenRecord>()
+  private readonly siteRows = new Map<string, SiteRecord>()
+  /** Rows changed by the last statement, as D1 reports them in run().meta.changes. */
+  private changes = 0
   /** When set, every statement rejects with this error (simulates a D1 outage). */
   failWith: Error | null = null
 
@@ -57,6 +72,7 @@ export class FakeD1 implements D1Like {
     this.batchCount += 1
     const rowsBefore = new Map([...this.rows].map(([k, v]) => [k, { ...v }] as const))
     const listenBefore = new Map([...this.listenRows].map(([k, v]) => [k, { ...v }] as const))
+    const siteBefore = new Map([...this.siteRows].map(([k, v]) => [k, { ...v }] as const))
     try {
       const out: unknown[] = []
       for (const stmt of stmts as Bound[]) out.push(this.exec(stmt.sql, stmt.values))
@@ -66,6 +82,8 @@ export class FakeD1 implements D1Like {
       for (const [k, v] of rowsBefore) this.rows.set(k, v)
       this.listenRows.clear()
       for (const [k, v] of listenBefore) this.listenRows.set(k, v)
+      this.siteRows.clear()
+      for (const [k, v] of siteBefore) this.siteRows.set(k, v)
       throw err
     }
   }
@@ -73,6 +91,11 @@ export class FakeD1 implements D1Like {
   /** Inserts a row directly, bypassing SQL (test setup only). */
   seed(bookId: string, n: number, updatedAt = 0): void {
     this.rows.set(bookId, { book_id: bookId, n, updated_at: updatedAt })
+  }
+
+  /** Copies of the site_stats rows, in insertion order, for assertions. */
+  peekSite(): SiteRecord[] {
+    return [...this.siteRows.values()].map((r) => ({ ...r }))
   }
 
   /** Current row values, for assertions. */
@@ -86,7 +109,7 @@ export class FakeD1 implements D1Like {
       values,
       run: async (): Promise<unknown> => {
         this.exec(sql, values)
-        return { success: true }
+        return { success: true, meta: { changes: this.changes } }
       },
       all: async <T>(): Promise<{ results: T[] }> => {
         return { results: this.exec(sql, values) as T[] }
@@ -98,6 +121,7 @@ export class FakeD1 implements D1Like {
     this.log.push({ sql, values })
     if (this.failWith) throw this.failWith
     const text = sql.replace(/\s+/g, ' ').trim()
+    this.changes = 0
 
     if (/^INSERT INTO read_counts \(book_id, n, updated_at\) VALUES \(\?1, 1, \?2\)/.test(text)) {
       const [bookId, now] = values as [string, number]
@@ -158,6 +182,36 @@ export class FakeD1 implements D1Like {
         .filter((r) => r.day >= from && r.day <= to)
         .sort((a, b) => (a.day === b.day ? a.book_id.localeCompare(b.book_id) : a.day.localeCompare(b.day)))
         .map(({ updated_at: _ignored, ...rest }) => rest)
+    }
+
+    if (text.startsWith(SITE_UPSERT_PREFIX)) {
+      if (!/ON CONFLICT\(day, event, book_id, dim\) DO UPDATE SET/.test(text)) {
+        throw new Error(`FakeD1: site upsert without the expected conflict target: ${text}`)
+      }
+      const [day, event, bookId, dim, n, updatedAt] = values as [string, string, string, string, number, number]
+      const key = [day, event, bookId, dim].join('|')
+      const row = this.siteRows.get(key)
+      if (row) {
+        row.n += n
+        row.updated_at = updatedAt
+      } else {
+        this.siteRows.set(key, { day, event, book_id: bookId, dim, n, updated_at: updatedAt })
+      }
+      this.changes = 1
+      return []
+    }
+
+    if (text === SITE_PRUNE_SQL) {
+      const [cutoff] = values as [string]
+      let removed = 0
+      for (const [key, row] of this.siteRows) {
+        if (row.day < cutoff) {
+          this.siteRows.delete(key)
+          removed += 1
+        }
+      }
+      this.changes = removed
+      return []
     }
 
     throw new Error(`FakeD1: unsupported SQL: ${text}`)

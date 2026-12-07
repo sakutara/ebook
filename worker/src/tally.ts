@@ -1,0 +1,198 @@
+// Pure site-count ingest for the book Worker (decision 0013). No Cloudflare globals: the D1
+// binding is injected as a structural subset, so the same code runs under Vitest with a fake.
+// Stores only day, event, book slug, screen/reason/cohort dim and summed counts.
+
+import type { D1BatchLike } from './listens'
+
+/** Days of retained site counts, counted back from the Vietnam date. */
+export const RETAIN_DAYS = 365
+/** Accepted item day, in days before and after the Vietnam date. */
+const DAY_WINDOW = 2
+const MAX_ITEMS = 50
+const MAX_N = 1000
+const MAX_BOOK_LENGTH = 120
+const BOOK_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/
+const WEEK_RE = /^\d{4}-W\d{2}$/
+const DAY_MS = 86_400_000
+const VN_OFFSET_MS = 7 * 3_600_000
+
+const SCREENS = new Set(['library', 'book', 'read', 'request', 'settings', 'donate'])
+const OPEN_REASONS = new Set(['offline', 'download', 'not-found', 'corrupt', 'other'])
+const DL_REASONS = new Set([
+  'offline',
+  'network',
+  'not-found',
+  'server',
+  'http',
+  'invalid',
+  'cancelled',
+  'quota',
+  'other',
+])
+
+/** How an event's `book` and `dim` fields are validated. */
+type Shape =
+  | { book: 'none'; dim: 'empty' }
+  | { book: 'slug'; dim: 'empty' }
+  | { book: 'none'; dim: 'screen' }
+  | { book: 'none'; dim: 'week' }
+  | { book: 'slug'; dim: 'open-reason' }
+  | { book: 'slug'; dim: 'dl-reason' }
+
+const SHAPES = new Map<string, Shape>([
+  ['pv', { book: 'none', dim: 'screen' }],
+  ['open', { book: 'slug', dim: 'empty' }],
+  ['open.fail', { book: 'slug', dim: 'open-reason' }],
+  ['dl.start', { book: 'slug', dim: 'empty' }],
+  ['dl.ok', { book: 'slug', dim: 'empty' }],
+  ['dl.fail', { book: 'slug', dim: 'dl-reason' }],
+  ['app.error', { book: 'none', dim: 'empty' }],
+  ['user.active', { book: 'none', dim: 'empty' }],
+  ['user.new', { book: 'none', dim: 'empty' }],
+  ['user.week', { book: 'none', dim: 'week' }],
+  ['user.month', { book: 'none', dim: 'empty' }],
+])
+
+export interface SiteRow {
+  day: string
+  event: string
+  book: string
+  dim: string
+  n: number
+}
+
+export interface SiteStore {
+  /** Adds rows into site_stats; rows with the same key are summed in one D1 batch. */
+  add(rows: SiteRow[], nowMs: number): Promise<void>
+  /** Deletes rows with day before the retention cutoff. Resolves to the number of rows deleted. */
+  prune(nowMs: number): Promise<number>
+}
+
+const UPSERT_SQL =
+  'INSERT INTO site_stats (day, event, book_id, dim, n, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ' +
+  'ON CONFLICT(day, event, book_id, dim) DO UPDATE SET ' +
+  'n = n + excluded.n, updated_at = excluded.updated_at'
+const PRUNE_SQL = 'DELETE FROM site_stats WHERE day < ?1'
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v)
+}
+
+/** Adds `delta` whole days to a YYYY-MM-DD string (UTC arithmetic, no time zone involved). */
+function shiftDay(day: string, delta: number): string {
+  return new Date(Date.parse(`${day}T00:00:00Z`) + delta * DAY_MS).toISOString().slice(0, 10)
+}
+
+/** ISO week of a YYYY-MM-DD date, as `YYYY-Www` (Monday-first, week 1 holds the year's first Thursday). */
+function isoWeek(day: string): string {
+  const d = Date.parse(`${day}T00:00:00Z`)
+  const mondayBased = (new Date(d).getUTCDay() + 6) % 7
+  const thursday = d + (3 - mondayBased) * DAY_MS
+  const year = new Date(thursday).getUTCFullYear()
+  const week = Math.floor((thursday - Date.UTC(year, 0, 1)) / DAY_MS / 7) + 1
+  return `${year}-W${String(week).padStart(2, '0')}`
+}
+
+/** Vietnam (UTC+7, no daylight time) calendar date of an epoch-ms instant, YYYY-MM-DD. */
+export function vnToday(nowMs: number): string {
+  return new Date(nowMs + VN_OFFSET_MS).toISOString().slice(0, 10)
+}
+
+/** True when `day` is a real calendar date within the accepted window around the Vietnam date. */
+function inDayWindow(day: string, nowMs: number): boolean {
+  if (!DAY_RE.test(day)) return false
+  const t = Date.parse(`${day}T00:00:00Z`)
+  if (Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== day) return false
+  const today = vnToday(nowMs)
+  const first = shiftDay(today, -DAY_WINDOW)
+  const last = shiftDay(today, DAY_WINDOW)
+  return day >= first && day <= last
+}
+
+function dimValid(shape: Shape, dim: string, day: string): boolean {
+  switch (shape.dim) {
+    case 'empty':
+      return dim === ''
+    case 'screen':
+      return SCREENS.has(dim)
+    case 'open-reason':
+      return OPEN_REASONS.has(dim)
+    case 'dl-reason':
+      return DL_REASONS.has(dim)
+    case 'week':
+      return WEEK_RE.test(dim) && dim <= isoWeek(day)
+  }
+}
+
+function toRow(item: unknown, nowMs: number): SiteRow | null {
+  if (!isRecord(item)) return null
+  const { day, event, book, dim, n } = item
+  if (typeof event !== 'string') return null
+  const shape = SHAPES.get(event)
+  if (!shape) return null
+  if (typeof day !== 'string' || !inDayWindow(day, nowMs)) return null
+  if (typeof book !== 'string') return null
+  if (shape.book === 'none') {
+    if (book !== '') return null
+  } else if (book.length > MAX_BOOK_LENGTH || !BOOK_RE.test(book)) {
+    return null
+  }
+  if (typeof dim !== 'string' || !dimValid(shape, dim, day)) return null
+  if (typeof n !== 'number' || !Number.isInteger(n) || n < 1 || n > MAX_N) return null
+  return { day, event, book, dim, n }
+}
+
+/**
+ * Parses a `{ v, counts }` body. 'bad' when the JSON, the shape or the item count (1..50) is
+ * wrong; otherwise the valid items as rows and the number of invalid ones.
+ */
+export function parseTally(
+  body: string,
+  nowMs: number,
+): { rows: SiteRow[]; rejected: number } | 'bad' {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(body)
+  } catch {
+    return 'bad'
+  }
+  if (!isRecord(parsed) || !Array.isArray(parsed.counts)) return 'bad'
+  const items = parsed.counts
+  if (items.length < 1 || items.length > MAX_ITEMS) return 'bad'
+
+  const rows: SiteRow[] = []
+  let rejected = 0
+  for (const item of items) {
+    const row = toRow(item, nowMs)
+    if (row) rows.push(row)
+    else rejected += 1
+  }
+  return { rows, rejected }
+}
+
+export function siteStore(db: D1BatchLike): SiteStore {
+  return {
+    async add(rows, nowMs) {
+      const groups = new Map<string, SiteRow>()
+      for (const r of rows) {
+        const key = [r.day, r.event, r.book, r.dim].join('|')
+        const g = groups.get(key)
+        if (g) g.n += r.n
+        else groups.set(key, { ...r })
+      }
+      if (groups.size === 0) return
+      const stmts = [...groups.values()].map((g) =>
+        db.prepare(UPSERT_SQL).bind(g.day, g.event, g.book, g.dim, g.n, nowMs),
+      )
+      await db.batch(stmts)
+    },
+    async prune(nowMs) {
+      const cutoff = shiftDay(vnToday(nowMs), -RETAIN_DAYS)
+      const result = (await db.prepare(PRUNE_SQL).bind(cutoff).run()) as
+        | { meta?: { changes?: number } }
+        | undefined
+      return result?.meta?.changes ?? 0
+    },
+  }
+}
