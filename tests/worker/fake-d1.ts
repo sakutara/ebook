@@ -37,6 +37,33 @@ interface Bound {
 const LISTEN_UPSERT_PREFIX = 'INSERT INTO listen_stats '
 const SITE_UPSERT_PREFIX = 'INSERT INTO site_stats '
 const SITE_PRUNE_SQL = 'DELETE FROM site_stats WHERE day < ?1'
+const SITE_DAYS_SQL =
+  'SELECT day, event, dim, SUM(n) AS n FROM site_stats WHERE day BETWEEN ?1 AND ?2 GROUP BY day, event, dim'
+const SITE_BOOKS_SQL =
+  "SELECT book_id, event, dim, SUM(n) AS n FROM site_stats WHERE day BETWEEN ?1 AND ?2 AND book_id <> '' " +
+  'GROUP BY book_id, event, dim'
+const SITE_COHORTS_SQL =
+  "SELECT day, dim, SUM(n) AS n FROM site_stats WHERE day BETWEEN ?1 AND ?2 AND event = 'user.week' " +
+  'GROUP BY day, dim'
+const SITE_FIRST_SQL = 'SELECT MIN(day) AS day FROM site_stats'
+
+/** Sums `n` over the rows that share the given columns; output rows carry those columns and `n`. */
+function groupSum(
+  rows: SiteRecord[],
+  keep: (r: SiteRecord) => Record<string, string>,
+  filter: (r: SiteRecord) => boolean = () => true,
+): Record<string, unknown>[] {
+  const groups = new Map<string, Record<string, unknown>>()
+  for (const r of rows) {
+    if (!filter(r)) continue
+    const cols = keep(r)
+    const key = Object.values(cols).join('|')
+    const g = groups.get(key)
+    if (g) g.n = (g.n as number) + r.n
+    else groups.set(key, { ...cols, n: r.n })
+  }
+  return [...groups.values()]
+}
 const LISTEN_RANGE_SQL =
   'SELECT day, book_id, engine, music, jingle, sessions, minutes FROM listen_stats ' +
   'WHERE day BETWEEN ?1 AND ?2 ORDER BY day, book_id'
@@ -44,7 +71,8 @@ const LISTEN_RANGE_SQL =
 /**
  * In-memory stand-in for the D1 binding. Understands only the statements the Worker uses:
  * the read-counter upsert and read on `read_counts`, the listen_stats upsert and range read, and
- * the site_stats upsert and prune delete.
+ * the site_stats upsert, the four admin read SELECTs and the prune delete. Batch results are
+ * `{ results }` objects, as D1 returns them.
  * Any other SQL throws, so a typo fails the tests loudly. `batch()` runs its statements in order
  * and, like D1, rolls every change back when one of them throws.
  */
@@ -74,8 +102,8 @@ export class FakeD1 implements D1Like {
     const listenBefore = new Map([...this.listenRows].map(([k, v]) => [k, { ...v }] as const))
     const siteBefore = new Map([...this.siteRows].map(([k, v]) => [k, { ...v }] as const))
     try {
-      const out: unknown[] = []
-      for (const stmt of stmts as Bound[]) out.push(this.exec(stmt.sql, stmt.values))
+      const out: { results: unknown[] }[] = []
+      for (const stmt of stmts as Bound[]) out.push({ results: this.exec(stmt.sql, stmt.values) })
       return out
     } catch (err) {
       this.rows.clear()
@@ -199,6 +227,39 @@ export class FakeD1 implements D1Like {
       }
       this.changes = 1
       return []
+    }
+
+    if (text === SITE_DAYS_SQL) {
+      const [from, to] = values as [string, string]
+      const inRange = (r: SiteRecord) => r.day >= from && r.day <= to
+      return groupSum(
+        [...this.siteRows.values()],
+        (r) => ({ day: r.day, event: r.event, dim: r.dim }),
+        inRange,
+      )
+    }
+
+    if (text === SITE_BOOKS_SQL) {
+      const [from, to] = values as [string, string]
+      const inRange = (r: SiteRecord) => r.day >= from && r.day <= to && r.book_id !== ''
+      return groupSum(
+        [...this.siteRows.values()],
+        (r) => ({ book_id: r.book_id, event: r.event, dim: r.dim }),
+        inRange,
+      )
+    }
+
+    if (text === SITE_COHORTS_SQL) {
+      const [from, to] = values as [string, string]
+      const inRange = (r: SiteRecord) =>
+        r.day >= from && r.day <= to && r.event === 'user.week'
+      return groupSum([...this.siteRows.values()], (r) => ({ day: r.day, dim: r.dim }), inRange)
+    }
+
+    if (text === SITE_FIRST_SQL) {
+      const days = [...this.siteRows.values()].map((r) => r.day)
+      const min = days.length === 0 ? null : days.reduce((a, b) => (b < a ? b : a))
+      return [{ day: min }]
     }
 
     if (text === SITE_PRUNE_SQL) {
