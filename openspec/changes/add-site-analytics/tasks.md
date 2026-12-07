@@ -84,7 +84,7 @@ Waves (suggested; the TL loop is the authority):
   - Depends: 2.2 (2.1 merged)
   - UI: —
   - Done when: `count()` adds n per key in one rw tx, writes `stats.user` in the same tx when given, keeps ≤ 2 000 rows (oldest days dropped), drops rows older than VN today − 2; never touches `outbox`/`syncStatus`
-- [ ] 2.5 Queue: flush (send, subtract, errors, backoff, lock)
+- [x] 2.5 Queue: flush (send, subtract, errors, backoff, lock)
   - Scenarios: site-analytics.queue.subtract, site-analytics.queue.keep-on-error, site-analytics.queue.drop-on-400, site-analytics.queue.one-tab
   - Files: src/stats/site-queue.ts, tests/unit/site-queue-flush.test.ts
   - Test: `npx vitest run tests/unit/site-queue-count.test.ts tests/unit/site-queue-flush.test.ts`
