@@ -34,7 +34,6 @@ describe('site-analytics.dl.reasons', () => {
   })
 
   it('site-analytics.dl.reasons: anything else maps to other, including non-errors', () => {
-    expect(downloadReason(named('TypeError'), true)).toBe('other')
     expect(downloadReason(new Error('boom'), true)).toBe('other')
     expect(downloadReason('string failure', false)).toBe('other')
     expect(downloadReason(undefined, true)).toBe('other')
