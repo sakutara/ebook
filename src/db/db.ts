@@ -40,6 +40,12 @@ export interface AudioTrack {
   id: string; kind: 'music' | 'jingle'; name: string; blob: Blob; size: number; createdAt: number
 }
 
+/** Pre-aggregated site count waiting to be sent (design.md, `SiteCount`; `event` is a `SiteEvent` string). */
+export interface SiteCountRow { day: string; event: string; book: string; dim: string; n: number }
+
+/** One row per `(day, event, book, dim)`; `key` is `${day}|${event}|${book}|${dim}`. */
+export type SiteQueueRow = SiteCountRow & { key: string }
+
 export class AppDB extends Dexie {
   settings!: EntityTable<Setting, 'key'>
   outbox!: EntityTable<OutboxOp, 'id'>
@@ -48,6 +54,7 @@ export class AppDB extends Dexie {
   progress!: EntityTable<Progress, 'id'>
   storyRequests!: EntityTable<StoryRequest, 'id'>
   audioTracks!: EntityTable<AudioTrack, 'id'>
+  siteQueue!: EntityTable<SiteQueueRow, 'key'>
 
   constructor(name = 'ebook') {
     super(name)
@@ -140,6 +147,18 @@ export class AppDB extends Dexie {
       storyRequests: 'id, &key, createdAt',
       audioTracks: 'id, kind, createdAt',
       listenQueue: '++seq, day',
+    })
+    this.version(8).stores({
+      settings: 'key',
+      outbox: 'id, createdAt',
+      books: 'id, normTitle, inDrive, lastSeenAt',
+      bookFiles: 'bookId, cachedAt, lastOpenedAt',
+      covers: null,
+      progress: 'id, bookId, normTitle, updatedAt',
+      storyRequests: 'id, &key, createdAt',
+      audioTracks: 'id, kind, createdAt',
+      listenQueue: '++seq, day',
+      siteQueue: 'key, day',
     })
   }
 }

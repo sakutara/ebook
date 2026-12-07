@@ -93,7 +93,7 @@ describe('db.v7', () => {
     opened.push(db)
     await db.open()
 
-    expect(db.verno).toBe(7)
+    expect(db.verno).toBe(8)
     expect(db.tables.map((t) => t.name)).toContain('listenQueue')
     expect(await db.settings.get('theme')).toMatchObject({ value: 'dark' })
     expect(await db.books.get('b1')).toMatchObject({ title: 'Truyện', inDrive: 1 })
