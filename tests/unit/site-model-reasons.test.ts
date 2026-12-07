@@ -70,3 +70,10 @@ describe('site-analytics.open.corrupt / site-analytics.open.offline', () => {
     expect(openReason('other', named('CacheError', 'offline'))).toBe('other')
   })
 })
+
+describe('site-analytics.dl.reasons: raw TypeError (fetch/CORS failure)', () => {
+  it('is network when online and offline when not', () => {
+    expect(downloadReason(new TypeError('Failed to fetch'), true)).toBe('network')
+    expect(downloadReason(new TypeError('Failed to fetch'), false)).toBe('offline')
+  })
+})

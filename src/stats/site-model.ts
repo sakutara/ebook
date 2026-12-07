@@ -81,6 +81,7 @@ export function downloadReason(e: unknown, online: boolean): DlReason {
   if (!x) return 'other'
   if (x.name === 'AbortError') return 'cancelled'
   if (x.name === 'QuotaExceededError') return 'quota'
+  if (x.name === 'TypeError') return online ? 'network' : 'offline' // fetch/CORS failure
   if (x.name === 'SourceError') {
     if (x.kind === 'network') return online ? 'network' : 'offline'
     if (x.kind !== undefined && SOURCE_REASONS.has(x.kind)) return x.kind as DlReason
