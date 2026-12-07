@@ -26,7 +26,7 @@ Waves (suggested; the TL loop is the authority):
   - Depends: —
   - UI: —
   - Done when: `parseTally`, `siteStore.add/prune`, `vnToday`, `RETAIN_DAYS` pass; fake D1 supports the site_stats upsert and delete; listen/counter tests still green
-- [ ] 1.2 POST /tally route
+- [x] 1.2 POST /tally route
   - Scenarios: worker.tally.ok, worker.tally.limits, worker.tally.cors, worker.tally.unbound
   - Files: worker/src/handler.ts, tests/worker/tally-route.test.ts
   - Test: `npx vitest run tests/worker && npm run worker:typecheck`
@@ -63,7 +63,7 @@ Waves (suggested; the TL loop is the authority):
   - Depends: —
   - UI: —
   - Done when: only a new `version(8)` block (v7 stores repeated + `siteQueue: 'key, day'`, no upgrade); v7 data survives opening at v8; old blocks untouched
-- [ ] 2.2 Model: days, weeks, queue key, user flags
+- [x] 2.2 Model: days, weeks, queue key, user flags
   - Scenarios: site-analytics.day.boundary, site-analytics.day.iso-week, site-analytics.users.same-day, site-analytics.users.new-then-returning, site-analytics.users.cohort, site-analytics.users.cleared
   - Files: src/stats/site-model.ts, tests/unit/site-model.test.ts
   - Test: `npx vitest run tests/unit/site-model.test.ts`
