@@ -19,7 +19,7 @@ Waves (suggested; the TL loop is the authority):
 - G: 7.1, 7.2
 
 ## 1. Worker (F)
-- [ ] 1.1 Ingest parser, store, prune, migration 0003, fake D1
+- [x] 1.1 Ingest parser, store, prune, migration 0003, fake D1
   - Scenarios: worker.tally.validation, worker.tally.day-window, worker.tally.no-ident, worker.prune.cutoff
   - Files: worker/src/tally.ts, worker/migrations/0003_site_stats.sql, tests/worker/fake-d1.ts, tests/worker/tally.test.ts
   - Test: `npx vitest run tests/worker/tally.test.ts tests/worker/listens.test.ts tests/worker/counter.test.ts`
@@ -56,7 +56,7 @@ Waves (suggested; the TL loop is the authority):
   - Done when: `scheduled` calls `ctx.waitUntil(prune)`; unbound `COUNTS` is a no-op; `[triggers] crons = ["10 20 * * *"]`; index.ts stays the only Cloudflare-globals file (handler stays pure)
 
 ## 2. App model, Dexie, queue (A, B, E)
-- [ ] 2.1 Dexie v8 `siteQueue`
+- [x] 2.1 Dexie v8 `siteQueue`
   - Scenarios: site-analytics.queue.aggregate (table only)
   - Files: src/db/db.ts, tests/unit/site-db-v8.test.ts
   - Test: `npx vitest run tests/unit/site-db-v8.test.ts tests/unit/listen-db-v7.test.ts tests/unit/db.v5.test.ts`
