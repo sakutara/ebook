@@ -64,3 +64,38 @@ export function userTouch(
 
   return { state: { first, day: today, week, month }, counts }
 }
+
+/** Name / kind of an unknown thrown value; detected structurally to avoid importing the error classes. */
+function errOf(e: unknown): { name: string; kind: string | undefined } | null {
+  if (typeof e !== 'object' || e === null) return null
+  const name = (e as { name?: unknown }).name
+  const kind = (e as { kind?: unknown }).kind
+  return typeof name === 'string' ? { name, kind: typeof kind === 'string' ? kind : undefined } : null
+}
+
+const SOURCE_REASONS: ReadonlySet<string> = new Set(['not-found', 'server', 'http', 'invalid'])
+
+/** Reason for a failed user-started download (design.md, "Reasons (download)"). */
+export function downloadReason(e: unknown, online: boolean): DlReason {
+  const x = errOf(e)
+  if (!x) return 'other'
+  if (x.name === 'AbortError') return 'cancelled'
+  if (x.name === 'QuotaExceededError') return 'quota'
+  if (x.name === 'TypeError') return online ? 'network' : 'offline' // fetch/CORS failure
+  if (x.name === 'SourceError') {
+    if (x.kind === 'network') return online ? 'network' : 'offline'
+    if (x.kind !== undefined && SOURCE_REASONS.has(x.kind)) return x.kind as DlReason
+  }
+  return 'other'
+}
+
+/** Reason for a failed open (design.md, "Reasons (open)"). `stage` is where the open failed. */
+export function openReason(stage: 'get' | 'parse' | 'other', e: unknown): OpenReason {
+  if (stage === 'parse') return 'corrupt'
+  if (stage === 'other') return 'other'
+  const x = errOf(e)
+  if (!x || x.name !== 'CacheError') return 'other'
+  if (x.kind === 'offline') return 'offline'
+  if (x.kind === 'not-found') return 'not-found'
+  return 'download'
+}
