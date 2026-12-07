@@ -62,9 +62,35 @@ export interface SiteRow {
   n: number
 }
 
+/** A resolved admin range: what `siteStore.read` needs, from `resolveSiteRange`. */
+export interface SiteRange {
+  from: string
+  to: string
+  prevFrom: string
+  /** Last day a cohort row may have: the earlier of Vietnam today and `to` + 63 days. */
+  cohortTo: string
+  /** The previous period of the same span, or null when prevFrom is before retainedFrom. */
+  prev: { from: string; to: string } | null
+  retainedFrom: string
+}
+
+/** Body of `GET /admin/site-stats` (design.md, Contracts F). */
+export interface SiteStatsBody {
+  from: string
+  to: string
+  retainedFrom: string
+  firstDay: string | null
+  prev: { from: string; to: string } | null
+  days: { day: string; event: string; dim: string; n: number }[]
+  books: { book: string; event: string; dim: string; n: number }[]
+  cohorts: { day: string; cohort: string; n: number }[]
+}
+
 export interface SiteStore {
   /** Adds rows into site_stats; rows with the same key are summed in one D1 batch. */
   add(rows: SiteRow[], nowMs: number): Promise<void>
+  /** The admin query: four SELECTs in one D1 batch. */
+  read(range: SiteRange): Promise<SiteStatsBody>
   /** Deletes rows with day before the retention cutoff. Resolves to the number of rows deleted. */
   prune(nowMs: number): Promise<number>
 }
@@ -74,6 +100,65 @@ const UPSERT_SQL =
   'ON CONFLICT(day, event, book_id, dim) DO UPDATE SET ' +
   'n = n + excluded.n, updated_at = excluded.updated_at'
 const PRUNE_SQL = 'DELETE FROM site_stats WHERE day < ?1'
+const DAYS_SQL =
+  'SELECT day, event, dim, SUM(n) AS n FROM site_stats WHERE day BETWEEN ?1 AND ?2 ' +
+  'GROUP BY day, event, dim'
+const BOOKS_SQL =
+  "SELECT book_id, event, dim, SUM(n) AS n FROM site_stats WHERE day BETWEEN ?1 AND ?2 AND book_id <> '' " +
+  'GROUP BY book_id, event, dim'
+const COHORTS_SQL =
+  "SELECT day, dim, SUM(n) AS n FROM site_stats WHERE day BETWEEN ?1 AND ?2 AND event = 'user.week' " +
+  'GROUP BY day, dim'
+const FIRST_SQL = 'SELECT MIN(day) AS day FROM site_stats'
+/** Longest accepted admin range, in days (inclusive). */
+const MAX_SPAN = 366
+/** Cohort rows reach this many days past `to` (nine weeks of retention after the range). */
+const COHORT_REACH_DAYS = 63
+
+/** True for a real calendar date written YYYY-MM-DD. */
+function isCalendarDay(day: string): boolean {
+  if (!DAY_RE.test(day)) return false
+  const t = Date.parse(`${day}T00:00:00Z`)
+  return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === day
+}
+
+/** Whole days from `a` to `b` (b - a). */
+function dayDiff(a: string, b: string): number {
+  return Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / DAY_MS)
+}
+
+/** Monday-first week start of a YYYY-MM-DD date. */
+function mondayOf(day: string): string {
+  const mondayBased = (new Date(Date.parse(`${day}T00:00:00Z`)).getUTCDay() + 6) % 7
+  return shiftDay(day, -mondayBased)
+}
+
+/**
+ * Resolves the admin query `from`/`to` against the Vietnam clock. Defaults: to = today, from = to - 29.
+ * `from` is clamped to retainedFrom (today - 365). 'bad' for a malformed date, from > to, to before
+ * retainedFrom, or a span over 366 days (the span is measured after the clamp).
+ */
+export function resolveSiteRange(
+  query: { from?: string; to?: string },
+  nowMs: number,
+): SiteRange | 'bad' {
+  const today = vnToday(nowMs)
+  const retainedFrom = shiftDay(today, -RETAIN_DAYS)
+  const to = query.to ?? today
+  if (!isCalendarDay(to)) return 'bad'
+  if (query.from !== undefined && !isCalendarDay(query.from)) return 'bad'
+  const requestedFrom = query.from ?? shiftDay(to, -29)
+  if (to < retainedFrom || requestedFrom > to) return 'bad'
+  const from = requestedFrom < retainedFrom ? retainedFrom : requestedFrom
+  const span = dayDiff(from, to) + 1
+  if (span > MAX_SPAN) return 'bad'
+  const prevFrom = shiftDay(from, -span)
+  const prev =
+    prevFrom >= retainedFrom ? { from: prevFrom, to: shiftDay(from, -1) } : null
+  const reach = shiftDay(to, COHORT_REACH_DAYS)
+  const cohortTo = reach < today ? reach : today
+  return { from, to, prevFrom, cohortTo, prev, retainedFrom }
+}
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -101,9 +186,7 @@ export function vnToday(nowMs: number): string {
 
 /** True when `day` is a real calendar date within the accepted window around the Vietnam date. */
 function inDayWindow(day: string, nowMs: number): boolean {
-  if (!DAY_RE.test(day)) return false
-  const t = Date.parse(`${day}T00:00:00Z`)
-  if (Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== day) return false
+  if (!isCalendarDay(day)) return false
   const today = vnToday(nowMs)
   const first = shiftDay(today, -DAY_WINDOW)
   const last = shiftDay(today, DAY_WINDOW)
@@ -186,6 +269,40 @@ export function siteStore(db: D1BatchLike): SiteStore {
         db.prepare(UPSERT_SQL).bind(g.day, g.event, g.book, g.dim, g.n, nowMs),
       )
       await db.batch(stmts)
+    },
+    async read(range) {
+      const cohortFrom = mondayOf(range.from)
+      const results = (await db.batch([
+        db.prepare(DAYS_SQL).bind(range.prev?.from ?? range.from, range.to),
+        db.prepare(BOOKS_SQL).bind(range.from, range.to),
+        db.prepare(COHORTS_SQL).bind(cohortFrom, range.cohortTo),
+        db.prepare(FIRST_SQL).bind(),
+      ])) as { results: Record<string, unknown>[] }[]
+      const [days, books, cohorts, first] = results.map((r) => r.results)
+      return {
+        from: range.from,
+        to: range.to,
+        retainedFrom: range.retainedFrom,
+        firstDay: (first?.[0]?.day as string | null | undefined) ?? null,
+        prev: range.prev,
+        days: (days ?? []).map((r) => ({
+          day: r.day as string,
+          event: r.event as string,
+          dim: r.dim as string,
+          n: Number(r.n),
+        })),
+        books: (books ?? []).map((r) => ({
+          book: r.book_id as string,
+          event: r.event as string,
+          dim: r.dim as string,
+          n: Number(r.n),
+        })),
+        cohorts: (cohorts ?? []).map((r) => ({
+          day: r.day as string,
+          cohort: r.dim as string,
+          n: Number(r.n),
+        })),
+      }
     },
     async prune(nowMs) {
       const cutoff = shiftDay(vnToday(nowMs), -RETAIN_DAYS)
