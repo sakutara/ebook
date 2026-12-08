@@ -39,7 +39,7 @@ Waves (suggested; the TL loop is the authority)
   - Done when: `SiteStatsBody` gains `hours` (weekday 0=Sunday via strftime, hour, n over [from,to]), `terms` (search.zero dim ≠ '', top 100 by n desc then term asc), `listens` (SUM sessions by book from listen_stats over [from,to]); P1 `days` excludes `pv.hour` and sums `search.zero` with dim ''; all in the same `db.batch`; fake D1 supports the new SELECTs; the P1 MAU window (days lower bound = month of `to`) and `books`/`cohorts` unchanged; P1 read tests green
 
 ## 2. App model
-- [ ] 2.1 Model: hour, version regex, term guard
+- [x] 2.1 Model: hour, version regex, term guard
   - Scenarios: site-analytics.p2.hour, site-analytics.p2.hour-midnight, site-analytics.p2.guard-drop, site-analytics.p2.guard-keep, site-analytics.p2.guard-length
   - Files: src/stats/site-model.ts, tests/unit/site-model-p2.test.ts
   - Test: `npx vitest run tests/unit/site-model.test.ts tests/unit/site-model-p2.test.ts tests/unit/site-model-reasons.test.ts`
