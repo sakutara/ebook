@@ -107,7 +107,7 @@ Waves (suggested; the TL loop is the authority):
   - Depends: 2.6 (2.3 merged)
   - UI: —
   - Done when: `setSiteStats`/`siteStats()` no-op default, `createSiteStats(q, now)` per contract; `pageView` calls `touch` first; in-memory lastDay avoids repeat reads; `appError` capped at 20 per load; non-slug books ignored; every method fire-and-forget and exception-safe
-- [ ] 3.2 `main.tsx` wiring
+- [x] 3.2 `main.tsx` wiring
   - Scenarios: site-analytics.pv.flow, site-analytics.pv.shared-link, site-analytics.app-error.cap
   - Files: src/main.tsx, tests/unit/site-main-wiring.test.tsx
   - Test: `npx vitest run tests/unit/site-main-wiring.test.tsx tests/unit/app.test.tsx`
