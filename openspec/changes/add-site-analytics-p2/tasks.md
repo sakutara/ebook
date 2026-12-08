@@ -122,7 +122,7 @@ Waves (suggested; the TL loop is the authority)
   - Depends: 5.1
   - UI: —
   - Done when: `device` (standaloneShare, offlineShare = pv.offline ÷ pv, versions top 5 + "khác", null shares on zero denominators), `search` (searches, zero, zeroRate, terms top 50 with count ≥ 2 by default plus the full list for the "hiện cả từ chỉ có 1 lượt" toggle), `inbox` totals, and `series` entries gain requests/reports/searches/zero; P1 fields unchanged
-- [ ] 5.3 Combined books summary
+- [x] 5.3 Combined books summary
   - Scenarios: site-analytics.p2.books, site-analytics.p2.books-sort
   - Files: deployer/src/site-summary.ts, tests/deployer/site-summary-books.test.ts
   - Test: `npx vitest run tests/deployer/site-summary.test.ts tests/deployer/site-summary-p2.test.ts tests/deployer/site-summary-books.test.ts`
