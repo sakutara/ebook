@@ -1,4 +1,5 @@
 import type { SiteStatsBody } from './types'
+import { isoWeek, monthOf } from '../../src/stats/site-model'
 
 /** A top-books row: `n` is the event count for that book over the range. */
 export interface TopRow {
@@ -23,8 +24,7 @@ export interface SiteTotals {
 export type FailGroup = 'Mất mạng' | 'Máy chủ' | 'Huỷ' | 'Hết bộ nhớ' | 'Khác'
 
 /**
- * Pure summary of `GET /admin/site-stats` (design contract G). `users` and `cohorts` are
- * added by task 6.3 in this same file.
+ * Pure summary of `GET /admin/site-stats` (design contract G).
  */
 export interface SiteSummary {
   totals: SiteTotals
@@ -41,7 +41,26 @@ export interface SiteSummary {
   topOpen: TopRow[]
   /** Top 10 by download-start count desc, ties by slug asc. */
   topDownload: TopRow[]
+  /**
+   * DAU = user.active on `to`; WAU = Σ user.week over the ISO week containing `to`; MAU = Σ
+   * user.month over the calendar month containing `to` (both partial if current).
+   * newShare = New(to) / DAU(to), null when DAU is 0 (a fraction, 0..1).
+   */
+  users: {
+    dau: number
+    wau: number
+    mau: number
+    newShare: number | null
+    daily: { day: string; new: number; returning: number }[]
+  }
+  /** Cohorts with size > 0, newest first. ret[k] = Retention(C, k) as a fraction, null when "—". */
+  cohorts: { week: string; size: number; ret: Record<1 | 2 | 4 | 8, number | null> }[]
 }
+
+const DAY_MS = 86_400_000
+/** Cohort rows cover days up to min(VN today, to + 63) (design.md, Contracts F). */
+const COHORT_SPAN_DAYS = 63
+const RETENTION_WEEKS = [1, 2, 4, 8] as const
 
 const TOP_N = 10
 
@@ -67,10 +86,19 @@ const OPEN_GROUP: Record<string, FailGroup> = {
 
 const GROUPS: FailGroup[] = ['Mất mạng', 'Máy chủ', 'Huỷ', 'Hết bộ nhớ', 'Khác']
 
+function addDays(day: string, n: number): string {
+  return new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10)
+}
+
 function nextDay(day: string): string {
-  const d = new Date(`${day}T00:00:00Z`)
-  d.setUTCDate(d.getUTCDate() + 1)
-  return d.toISOString().slice(0, 10)
+  return addDays(day, 1)
+}
+
+/** Monday (YYYY-MM-DD) of an ISO week key 'YYYY-Www'. */
+function weekMonday(week: string): string {
+  const jan4 = `${week.slice(0, 4)}-01-04`
+  const dow = (new Date(`${jan4}T00:00:00Z`).getUTCDay() + 6) % 7 // Mon = 0 … Sun = 6
+  return addDays(jan4, -dow + (Number(week.slice(6)) - 1) * 7)
 }
 
 function totalsFor(rows: SiteStatsBody['days'], from: string, to: string): SiteTotals {
@@ -98,7 +126,62 @@ function topN(entries: Map<string, number>, titles: Map<string, string>): TopRow
     .map(([book, n]) => ({ book, title: titles.get(book) ?? null, n }))
 }
 
-export function summarizeSite(body: SiteStatsBody, titles: Map<string, string>, _today: string): SiteSummary {
+function usersFor(body: SiteStatsBody, from: string, to: string): SiteSummary['users'] {
+  const active = new Map<string, number>()
+  const fresh = new Map<string, number>()
+  let mau = 0
+  const monthOfTo = monthOf(to)
+  for (const r of body.days) {
+    if (r.event === 'user.active') active.set(r.day, (active.get(r.day) ?? 0) + r.n)
+    else if (r.event === 'user.new') fresh.set(r.day, (fresh.get(r.day) ?? 0) + r.n)
+    else if (r.event === 'user.month' && monthOf(r.day) === monthOfTo) mau += r.n
+  }
+  const toWeek = isoWeek(to)
+  let wau = 0
+  for (const r of body.cohorts) if (isoWeek(r.day) === toWeek) wau += r.n
+
+  const dau = active.get(to) ?? 0
+  const newToday = fresh.get(to) ?? 0
+  const daily: SiteSummary['users']['daily'] = []
+  for (let d = from; d <= to; d = nextDay(d)) {
+    const a = active.get(d) ?? 0
+    const n = fresh.get(d) ?? 0
+    daily.push({ day: d, new: n, returning: Math.max(0, a - n) })
+  }
+  return { dau, wau, mau, newShare: dau === 0 ? null : newToday / dau, daily }
+}
+
+function cohortsFor(body: SiteStatsBody, to: string, today: string): SiteSummary['cohorts'] {
+  // cohort → (ISO week of day → user.week count). Only rows of the cohort's own week give size.
+  const perCohort = new Map<string, Map<string, number>>()
+  for (const r of body.cohorts) {
+    const weeks = perCohort.get(r.cohort) ?? new Map<string, number>()
+    const w = isoWeek(r.day)
+    weeks.set(w, (weeks.get(w) ?? 0) + r.n)
+    perCohort.set(r.cohort, weeks)
+  }
+  // Rows reach min(today, to + COHORT_SPAN_DAYS); a week past that end is not in the data.
+  const rowsEnd = addDays(to, COHORT_SPAN_DAYS)
+  const out: SiteSummary['cohorts'] = []
+  for (const [week, weeks] of perCohort) {
+    const size = weeks.get(week) ?? 0
+    if (size <= 0) continue
+    const monday = weekMonday(week)
+    const ret = {} as Record<1 | 2 | 4 | 8, number | null>
+    for (const k of RETENTION_WEEKS) {
+      const target = addDays(monday, 7 * k)
+      const targetWeek = isoWeek(target)
+      const sunday = addDays(target, 6)
+      // Week C+k has ended when its Sunday is before today (VN) and its rows are returned.
+      const ended = sunday < today && sunday <= rowsEnd
+      ret[k] = ended ? (weeks.get(targetWeek) ?? 0) / size : null
+    }
+    out.push({ week, size, ret })
+  }
+  return out.sort((a, b) => (a.week < b.week ? 1 : a.week > b.week ? -1 : 0))
+}
+
+export function summarizeSite(body: SiteStatsBody, titles: Map<string, string>, today: string): SiteSummary {
   const { from, to } = body
   const totals = totalsFor(body.days, from, to)
   const prevTotals = body.prev === null ? null : totalsFor(body.days, body.prev.from, body.prev.to)
@@ -150,5 +233,7 @@ export function summarizeSite(body: SiteStatsBody, titles: Map<string, string>, 
     topFailing,
     topOpen: topN(opens, titles),
     topDownload: topN(downloads, titles),
+    users: usersFor(body, from, to),
+    cohorts: cohortsFor(body, to, today),
   }
 }
