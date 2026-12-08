@@ -99,7 +99,7 @@ Waves (suggested; the TL loop is the authority)
   - Depends: 3.2 (4.1, 4.3 merged)
   - UI: —
   - Done when: a tap-opened sheet calls `bookViewed(slug)`; one watcher per page; `query` changes call `change`, blur and result open call `flush`; `onSettled` calls `searched(raw, countQueryMatches(catalog, raw) === 0)` only when the catalog has loaded and is non-empty; filters never affect the zero decision; no visible UI change
-- [ ] 4.5 Request and report counts
+- [x] 4.5 Request and report counts
   - Scenarios: site-analytics.p2.request, site-analytics.p2.report
   - Files: src/ui/request/RequestPage.tsx, src/ui/report/ReportDialog.tsx, tests/unit/site-request-report.test.tsx
   - Test: `npx vitest run tests/unit/site-request-report.test.tsx tests/unit/request-page.test.tsx tests/unit/report-dialog.test.tsx`
