@@ -77,6 +77,22 @@ export function authorOptions(books: Book[], cachedIds: Set<string>): Option[] {
     .sort((x, y) => y.count - x.count || (x.value < y.value ? -1 : x.value > y.value ? 1 : 0))
 }
 
+/** The one query matcher: normTitle + normAuthor against the query tokens (empty query matches all). */
+export function bookMatchesQuery(book: Pick<Book, 'normTitle' | 'normAuthor'>, query: string): boolean {
+  return matchesQuery(`${book.normTitle} ${book.normAuthor}`, query)
+}
+
+/**
+ * Number of catalog books (inDrive === 1; local-only copies are not counted) matching the query text only.
+ * Ignores genre, author and saved filters.
+ */
+export function countQueryMatches(
+  books: Pick<Book, 'normTitle' | 'normAuthor' | 'inDrive'>[],
+  query: string,
+): number {
+  return books.filter((b) => b.inDrive === 1 && bookMatchesQuery(b, query)).length
+}
+
 /**
  * Builds the library cards. A book is visible when it is still in Drive or has a cached file.
  * Sorted newest first by default, or by normTitle. Search runs over normTitle + normAuthor; genre and author filter values
@@ -116,7 +132,7 @@ export function buildCards(
     .filter((c) => !filters.saved || c.cached)
     .filter((c) => genre === '' || c.book.genres.some((g) => genreKey(g) === genre))
     .filter((c) => author === '' || c.book.normAuthor === author)
-    .filter((c) => matchesQuery(`${c.book.normTitle} ${c.book.normAuthor}`, filters.q))
+    .filter((c) => bookMatchesQuery(c.book, filters.q))
     .sort((a, b) => compareCards(a, b, filters.sort ?? 'newest', counts?.rank))
 }
 
