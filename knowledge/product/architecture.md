@@ -38,7 +38,7 @@ generated: { by: claude-opus-5-5, at: 2026-12-01T08:30:00+07:00 }
 # Worker API (`worker/src/handler.ts`)
 
 - Public, CORS `*`, GET/HEAD/OPTIONS: `catalog.json`, `books/**`. EPUB supports Range (206) and `?download=1` (attachment name). GET with `?v=`, no Range, no `download=1` is stored in the edge cache — the Worker still runs on a cache hit.
-- Public D1 routes: `GET /counts.json` (read counts), `POST /listens` (anonymous listen-session batches, `worker/src/listens.ts`), `POST /tally` (pre-aggregated site counts, `worker/src/tally.ts`).
+- Public D1 routes: `GET /counts.json` (read counts), `POST /listens` (anonymous listen-session batches, `worker/src/listens.ts`), `POST /tally` (pre-aggregated site counts incl. phase-2 events and guarded zero-result terms, `worker/src/tally.ts`, [0014](/decisions/0014-zero-result-search-terms.md)).
 - Admin `/admin/**` (bearer `ADMIN_TOKEN`, origins `ADMIN_ORIGINS`): `GET /admin/list`, `PUT`/`DELETE /admin/<key>`, `GET /admin/listen-stats?from=&to=`, `GET /admin/site-stats?from=&to=` — used by `deployer/src/admin-client.ts`. Full table: [R2 source](/domain/r2-source.md).
 
 # Key flows
@@ -47,13 +47,13 @@ generated: { by: claude-opus-5-5, at: 2026-12-01T08:30:00+07:00 }
 2. Đọc/Tải → EPUB GET `books/<id>/<name>?v=<md5>` → `bookFiles` → reader; progress saved locally via outbox.
 3. Publish (owner) → deployer parses EPUB, uploads via admin API, rewrites `catalog.json` ([playbook](/playbooks/publish-books.md)).
 4. Listen (TTS) → `useListen` → listen recorder → Dexie `listenQueue` → `POST /listens` → D1 `listen_stats` → deployer Thống kê via `GET /admin/listen-stats` ([Listen stats](/domain/listen-stats.md)).
-5. Site analytics → `siteStats()` (route effect in `main.tsx`, `DonateBanner.tsx`, `LibraryPage.tsx`, `book-cache.ts`, `ReaderPage.tsx`) → Dexie `siteQueue` → `POST /tally` → D1 `site_stats` → deployer Thống kê (Tổng quan / Người dùng / Nghe) via `GET /admin/site-stats`. Cloudflare Web Analytics beacon injected at build when `VITE_CF_BEACON_TOKEN` is set (`vite.config.ts`).
+5. Site analytics → `siteStats()` (route effect in `main.tsx`, `DonateBanner.tsx`, `LibraryPage.tsx`, `book-cache.ts`, `ReaderPage.tsx`) → Dexie `siteQueue` → `POST /tally` → D1 `site_stats` → deployer Thống kê (Tổng quan with users, time, device, search, combined books, CSV / Nghe) via `GET /admin/site-stats` (adds `hours`, `terms`, `listens`). Cloudflare Web Analytics beacon injected at build when `VITE_CF_BEACON_TOKEN` is set (`vite.config.ts`).
 6. Release → commit on `main`; `.githooks/pre-commit` builds into `docs/`; push. Worker: `npm run worker:deploy` ([playbook](/playbooks/deploy-r2-worker.md)).
 
 # Tests (2026-12-08)
 
-- Vitest: 1296 tests in 115 files pass (`npm test`, run at add-site-analytics archive) (`tests/unit`, `tests/deployer`, `tests/worker`); `tsc -b` and `worker:typecheck` clean.
-- Playwright: 247 passed over 2 projects in `tests/e2e/` (`playwright.config.ts`, TL report at add-site-analytics merge, 2026-12-08); any failure gates merges.
+- Vitest: 1624 tests in 137 files pass (`npm test`, run at add-site-analytics-p2 archive, 2026-12-08) (`tests/unit`, `tests/deployer`, `tests/worker`); `tsc -b` and `worker:typecheck` clean.
+- Playwright: 271 passed over 2 projects in `tests/e2e/` (`playwright.config.ts`, TL report at add-site-analytics-p2 merge, 2026-12-08); `report-library.spec.ts:139` (mobile) is flaky; any failure gates merges.
 
 # Known debt
 
@@ -65,9 +65,10 @@ generated: { by: claude-opus-5-5, at: 2026-12-01T08:30:00+07:00 }
 - `src/changelog.ts`: the 1.0.0 notes are shown under the header "Phiên bản 1.0.1" (`package.json` version 1.0.1; the popup header uses the app version, not the entry's). Noted at add-listen-stats archive, not fixed.
 - Motion tokens `--dur-*`/`--ease-*` are in `src/styles/app.css` `@theme` since add-site-analytics; older code still uses raw `duration-150` etc. until touched ([Motion](/ui/motion.md)).
 - add-site-analytics (2026-12-08): `siteQueue.beacon()` on `pagehide` is best effort (counts lost if the browser drops it); `queue.start()` flushes before the first page view is queued, so the first batch of a session may wait up to 5 min (next tick/visible/pagehide); no test proves the service worker does not cache the Cloudflare beacon script; an intermittent donate-dialog teardown error was seen once in autobuild (not reproduced).
+- add-site-analytics-p2 (2026-12-08): books table ties sort by slug, not title; the hour chart labels all 24 hours (crowded on narrow screens); CSV buttons sit below the tables instead of in the header row; `countQueryMatches` counts only `inDrive === 1` books (local-only books never make a search non-zero); flaky e2e `report-library.spec.ts:139` on the mobile project.
 
 # In progress
 
-- `add-site-analytics` phase 1 merged (main@051fbe4) and archived 2026-12-08 (`openspec/changes/archive/2026-12-08-add-site-analytics/`); owner steps pending: D1 migration 0003 → Worker deploy (registers the cron) → app release; `VITE_CF_BEACON_TOKEN` in `.env.local`; optional rate-limit rule on `/listens` + `/tally` ([playbook](/playbooks/deploy-r2-worker.md)). Phase 2 (AC13, AC21) is the proposal-only change `openspec/changes/add-site-analytics-p2/` (needs PO wireframes + EA).
+- `add-site-analytics` phase 1 merged (main@051fbe4) and archived 2026-12-08 (`openspec/changes/archive/2026-12-08-add-site-analytics/`); owner steps pending: D1 migration 0003 → Worker deploy (registers the cron) → app release; `VITE_CF_BEACON_TOKEN` in `.env.local`; optional rate-limit rule on `/listens` + `/tally` ([playbook](/playbooks/deploy-r2-worker.md)). Phase 2 merged and archived 2026-12-08 (`openspec/changes/archive/2026-12-08-add-site-analytics-p2/`, decision 0014); no migration, deploy the Worker before the app.
 - `add-listen-stats` merged and archived 2026-12-05 (`openspec/changes/archive/2026-12-05-add-listen-stats/`); owner steps pending: D1 migration 0002 + Worker deploy before the app release ([playbook](/playbooks/deploy-r2-worker.md)).
 - `add-read-counter` merged and archived 2026-12-01 (`openspec/changes/archive/2026-12-01-add-read-counter/`); decision [0009](/decisions/0009-anonymous-read-counter-d1.md). Worker + D1 owner steps pending ([playbook](/playbooks/deploy-r2-worker.md)).

@@ -76,7 +76,7 @@ Options weighed:
 - Numbers are approximate: visitors who leave before the app script runs, blocked storage,
   ad blockers, events older than the accepted day window are lost.
 - Rows older than 365 days are deleted by the Worker cron; a longer history or monthly roll-up needs a follow-up change.
-- **Amended by [0014](/decisions/0014-zero-result-search-terms.md)** (draft): guarded zero-result search
+- **Amended by [0014](/decisions/0014-zero-result-search-terms.md)** (verified, implemented): guarded zero-result search
   terms and the dims hour, install mode and app version (phase 2).
 - Any identifier (even random), storing search words (phase 2 zero-result words extend this
   decision first) or showing any number publicly needs a new or amended decision.

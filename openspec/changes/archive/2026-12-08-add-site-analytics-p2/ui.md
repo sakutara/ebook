@@ -20,7 +20,7 @@ Narrow (375):
 Traffic   [Xem trang][Mở][Tải][Lỗi]      [Ngày][Giờ]
 ┌ Giờ: 24 bars, avg page views per hour (VN) ┐
 │ ▁▁▁▁▁▂▃▄▅▅▄▄▅▆▆▅▅▆▇█▇▅▃▂                  │
-│ 0   3   6   9   12  15  18  21  (giờ)     │  labels every 3 h
+│ 0 1 2 3 … 21 22 23            (giờ)     │  label on every hour (as shipped)
 └────────────────────────────────────────────┘
 Trung bình mỗi ngày · cao nhất 20:00–21:00 (182 lượt)     ← readout
 ```
@@ -89,19 +89,20 @@ Replaces the P1 `[Mở|Tải]` top-10 table. Components: sortable `<table>`, hea
 "Xem thêm" button, `[CSV]`.
 Narrow (375):
 ```
-Top truyện                                  [CSV]
+Top truyện                       (Tải CSV below the table)
  Truyện        Xem▾  Mở  Tải  Nghe  Lỗi      ← header buttons, aria-sort on the active one
  Truyện C       910  540  410   88    3
  …  20 rows, [Xem thêm 20]                   ← table overflow-x-auto, first column sticky
 ```
 Wide: full table, no scroll.
-Rules: default sort Mở desc; click a header → that column desc, again → asc; ties by title.
+Rules: default sort Mở desc; click a header → that column desc, again → asc; ties by slug (as shipped).
 Order changes only on the owner's click (house rule). Unknown slug "khác (<slug>)".
 Accessible names: caption "Top truyện theo <cột>"; header buttons "Sắp xếp theo Xem".
 
 ### W6 Day table additions + CSV (AC13, AC21)
-Columns appended: `Tìm` · `Không thấy` · `Yêu cầu` · `Báo lỗi`. `[CSV]` in the table header row
-downloads the day CSV; W5's `[CSV]` downloads the books CSV. Tiles row gets no new tiles;
+Columns appended: `Tìm` · `Không thấy` · `Yêu cầu` · `Báo lỗi`. A "Tải CSV" button **below** the
+day table downloads the day CSV; the one below W5 downloads the books CSV (as shipped; the
+wireframes show `[CSV]` in the header row). Tiles row gets no new tiles;
 requests/reports totals appear as a line under the funnel: "Yêu cầu truyện 18 · Báo lỗi 5".
 Buttons: P1 `BUTTON` style, `min-h-11`, label "Tải CSV" (text, deployer exception to icon-only
 as P1 buttons); disabled while loading or empty.

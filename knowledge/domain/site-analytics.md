@@ -8,7 +8,7 @@ generated: { by: claude-opus-5-5, at: 2026-12-08T14:00:00+07:00 }
 ---
 
 Decision: [0013](/decisions/0013-anonymous-site-analytics-d1.md). Spec: `openspec/specs/site-analytics/spec.md`, `openspec/specs/worker/spec.md`; design:
-`openspec/changes/archive/2026-12-08-add-site-analytics/design.md`. Phase 2: `openspec/changes/add-site-analytics-p2/`. Store: [siteQueue / site_stats](/data/site-queue.md). UI:
+`openspec/changes/archive/2026-12-08-add-site-analytics/design.md`. Phase 2 design: `openspec/changes/archive/2026-12-08-add-site-analytics-p2/design.md`. Store: [siteQueue / site_stats](/data/site-queue.md). UI:
 [Stats dashboard](/ui/stats-dashboard.md).
 
 # Day
@@ -51,10 +51,10 @@ Rows older than Vietnam today − 365 are deleted by a daily Worker cron. Reader
 Referrer, country and device come from Cloudflare Web Analytics (beacon, token
 `VITE_CF_BEACON_TOKEN`); the Thống kê tab links to its dashboard.
 
-# Phase 2 (designed 2026-12-08, not built — `openspec/changes/add-site-analytics-p2/`)
+# Phase 2 (built and archived 2026-12-08 — `openspec/changes/archive/2026-12-08-add-site-analytics-p2/`)
 New events through the same `/tally` and `site_stats` (no migration, no Dexie change):
 `pv.hour` (dim Vietnam hour, with every `pv`), `pv.offline`, `view` (per-book popup opens),
 `user.mode` (`standalone|browser`) and `user.ver` (app version) with `user.active`, `search` (settled
 query: unchanged 1.5 s, distinct per page load), `search.zero` (query matches no catalog book,
-filters ignored; dim = guarded term or `''`, [0014](/decisions/0014-zero-result-search-terms.md)),
+filters ignored, published books only (`inDrive === 1`, `countQueryMatches` in `src/ui/library/library-model.ts`); dim = guarded term or `''`, [0014](/decisions/0014-zero-result-search-terms.md)),
 `request` / `report` (submit returned `saved`). Weekday traffic is derived from daily `pv`.

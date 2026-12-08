@@ -3,8 +3,10 @@ type: Decision
 title: 0014 Guarded zero-result search terms and phase-2 site dimensions
 description: Amends 0013's "no free text" rule for one case — the normalised words of searches that found no book, after a privacy guard, kept 1 year — and allows the low-cardinality dimensions hour, install mode and app version in site_stats.
 tags: [stats, analytics, privacy, search, d1]
-status: draft
+status: stable
 generated: { by: claude-opus-5-5, at: 2026-12-08T18:00:00+07:00 }
+verified:
+  - { by: human:owner, at: 2026-12-08T20:00:00+07:00 }
 ---
 
 # Context
@@ -23,7 +25,7 @@ personal data (emails, phone numbers, names).
 | C. Hash the terms | the owner cannot read a hash; rejected |
 | D. Send terms to the owner's Google Form (like requests) | a second free-text channel outside D1, no aggregation, kept forever in the Sheet; rejected |
 
-# Decision (proposed: A — owner to verify)
+# Decision (option A — verified by the owner at the EA gate 2026-12-08, "Duyệt")
 
 - `search.zero` may carry `dim = guardTerm(raw)`: NFC, lower-case, non-letter/digit characters to
   spaces, collapsed; dropped to `''` when it has `@`, `://`, `www.`, a domain-like token, **3 or
@@ -37,6 +39,11 @@ personal data (emails, phone numbers, names).
   device-day). Still no id, IP, UA, URL or other free text.
 
 # Consequences
+
+- **Implemented** in `add-site-analytics-p2` (archived 2026-12-08,
+  `openspec/changes/archive/2026-12-08-add-site-analytics-p2/`): `guardTerm` in
+  `src/stats/site-model.ts` and `worker/src/tally.ts`; dashboard default hides terms seen once;
+  terms with 3+ digits are dropped (owner accepted).
 
 - Names or other personal words without digits/emails can still be stored (the guard cannot
   detect them); accepted by the owner when verifying, or option B is taken.

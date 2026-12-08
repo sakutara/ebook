@@ -102,3 +102,9 @@
 ## 2026-12-08 — add-site-analytics-p2: EA
 - Owner: "Làm P2 luôn đi". Design/ui/spec deltas written in `openspec/changes/add-site-analytics-p2/` (skip_specs removed). Hourly data goes into the same `site_stats` table (event `pv.hour`), not a new table.
 - Draft decision [0014](/decisions/0014-zero-result-search-terms.md) amends [0013](/decisions/0013-anonymous-site-analytics-d1.md): guarded zero-result search terms + hour/mode/version dims. Phase 2 notes added to [Site analytics](/domain/site-analytics.md) and [Stats dashboard](/ui/stats-dashboard.md).
+
+## 2026-12-08 — add-site-analytics-p2 archived
+- Merged on local `main` (5dffcab; unit 1624 / 137 files, e2e 271); archived to `openspec/changes/archive/2026-12-08-add-site-analytics-p2/`; main spec `site-analytics` +12 requirements, `worker` +2 (phase-2 events, admin `hours`/`terms`/`listens`).
+- Owner verified [0014](/decisions/0014-zero-result-search-terms.md) at the EA gate ("Duyệt"); now stable and implemented; [0013](/decisions/0013-anonymous-site-analytics-d1.md) amendment note updated.
+- design/ui aligned with what shipped: deployer series per-day dlOk/dlFail/openFail/appError/dau (5.4), `BooksTable` 20 rows + "Xem thêm" (6.7), ties by slug, every-hour labels, CSV buttons below tables, query matches count published books only.
+- Debt recorded in [As-is architecture](/product/architecture.md). Owner-pending: deploy Worker (P1 migration 0003 first if not yet) → app.

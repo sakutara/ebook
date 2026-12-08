@@ -25,9 +25,12 @@ Source change: `openspec/changes/archive/2026-12-08-add-site-analytics/ui.md`. C
 - Reloads keep the old numbers dimmed (`opacity-60`) instead of blanking; first load shows "…".
 - Controls ≥ 44 px (`min-h-11`); presets are `aria-pressed` chips; sections are a tablist.
 
-# Phase 2 additions (draft, `openspec/changes/add-site-analytics-p2/ui.md`)
+# Phase 2 additions (shipped; `openspec/changes/archive/2026-12-08-add-site-analytics-p2/ui.md`)
+Code: `deployer/src/ui/{BarChart,TimePanel,DevicePanel,SearchPanel,BooksTable}.tsx`, `deployer/src/csv.ts`.
 - Bars (`BarChart.tsx`) follow the line-chart rules: inline SVG, one focus stop, ←/→ readout.
 - Hour × weekday grid reuses the cohort heat scale; values in `sr-only`/`title`.
-- Sortable tables: header buttons with `aria-sort`; rows reorder instantly on click, never animated.
+- Sortable tables: header buttons with `aria-sort`; rows reorder instantly on click, never animated;
+  ties by slug. Combined books table: 20 rows + "Xem thêm".
+- Hour bar chart labels every hour; "Tải CSV" buttons sit below their tables.
 - Reader-typed text (search terms) is rendered as text nodes only.
 - CSV: built client-side, UTF-8 BOM, CRLF, formula-injection prefix `'`.

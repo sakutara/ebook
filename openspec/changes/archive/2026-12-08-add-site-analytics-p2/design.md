@@ -66,7 +66,8 @@ any new table, route or Dexie version; changing P1 numbers.
 **Settled search**: `query` non-empty after normalisation, unchanged for 1 500 ms (or the field
 loses focus / the user opens a result), and different from the last counted settled query of this
 page load. Matching ignores the genre/author/saved filters (it asks "is the book in the
-catalog?"), using the same matcher `LibraryPage` uses for the query. Not counted before the
+catalog?"), using the same matcher `LibraryPage` uses for the query (`countQueryMatches`, which counts only
+published books, `inDrive === 1` — local-only books never make a search non-zero). Not counted before the
 catalog has loaded at least once (empty catalog → not a zero result).
 
 **Standalone**: `matchMedia('(display-mode: standalone)').matches ||
@@ -98,6 +99,10 @@ range, and only terms with total count ≥ 2 unless the owner ticks "hiện cả
 | D. Worker | `worker/src/tally.ts` (`SHAPES`, `guardTerm` copy, `read` additions), `worker/src/handler.ts` only if the body type moves | validation + admin read |
 | E. deployer data | `deployer/src/types.ts`, `deployer/src/site-summary.ts` (new fields), `deployer/src/csv.ts` (new, pure) | derive + CSV |
 | F. deployer UI | `deployer/src/ui/SiteOverview.tsx` (Ngày\|Giờ, combined books, CSV buttons, request/report columns), `deployer/src/ui/TimePanel.tsx` (new: hour + weekday bars), `deployer/src/ui/DevicePanel.tsx` (new: install share, offline share, versions), `deployer/src/ui/SearchPanel.tsx` (new), `deployer/src/ui/BarChart.tsx` (new) | ui.md W1–W5 |
+
+Shipped deviations (2026-12-08): task 6.7 replaced the P1 top-10 table by `BooksTable.tsx`
+(20 rows + "Xem thêm") and fixed a `TimePanel` overflow; ties sort by slug; hour axis labels
+every hour; CSV buttons sit below the tables.
 
 Order: D first (an old Worker rejects unknown events item by item — 200 with `rejected`, so a P2
 app on a P1 Worker loses only the new counts; deploy D before the app). A → B → C. E after D's
@@ -170,7 +175,7 @@ event, CASE WHEN event = 'search.zero' THEN '' ELSE dim END`.
             versions: { version: string; share: number }[] }  // share of Σ user.ver, desc, top 5 + "khác"
   search: { searches: number; zero: number; zeroRate: number | null; terms: { term: string; n: number }[] }
   inbox: { requests: number; reports: number }                // totals; per day in series
-  series: …                                                   // each day also { requests, reports, searches, zero }
+  series: …                                                   // each day also { requests, reports, searches, zero } and (task 5.4) { dlOk, dlFail, openFail, appError, dau }
   books: { book: string; title: string | null; views: number; opens: number
            downloads: number /* dl.ok */; listens: number; failures: number /* dl.fail + open.fail */ }[] // all books with any count
 // deployer/src/csv.ts

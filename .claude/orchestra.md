@@ -35,7 +35,7 @@ decision that allows it). The SA fills it in during discovery; the owner approve
 |---|---|
 | install deps | `npm ci` (`prepare` sets `core.hooksPath .githooks`) |
 | typecheck | `npx tsc -b` (app + node configs) and `npm run worker:typecheck` |
-| unit tests (all) | `npm test` (vitest; `pretest` regenerates `tests/fixtures/` via `scripts/make-fixtures.mjs`) — 1296 tests, 115 files (2026-12-08) |
+| unit tests (all) | `npm test` (vitest; `pretest` regenerates `tests/fixtures/` via `scripts/make-fixtures.mjs`) — 1624 tests, 137 files (2026-12-08) |
 | unit tests, capped workers | `node scripts/make-fixtures.mjs && npx vitest run --maxWorkers=2` |
 | single test file | `npx vitest run <file>` (fixtures must exist: run `node scripts/make-fixtures.mjs` once in a fresh worktree) |
 | lint | none (no linter configured) |
