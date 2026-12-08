@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page, type Route } from '@playwright/test'
+import { expect, test, type Download, type Locator, type Page, type Route } from '@playwright/test'
 import { isoWeek } from '../../src/stats/site-model'
 
 /** Local deployer (vite.deployer.config.ts), not the PWA on 4173. */
@@ -44,6 +44,8 @@ interface StatsMock {
   siteScale: number
   /** Site-stats answers delivered so far. */
   siteServed: number
+  /** When true, site-stats answers add the P2 rows (hours, terms, listens, device, search, books). */
+  siteP2: boolean
 }
 
 /** Mock of the Worker on https://r2.test: connection check plus `GET /admin/listen-stats` and `GET /admin/site-stats`. */
@@ -55,6 +57,7 @@ async function mockStats(page: Page): Promise<StatsMock> {
     siteHold: null,
     siteScale: 1,
     siteServed: 0,
+    siteP2: false,
   }
 
   const reply = (route: Route, status: number, body?: unknown) =>
@@ -86,7 +89,8 @@ async function mockStats(page: Page): Promise<StatsMock> {
       const from = url.searchParams.get('from') ?? daysBefore(TODAY, 29)
       const to = url.searchParams.get('to') ?? TODAY
       mock.siteRequests.push({ from, to })
-      const body = siteBody(from, to, mock.siteScale)
+      const base = siteBody(from, to, mock.siteScale)
+      const body = mock.siteP2 ? withP2(base, from, to) : base
       const hold = mock.siteHold
       mock.siteHold = null
       if (hold) await hold
@@ -160,6 +164,55 @@ function siteBody(from: string, to: string, scale: number) {
     hours: [],
     terms: [],
     listens: [],
+  }
+}
+
+/** Book slugs of the P2 mock: `khac-slug` is not in the catalog; `slug-listen-only` has listens only. */
+const P2_BOOK_ROWS = [
+  { book: 'pham-nhan-tu-tien', event: 'view', dim: '', n: 900 },
+  { book: 'pham-nhan-tu-tien', event: 'dl.ok', dim: '', n: 540 },
+  { book: 'sach-mau', event: 'view', dim: '', n: 1200 },
+  { book: 'sach-mau', event: 'open', dim: '', n: 5 },
+]
+
+/**
+ * Adds the P2 rows to a `siteBody` answer (additive: the P1 numbers stay as they are). Per day: pv.offline 6
+ * of 100 pv, standalone 38 of 100 user.mode, three versions, 70 searches of which 10 zero, 2 requests, 1 report.
+ * Hours: every weekday × hour has pv.hour rows. The listen-only slug has no other event.
+ */
+function withP2(base: ReturnType<typeof siteBody>, from: string, to: string): ReturnType<typeof siteBody> {
+  const n = daySpan(from, to)
+  const days = [...base.days]
+  for (let i = 0; i < n; i++) {
+    const day = daysBefore(to, n - 1 - i)
+    days.push(
+      { day, event: 'pv.offline', dim: '', n: 6 },
+      { day, event: 'user.mode', dim: 'standalone', n: 38 },
+      { day, event: 'user.mode', dim: 'browser', n: 62 },
+      { day, event: 'user.ver', dim: '1.1.0', n: 72 },
+      { day, event: 'user.ver', dim: '1.0.1', n: 25 },
+      { day, event: 'user.ver', dim: '0.9.0', n: 3 },
+      { day, event: 'search', dim: '', n: 70 },
+      { day, event: 'search.zero', dim: '', n: 10 },
+      { day, event: 'request', dim: '', n: 2 },
+      { day, event: 'report', dim: '', n: 1 },
+    )
+  }
+  const hours: { wd: number; hour: string; n: number }[] = []
+  for (let wd = 0; wd < 7; wd++) for (let h = 0; h < 24; h++) hours.push({ wd, hour: pad(h), n: 1 + h })
+  return {
+    ...base,
+    days,
+    books: [...base.books, ...P2_BOOK_ROWS],
+    hours,
+    terms: [
+      { term: 'tiên nghịch', n: 41 },
+      { term: 'đấu phá thương khung', n: 27 },
+    ],
+    listens: [
+      { book: 'pham-nhan-tu-tien', sessions: 12 },
+      { book: 'slug-listen-only', sessions: 7 },
+    ],
   }
 }
 
@@ -621,5 +674,277 @@ test.describe('deployer stats overview', () => {
       { from: daysBefore(TODAY, 6), to: TODAY },
       { from: daysBefore(TODAY, 6), to: TODAY },
     ])
+  })
+})
+
+const DAY_HEADER_LINE = 'Ngày,Xem trang,Mở,Tải,Tải OK,Tải lỗi,Xem lỗi,Lỗi app,DAU,Mới,Quay lại,Tìm kiếm,Không thấy,Yêu cầu,Báo lỗi'
+const BOOKS_HEADER_LINE = 'Truyện,Slug,Xem,Mở,Tải,Nghe,Lỗi'
+const BOM_BYTES = [0xef, 0xbb, 0xbf]
+const P2_PANELS = ['time-panel', 'device-panel', 'search-panel', 'books-table']
+
+/** Every byte of a download, read from its stream. */
+async function readDownload(download: Download): Promise<Buffer> {
+  const stream = await download.createReadStream()
+  if (!stream) throw new Error(`download did not complete: ${await download.failure()}`)
+  const chunks: Buffer[] = []
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk))
+  return Buffer.concat(chunks)
+}
+
+/** Lines of a CSV download after the BOM; CRLF after every record, so the last element is empty. */
+function csvLines(bytes: Buffer): string[] {
+  const lines = bytes.subarray(3).toString('utf8').split('\r\n')
+  expect(lines.pop()).toBe('')
+  return lines
+}
+
+/** Bounding boxes of the named test ids, for "nothing moved" checks. */
+async function boxesOf(page: Page, ids: string[]) {
+  return Promise.all(ids.map(async (id) => ({ id, box: await page.getByTestId(id).boundingBox() })))
+}
+
+/** Elements inside `root` with a non-identity transform or translate (the hatch pattern is a static fill). */
+async function movingIn(root: Locator) {
+  return root.evaluate((el) =>
+    Array.from(el.querySelectorAll<HTMLElement>('*'))
+      .filter((e) => e.closest('pattern') === null)
+      .map((e) => {
+        const s = getComputedStyle(e)
+        return { tag: e.tagName, transform: s.transform, translate: s.translate }
+      })
+      .filter(
+        (v) =>
+          (v.transform !== 'none' && v.transform !== 'matrix(1, 0, 0, 1, 0, 0)') ||
+          (v.translate !== 'none' && v.translate !== '0px 0px' && v.translate !== '0px'),
+      ),
+  )
+}
+
+test.describe('deployer stats P2 dashboard', () => {
+  test('site-analytics.p2.layout.narrow: time, device, search panels and the books table fit 375 px with 44 px controls', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobile', 'the narrow layout runs on the mobile project (375 px)')
+    const mock = await mockStats(page)
+    mock.siteP2 = true
+    await openOverview(page)
+    for (const id of P2_PANELS) await expect(page.getByTestId(id)).toBeVisible()
+
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    expect(overflow).toBeLessThanOrEqual(0)
+
+    const controls: Locator[] = [
+      page.getByRole('button', { name: 'Ngày', exact: true }),
+      page.getByRole('button', { name: 'Giờ', exact: true }),
+      page.getByTestId('csv-day'),
+      page.getByTestId('csv-books'),
+      ...(await page.getByTestId('books-table').getByRole('button', { name: /^Sắp xếp theo / }).all()),
+    ]
+    expect(controls).toHaveLength(9)
+    for (const control of controls) {
+      const box = await control.boundingBox()
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
+    }
+  })
+
+  test('site-analytics.p2.layout.wide: panels side by side without a page scroll at 1280 px', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'the wide layout runs on the desktop project (1280 px)')
+    const mock = await mockStats(page)
+    mock.siteP2 = true
+    await openOverview(page)
+    for (const id of P2_PANELS) await expect(page.getByTestId(id)).toBeVisible()
+
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    expect(overflow).toBeLessThanOrEqual(0)
+
+    const weekday = await page.getByTestId('time-weekday').boundingBox()
+    const grid = await page.getByTestId('time-grid').boundingBox()
+    expect(weekday!.x).toBeLessThan(grid!.x)
+    expect(Math.abs(weekday!.y - grid!.y)).toBeLessThan(2)
+
+    const searchTiles = await page.getByTestId('search-tiles').boundingBox()
+    const searchTerms = await page.getByTestId('search-terms').boundingBox()
+    expect(searchTiles!.x).toBeLessThan(searchTerms!.x)
+
+    const devices = await page
+      .getByTestId('device-split')
+      .locator(':scope > *')
+      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top))
+    expect(devices).toHaveLength(3)
+    expect(Math.max(...devices) - Math.min(...devices)).toBeLessThan(2)
+  })
+
+  test('site-analytics.p2.csv-day: the day CSV and the books CSV download with BOM, Vietnamese header and the range name', async ({
+    page,
+  }) => {
+    const mock = await mockStats(page)
+    mock.siteP2 = true
+    await openOverview(page)
+    const from = daysBefore(TODAY, 29)
+
+    const [dayDownload] = await Promise.all([page.waitForEvent('download'), page.getByTestId('csv-day').click()])
+    expect(dayDownload.suggestedFilename()).toBe(`thong-ke-ngay_${from}_${TODAY}.csv`)
+    const day = await readDownload(dayDownload)
+    expect([...day.subarray(0, 3)]).toEqual(BOM_BYTES)
+    const dayLines = csvLines(day)
+    expect(dayLines[0]).toBe(DAY_HEADER_LINE)
+    expect(dayLines).toHaveLength(31)
+    const last = dayLines.at(-1)!.split(',')
+    expect(last.slice(0, 3)).toEqual([TODAY, '100', '40'])
+    // Yêu cầu and Báo lỗi are the last two columns (requests 2, reports 1 per day in the P2 mock).
+    expect(last.slice(13)).toEqual(['2', '1'])
+
+    const [booksDownload] = await Promise.all([page.waitForEvent('download'), page.getByTestId('csv-books').click()])
+    expect(booksDownload.suggestedFilename()).toBe(`thong-ke-truyen_${from}_${TODAY}.csv`)
+    const books = await readDownload(booksDownload)
+    expect([...books.subarray(0, 3)]).toEqual(BOM_BYTES)
+    const bookLines = csvLines(books)
+    expect(bookLines[0]).toBe(BOOKS_HEADER_LINE)
+    expect(bookLines.slice(1).sort()).toEqual(
+      [
+        'khác (pham-nhan-tu-tien),pham-nhan-tu-tien,900,1200,540,12,60',
+        'khác (sach-mau),sach-mau,1200,5,0,0,0',
+        'khác (khac-slug),khac-slug,0,0,0,0,90',
+        'khác (slug-listen-only),slug-listen-only,0,0,0,7,0',
+      ].sort(),
+    )
+  })
+
+  test('site-analytics.p2.motion-switch: Giờ fades the day chart out within --dur-fast and the hour chart in over --dur-base', async ({
+    page,
+  }) => {
+    const mock = await mockStats(page)
+    mock.siteP2 = true
+    await openOverview(page)
+    const day = page.getByTestId('overview-chart')
+    const hour = page.getByTestId('overview-chart-hour')
+
+    await page.getByRole('button', { name: 'Giờ', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Giờ', exact: true })).toHaveAttribute('aria-pressed', 'true')
+
+    const out = await computedOf(day)
+    expect(out.duration).toBe('0.15s')
+    expect(out.timing).toMatch(/^cubic-bezier\(0\.4, 0, 1, 1\)/)
+    const inn = await computedOf(hour)
+    expect(inn.duration).toBe('0.2s')
+    expect(inn.timing).toMatch(/^cubic-bezier\(0\.2, 0, 0, 1\)/)
+
+    await expect.poll(async () => Number((await computedOf(day)).opacity)).toBeCloseTo(0, 1)
+    await expect.poll(async () => Number((await computedOf(hour)).opacity)).toBeCloseTo(1, 1)
+  })
+
+  test('site-analytics.p2.motion-switch reduced: with reduce the switch moves nothing and the new view shows at once', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const mock = await mockStats(page)
+    mock.siteP2 = true
+    await openOverview(page)
+    const ids = ['overview-body', 'overview-chart', 'overview-chart-hour', ...P2_PANELS]
+    // Scroll the toggle into view first: the click would otherwise scroll the page and shift every box.
+    await page.getByRole('button', { name: 'Giờ', exact: true }).scrollIntoViewIfNeeded()
+    const before = await boxesOf(page, ids)
+
+    await page.getByRole('button', { name: 'Giờ', exact: true }).click()
+    await expect.poll(async () => Number((await computedOf(page.getByTestId('overview-chart-hour'))).opacity)).toBeCloseTo(1, 1)
+    expect(maxDurationMs((await computedOf(page.getByTestId('overview-chart'))).duration)).toBeLessThanOrEqual(150)
+    expect(maxDurationMs((await computedOf(page.getByTestId('overview-chart-hour'))).duration)).toBeLessThanOrEqual(150)
+    expect(Number((await computedOf(page.getByTestId('overview-chart'))).opacity)).toBeCloseTo(0, 1)
+
+    expect(await boxesOf(page, ids)).toEqual(before)
+    expect(await movingIn(page.getByTestId('overview'))).toEqual([])
+  })
+
+  test('site-analytics.p2.motion-switch interrupt: Giờ then Ngày at once ends on the day chart', async ({ page }) => {
+    const mock = await mockStats(page)
+    mock.siteP2 = true
+    await openOverview(page)
+
+    await page.getByRole('button', { name: 'Giờ', exact: true }).click()
+    await page.getByRole('button', { name: 'Ngày', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Ngày', exact: true })).toHaveAttribute('aria-pressed', 'true')
+
+    const day = page.getByTestId('overview-chart')
+    const hour = page.getByTestId('overview-chart-hour')
+    await expect.poll(async () => Number((await computedOf(day)).opacity)).toBeCloseTo(1, 1)
+    await expect.poll(async () => Number((await computedOf(hour)).opacity)).toBeCloseTo(0, 1)
+    await expect(hour).toHaveAttribute('aria-hidden', 'true')
+    await expect(day).not.toHaveAttribute('aria-hidden')
+  })
+
+  test('site-analytics.p2.motion-sort: a header click reorders the rows at once and no row slot moves, with or without reduced motion', async ({
+    page,
+  }) => {
+    const mock = await mockStats(page)
+    mock.siteP2 = true
+    await openOverview(page)
+    const table = page.getByTestId('books-table')
+    const titles = () => table.locator('tbody tr td:first-child').allTextContents()
+    // Default sort is Mở desc: pham-nhan-tu-tien (1.200 opens) first.
+    await expect.poll(async () => (await titles())[0]).toBe('khác (pham-nhan-tu-tien)')
+
+    for (const [mode, header, first] of [
+      ['no-preference', 'Xem', 'khác (sach-mau)'],
+      ['reduce', 'Tải', 'khác (pham-nhan-tu-tien)'],
+    ] as const) {
+      await page.emulateMedia({ reducedMotion: mode })
+      // Scroll the header into view first so the click does not scroll the page during sampling.
+      await table.getByRole('button', { name: `Sắp xếp theo ${header}`, exact: true }).scrollIntoViewIfNeeded()
+      // Sample the row slots (relative to the tbody, so page scroll cannot count) and their transforms
+      // for 300 ms, starting before the click.
+      const sampled = page.evaluate(
+        () =>
+          new Promise<{ tops: string[]; transforms: string[] }>((resolve) => {
+            const body = () => document.querySelector<HTMLElement>('[data-testid="books-table"] tbody')!
+            const rows = () => Array.from(body().querySelectorAll<HTMLElement>('tr'))
+            const out = { tops: [] as string[], transforms: [] as string[] }
+            const start = performance.now()
+            const frame = () => {
+              const current = rows()
+              const origin = body().getBoundingClientRect().top
+              out.tops.push(current.map((r) => (r.getBoundingClientRect().top - origin).toFixed(2)).join(','))
+              for (const r of current) out.transforms.push(getComputedStyle(r).transform)
+              if (performance.now() - start < 300) requestAnimationFrame(frame)
+              else resolve(out)
+            }
+            frame()
+          }),
+      )
+      await table.getByRole('button', { name: `Sắp xếp theo ${header}`, exact: true }).click()
+      await expect.poll(async () => (await titles())[0]).toBe(first)
+      const samples = await sampled
+      // A wrapped title makes a row taller, so the jump itself changes offsets; what must not happen is
+      // an animated walk: the offsets change at most once across all sampled frames (no intermediate state).
+      const jumps = samples.tops.slice(1).filter((t, i) => t !== samples.tops[i]).length
+      expect(jumps, `row order changed in ${jumps} steps (${mode})`).toBeLessThanOrEqual(1)
+      expect(samples.transforms.every((t) => t === 'none' || t === 'matrix(1, 0, 0, 1, 0, 0)')).toBe(true)
+      // M9: the rows themselves declare no transition, so a later change cannot make them glide.
+      const rowTransitions = await table
+        .locator('tbody tr')
+        .evaluateAll((rows) => rows.map((r) => getComputedStyle(r).transitionDuration))
+      expect(rowTransitions.every((d) => d.split(',').every((x) => parseFloat(x) < 0.001))).toBe(true)
+    }
+  })
+
+  test('site-analytics.p2.motion-sort interrupt: three header clicks in a row end on the last header and its order', async ({
+    page,
+  }) => {
+    const mock = await mockStats(page)
+    mock.siteP2 = true
+    await openOverview(page)
+    const table = page.getByTestId('books-table')
+
+    await table.getByRole('button', { name: 'Sắp xếp theo Xem', exact: true }).click()
+    await table.getByRole('button', { name: 'Sắp xếp theo Xem', exact: true }).click()
+    await table.getByRole('button', { name: 'Sắp xếp theo Tải', exact: true }).click()
+
+    await expect(table.locator('th[aria-sort]')).toHaveCount(1)
+    await expect(table.locator('th[aria-sort="descending"]').filter({ hasText: 'Tải' })).toHaveCount(1)
+    await expect(table.locator('tbody tr td:first-child').first()).toHaveText('khác (pham-nhan-tu-tien)')
+
+    // Nothing flips back after the last click has settled.
+    await page.evaluate(() => new Promise<void>((r) => setTimeout(r, 300)))
+    await expect(table.locator('th[aria-sort="descending"]').filter({ hasText: 'Tải' })).toHaveCount(1)
+    await expect(table.locator('tbody tr td:first-child').first()).toHaveText('khác (pham-nhan-tu-tien)')
   })
 })
