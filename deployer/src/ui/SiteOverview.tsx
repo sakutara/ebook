@@ -4,6 +4,7 @@ import { AdminError, type AdminClient } from '../admin-client'
 import { vnDay } from '../../../src/stats/site-model'
 import { summarizeSite, type SiteSummary } from '../site-summary'
 import type { SiteStatsBody } from '../types'
+import { BarChart } from './BarChart'
 import { ChangedValue, LineChart } from './LineChart'
 import type { DeployerStore } from './store-ref'
 
@@ -33,6 +34,33 @@ const MEASURES: { key: Measure; label: string }[] = [
 ]
 
 type TopMode = 'open' | 'download'
+
+/** W1 `[Ngày | Giờ]`: Giờ shows average page views per hour; only Xem trang applies to it. */
+type ChartView = 'day' | 'hour'
+const VIEWS: { key: ChartView; label: string }[] = [
+  { key: 'day', label: 'Ngày' },
+  { key: 'hour', label: 'Giờ' },
+]
+const HOUR_ONLY = 'Theo giờ chỉ có lượt xem trang'
+const HOUR_ONLY_ID = 'hour-only-hint'
+
+interface HourView {
+  byHour: { hour: string; avg: number }[]
+  /** Highest hour; null when no page view is in the range. */
+  peak: { range: string; value: number } | null
+}
+
+function hourView(byHour: { hour: string; avg: number }[]): HourView {
+  let top = byHour[0]
+  for (const h of byHour) if (h.avg > top.avg) top = h
+  const next = String(Number(top.hour) + 1).padStart(2, '0')
+  const peak = top.avg > 0 ? { range: `${top.hour}:00–${next}:00`, value: Math.round(top.avg) } : null
+  return { byHour, peak }
+}
+
+function hourEmptyText(firstDay: string | null): string {
+  return firstDay === null ? 'Chưa có số liệu theo giờ.' : `Chưa có số liệu theo giờ trước ngày ${dayLabel(firstDay)}`
+}
 
 export interface SiteOverviewProps {
   /** Null while the Worker is not connected: no request is made and nothing is drawn. */
@@ -237,6 +265,9 @@ export function SiteOverview({ client, store, from, to, reloadKey, onBusyChange,
   const [measure, setMeasure] = useState<Measure>('pv')
   const [topMode, setTopMode] = useState<TopMode>('open')
   const [highlight, setHighlight] = useState<string | null>(null)
+  const [view, setView] = useState<ChartView>('day')
+  const [hourIndex, setHourIndex] = useState<number | null>(null)
+  const shownMeasure: Measure = view === 'hour' ? 'pv' : measure
   const online = useOnline()
 
   useEffect(() => {
@@ -280,6 +311,10 @@ export function SiteOverview({ client, store, from, to, reloadKey, onBusyChange,
     [loaded, measure],
   )
   const counts = useMemo(() => (loaded === null ? new Map<string, DayCounts>() : dayCounts(loaded.body)), [loaded])
+  const hourSummary = useMemo(
+    () => (loaded === null || loaded.body.hours.length === 0 ? null : hourView(loaded.summary.time.byHour)),
+    [loaded],
+  )
   const compareShown = useReveal(!loading && loaded !== null && !loaded.empty)
 
   useEffect(() => {
@@ -369,33 +404,97 @@ export function SiteOverview({ client, store, from, to, reloadKey, onBusyChange,
 
               <section class="grid min-w-0 content-start gap-2">
                 <h3 class="font-serif text-fluid-lg font-semibold">Traffic theo ngày</h3>
-                <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Chỉ số biểu đồ">
-                  {MEASURES.map((m) => (
-                    <button
-                      key={m.key}
-                      type="button"
-                      aria-pressed={measure === m.key}
-                      disabled={!online}
-                      onClick={() => setMeasure(m.key)}
-                      class={`${CHIP} ${measure === m.key ? CHIP_ON : CHIP_OFF}`}
-                    >
-                      {m.label}
-                    </button>
-                  ))}
+                <div class="flex flex-wrap items-center gap-2">
+                  <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Kiểu biểu đồ">
+                    {VIEWS.map((v) => (
+                      <button
+                        key={v.key}
+                        type="button"
+                        aria-pressed={view === v.key}
+                        disabled={!online}
+                        onClick={() => setView(v.key)}
+                        class={`${CHIP} ${view === v.key ? CHIP_ON : CHIP_OFF}`}
+                      >
+                        {v.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Chỉ số biểu đồ">
+                    {MEASURES.map((m) => {
+                      const locked = view === 'hour' && m.key !== 'pv'
+                      return (
+                        <button
+                          key={m.key}
+                          type="button"
+                          aria-pressed={shownMeasure === m.key}
+                          disabled={!online || locked}
+                          title={locked ? HOUR_ONLY : undefined}
+                          aria-describedby={locked ? HOUR_ONLY_ID : undefined}
+                          onClick={() => setMeasure(m.key)}
+                          class={`${CHIP} ${shownMeasure === m.key ? CHIP_ON : CHIP_OFF}`}
+                        >
+                          {m.label}
+                        </button>
+                      )
+                    })}
+                    <span id={HOUR_ONLY_ID} class="sr-only">
+                      {HOUR_ONLY}
+                    </span>
+                  </div>
                 </div>
-                <div
-                  data-testid="overview-chart"
-                  onClick={() => scrollToHighlight(highlight)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') scrollToHighlight(highlight)
-                  }}
-                >
-                  <LineChart
-                    series={series}
-                    label={MEASURES.find((m) => m.key === measure)!.label}
-                    highlightDay={highlight}
-                    onHighlight={setHighlight}
-                  />
+                {/* M6: both views stay mounted; the outgoing one fades out (--dur-fast) as the incoming one fades in (--dur-base). */}
+                <div class="grid min-w-0 grid-cols-1 grid-rows-1">
+                  <div
+                    data-testid="overview-chart"
+                    inert={view === 'hour'}
+                    aria-hidden={view === 'hour' ? 'true' : undefined}
+                    onClick={() => scrollToHighlight(highlight)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') scrollToHighlight(highlight)
+                    }}
+                    class={`col-start-1 row-start-1 min-w-0 transition-opacity motion-reduce:transition-none ${
+                      view === 'day'
+                        ? 'opacity-100 duration-(--dur-base) ease-(--ease-out)'
+                        : 'pointer-events-none opacity-0 duration-(--dur-fast) ease-(--ease-in)'
+                    }`}
+                  >
+                    <LineChart
+                      series={series}
+                      label={MEASURES.find((m) => m.key === measure)!.label}
+                      highlightDay={highlight}
+                      onHighlight={setHighlight}
+                    />
+                  </div>
+                  <div
+                    data-testid="overview-chart-hour"
+                    inert={view === 'day'}
+                    aria-hidden={view === 'day' ? 'true' : undefined}
+                    class={`col-start-1 row-start-1 min-w-0 transition-opacity motion-reduce:transition-none ${
+                      view === 'hour'
+                        ? 'opacity-100 duration-(--dur-base) ease-(--ease-out)'
+                        : 'pointer-events-none opacity-0 duration-(--dur-fast) ease-(--ease-in)'
+                    }`}
+                  >
+                    {hourSummary === null ? (
+                      <p class="flex h-48 items-center justify-center text-fluid-sm text-ink-muted lg:h-64">
+                        {hourEmptyText(loaded.body.firstDay)}
+                      </p>
+                    ) : (
+                      <>
+                        <BarChart
+                          values={hourSummary.byHour.map((h) => ({ label: h.hour, value: h.avg }))}
+                          title="Lượt xem trung bình theo giờ"
+                          highlightIndex={hourIndex}
+                          onHighlight={setHourIndex}
+                        />
+                        {hourSummary.peak !== null && (
+                          <p class="mt-2 text-fluid-sm text-ink-muted">
+                            {`Trung bình mỗi ngày · cao nhất ${hourSummary.peak.range} (${fmt(hourSummary.peak.value)} lượt)`}
+                          </p>
+                        )}
+                      </>
+                    )}
+                  </div>
                 </div>
               </section>
 
@@ -472,6 +571,10 @@ export function SiteOverview({ client, store, from, to, reloadKey, onBusyChange,
                           <th scope="col" class={TH_NUM}>OK</th>
                           <th scope="col" class={TH_NUM}>Tải lỗi</th>
                           <th scope="col" class={TH_NUM}>Xem lỗi</th>
+                          <th scope="col" class={TH_NUM}>Tìm</th>
+                          <th scope="col" class={TH_NUM}>Không thấy</th>
+                          <th scope="col" class={TH_NUM}>Yêu cầu</th>
+                          <th scope="col" class={TH_NUM}>Báo lỗi</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -495,6 +598,10 @@ export function SiteOverview({ client, store, from, to, reloadKey, onBusyChange,
                               <td class={TD_NUM}>{fmt(c.dlOk)}</td>
                               <td class={TD_NUM}>{fmt(c.dlFail)}</td>
                               <td class={TD_NUM}>{fmt(c.openFail)}</td>
+                              <td class={TD_NUM}>{fmt(d.searches)}</td>
+                              <td class={TD_NUM}>{fmt(d.zero)}</td>
+                              <td class={TD_NUM}>{fmt(d.requests)}</td>
+                              <td class={TD_NUM}>{fmt(d.reports)}</td>
                             </tr>
                           )
                         })}
