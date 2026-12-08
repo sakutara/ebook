@@ -229,7 +229,7 @@ Waves (suggested; the TL loop is the authority):
   - Done when: ONE fetch feeds both panels: SiteOverview gets an `onSummary(summary | null, state)` callback (or the shell lifts the fetch) and the users slot renders `UsersPanel({ users, cohorts, to, today, empty, loading, error, online })` from the same summary (no second request); the shell uses `useOnline()` to disable range chips, inputs and the section switch while offline; busy state is shared; existing Nghe behaviour unchanged (added by the TL: mounting was missing from 6.4-6.7)
 
 ## 7. E2E
-- [ ] 7.1 App e2e: flush and no public UI
+- [x] 7.1 App e2e: flush and no public UI
   - Scenarios: site-analytics.flush.online, site-analytics.no-public-ui
   - Files: tests/e2e/site-analytics.spec.ts, tests/e2e/r2-mock.ts
   - Test: `npx playwright test tests/e2e/site-analytics.spec.ts --project=mobile`
