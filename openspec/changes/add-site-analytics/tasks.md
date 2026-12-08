@@ -220,6 +220,14 @@ Waves (suggested; the TL loop is the authority):
   - UI: M1a, M1b, M1c, M2, M3, M4, M5
   - Done when: transitions use only the duration/easing tokens, animate opacity/transform/colour only (no layout properties), every motion has a `prefers-reduced-motion` no-motion outcome, interruptible; unit test asserts classes/tokens (e2e in 7.2)
 
+- [ ] 6.9 Mount Tổng quan and Người dùng in the Stats shell
+  - Scenarios: site-analytics.dashboard.overview, site-analytics.dashboard.offline, site-analytics.users.tiles
+  - Files: deployer/src/ui/StatsTab.tsx, tests/deployer/ui-stats.test.tsx
+  - Test: `npx vitest run tests/deployer`
+  - Depends: 6.7 (6.6, 6.8 merged)
+  - UI: W1, W2e (offline), W3
+  - Done when: the overview-slot renders `<SiteOverview client store from to reloadKey onBusyChange />` and the users slot renders `UsersPanel`; the shell uses `useOnline()` to disable range chips, inputs and the section switch while offline; busy state is shared; existing Nghe behaviour unchanged (added by the TL: mounting was missing from 6.4-6.7)
+
 ## 7. E2E
 - [ ] 7.1 App e2e: flush and no public UI
   - Scenarios: site-analytics.flush.online, site-analytics.no-public-ui
@@ -232,7 +240,7 @@ Waves (suggested; the TL loop is the authority):
   - Scenarios: site-analytics.dashboard.layout, site-analytics.motion.m1, site-analytics.motion.m2, site-analytics.motion.reduced
   - Files: tests/e2e/deployer-stats.spec.ts
   - Test: `npx playwright test tests/e2e/deployer-stats.spec.ts`
-  - Depends: 6.8
+  - Depends: 6.9
   - UI: W2, W3, M1, M2
   - Done when: overview usable at 375 px and 1280 px; motions run with tokens and are absent under reduced-motion; interrupt case passes
 
