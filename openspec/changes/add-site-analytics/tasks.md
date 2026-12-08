@@ -155,7 +155,7 @@ Waves (suggested; the TL loop is the authority):
   - Done when: tokens exist exactly as ui.md names them; the 2 existing `ease-out`/`ease-in` usages are listed in the PR with the visual change noted (design risk 4); `prefers-reduced-motion` path defined; app.css is shared by the deployer
 
 ## 6. Deployer (G)
-- [ ] 6.1 Types and admin client
+- [x] 6.1 Types and admin client
   - Scenarios: site-analytics.dashboard.error (client side)
   - Files: deployer/src/types.ts, deployer/src/admin-client.ts, tests/deployer/admin-client-site.test.ts
   - Test: `npx vitest run tests/deployer/admin-client-site.test.ts`
