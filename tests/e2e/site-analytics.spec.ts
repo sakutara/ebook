@@ -63,6 +63,7 @@ test.describe('site analytics', () => {
       expect.arrayContaining([
         expect.objectContaining({ day: today, event: 'pv', book: '', dim: 'library', n: 1 }),
         expect.objectContaining({ day: today, event: 'user.active', book: '', dim: '', n: 1 }),
+        expect.objectContaining({ day: today, event: 'pv.hour', book: '', dim: expect.stringMatching(/^\d{2}$/), n: 1 }),
       ]),
     )
     await expect.poll(() => siteQueueCount(page)).toBe(0)
@@ -112,4 +113,123 @@ test.describe('site analytics', () => {
     expect(readerText).not.toMatch(/thống kê|tally|lượt xem|người dùng/i)
     await expect(page.getByText(/thống kê/i)).toHaveCount(0)
   })
+
+  test('site-analytics.p2.search-zero: a settled missing-title search posts one search and one search.zero with the guarded term', async ({ page, context }) => {
+    const r2 = await mockR2(context, { books: [CACHED], tally: 'ok' })
+    await openApp(page)
+    await expect(bookCard(page)).toBeVisible()
+    await expect.poll(() => siteQueueCount(page), { timeout: 15000 }).toBe(0)
+
+    const before = r2.tallies.length
+    await searchFor(page, 'tiên nghịch')
+    await page.waitForTimeout(SETTLE_WAIT_MS)
+    await flushNow(page)
+    await expect.poll(() => r2.tallies.length, { timeout: 15000 }).toBeGreaterThan(before)
+
+    const posted = postedCounts(r2, before)
+    expect(sumN(posted, 'search')).toBe(1)
+    expect(posted.filter((c) => c.event === 'search.zero')).toEqual([
+      expect.objectContaining({ event: 'search.zero', book: '', dim: 'tiên nghịch', n: 1 }),
+    ])
+    await expect.poll(() => siteQueueCount(page)).toBe(0)
+    await expectNoStatsText(page)
+  })
+
+  test('site-analytics.p2.search-zero: a phone-like or 3+ digit missing query sends search.zero with dim empty', async ({ page, context }) => {
+    const r2 = await mockR2(context, { books: [CACHED], tally: 'ok' })
+    await openApp(page)
+    await expect(bookCard(page)).toBeVisible()
+    await expect.poll(() => siteQueueCount(page), { timeout: 15000 }).toBe(0)
+
+    for (const query of ['0912 345 678', 'chương 123']) {
+      const before = r2.tallies.length
+      await searchFor(page, query)
+      await page.waitForTimeout(SETTLE_WAIT_MS)
+      await flushNow(page)
+      await expect.poll(() => r2.tallies.length, { timeout: 15000 }).toBeGreaterThan(before)
+      const zero = postedCounts(r2, before).filter((c) => c.event === 'search.zero')
+      expect(zero).toEqual([expect.objectContaining({ event: 'search.zero', dim: '', n: 1 })])
+    }
+  })
+
+  test('site-analytics.p2.search-settle: two settled queries count search 2 and each zero term once', async ({ page, context }) => {
+    const r2 = await mockR2(context, { books: [CACHED], tally: 'ok' })
+    await openApp(page)
+    await expect(bookCard(page)).toBeVisible()
+    await expect.poll(() => siteQueueCount(page), { timeout: 15000 }).toBe(0)
+
+    const before = r2.tallies.length
+    await searchFor(page, 'tiên')
+    await page.waitForTimeout(SETTLE_WAIT_MS)
+    await searchFor(page, 'tiên nghịch')
+    await page.waitForTimeout(SETTLE_WAIT_MS)
+    await flushNow(page)
+    await expect.poll(() => r2.tallies.length, { timeout: 15000 }).toBeGreaterThan(before)
+
+    const posted = postedCounts(r2, before)
+    expect(sumN(posted, 'search')).toBe(2)
+    expect(posted.filter((c) => c.event === 'search.zero').map((c) => c.dim).sort()).toEqual(['tiên', 'tiên nghịch'])
+  })
+
+  test('site-analytics.p2.search-zero: an existing-title search sends search and no search.zero', async ({ page, context }) => {
+    const r2 = await mockR2(context, { books: [CACHED], tally: 'ok' })
+    await openApp(page)
+    await expect(bookCard(page)).toBeVisible()
+    await expect.poll(() => siteQueueCount(page), { timeout: 15000 }).toBe(0)
+
+    const before = r2.tallies.length
+    await searchFor(page, 'Sách Mẫu')
+    await page.waitForTimeout(SETTLE_WAIT_MS)
+    await flushNow(page)
+    await expect.poll(() => r2.tallies.length, { timeout: 15000 }).toBeGreaterThan(before)
+
+    const posted = postedCounts(r2, before)
+    expect(sumN(posted, 'search')).toBe(1)
+    expect(posted.some((c) => c.event === 'search.zero')).toBe(false)
+  })
+
+  test('site-analytics.p2.search-settle: typing then clearing inside the settle window sends nothing', async ({ page, context }) => {
+    const r2 = await mockR2(context, { books: [CACHED], tally: 'ok' })
+    await openApp(page)
+    await expect(bookCard(page)).toBeVisible()
+    await expect.poll(() => siteQueueCount(page), { timeout: 15000 }).toBe(0)
+
+    const before = r2.tallies.length
+    await searchFor(page, 'tiên nghịch')
+    await page.waitForTimeout(300)
+    await searchFor(page, '')
+    await page.waitForTimeout(SETTLE_WAIT_MS)
+    await flushNow(page)
+    await page.waitForTimeout(500)
+    expect(postedCounts(r2, before).filter((c) => c.event.startsWith('search'))).toEqual([])
+    await expectNoStatsText(page)
+  })
 })
+
+/** Types into the library search field (replaces its text, one input event). */
+async function searchFor(page: Page, text: string): Promise<void> {
+  await page.getByRole('searchbox', { name: 'Tìm truyện' }).fill(text)
+}
+
+/** `online` is dispatched so the queue flushes now instead of on the 5-minute tick. */
+async function flushNow(page: Page): Promise<void> {
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+}
+
+/** Counts in the POST /tally bodies from index `from` on. */
+function postedCounts(r2: R2MockController, from: number): Tally['counts'] {
+  return r2.tallies.slice(from).flatMap((_, i) => parseTally(r2, from + i).counts)
+}
+
+function sumN(counts: Tally['counts'], event: string): number {
+  return counts.filter((c) => c.event === event).reduce((total, c) => total + c.n, 0)
+}
+
+/** The library shows no statistics text, whatever is queued. */
+async function expectNoStatsText(page: Page): Promise<void> {
+  const text = await page.locator('body').innerText()
+  expect(text).not.toMatch(/thống kê|tally|lượt xem|người dùng|search\.zero/i)
+}
+
+/** Wait after typing: the settle window is 1 500 ms, plus the 150 ms field debounce, with margin. */
+const SETTLE_WAIT_MS = 2500
