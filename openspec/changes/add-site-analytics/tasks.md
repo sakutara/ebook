@@ -146,7 +146,7 @@ Waves (suggested; the TL loop is the authority):
   - Depends: —
   - UI: —
   - Done when: `transformIndexHtml` plugin appends the deferred beacon script with the token only when `VITE_CF_BEACON_TOKEN` is set, never in the deployer build; `.env.example` documents it
-- [ ] 5.2 Motion tokens in `@theme`
+- [x] 5.2 Motion tokens in `@theme`
   - Scenarios: site-analytics.motion.reduced (tokens + reduced-motion rule)
   - Files: src/styles/app.css, tests/unit/motion-tokens.test.ts
   - Test: `npx vitest run tests/unit/motion-tokens.test.ts && npx tsc -b`
