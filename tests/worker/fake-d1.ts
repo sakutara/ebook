@@ -38,7 +38,18 @@ const LISTEN_UPSERT_PREFIX = 'INSERT INTO listen_stats '
 const SITE_UPSERT_PREFIX = 'INSERT INTO site_stats '
 const SITE_PRUNE_SQL = 'DELETE FROM site_stats WHERE day < ?1'
 const SITE_DAYS_SQL =
-  'SELECT day, event, dim, SUM(n) AS n FROM site_stats WHERE day BETWEEN ?1 AND ?2 GROUP BY day, event, dim'
+  "SELECT day, event, CASE WHEN event = 'search.zero' THEN '' ELSE dim END AS dim, SUM(n) AS n " +
+  "FROM site_stats WHERE day BETWEEN ?1 AND ?2 AND event <> 'pv.hour' " +
+  "GROUP BY day, event, CASE WHEN event = 'search.zero' THEN '' ELSE dim END"
+const SITE_HOURS_SQL =
+  "SELECT CAST(strftime('%w', day) AS INTEGER) AS wd, dim AS hour, SUM(n) AS n FROM site_stats " +
+  "WHERE day BETWEEN ?1 AND ?2 AND event = 'pv.hour' GROUP BY wd, hour"
+const SITE_TERMS_SQL =
+  "SELECT dim AS term, SUM(n) AS n FROM site_stats WHERE day BETWEEN ?1 AND ?2 AND event = 'search.zero' " +
+  "AND dim <> '' GROUP BY dim ORDER BY n DESC, dim LIMIT 100"
+const LISTENS_BY_BOOK_SQL =
+  'SELECT book_id AS book, SUM(sessions) AS sessions FROM listen_stats WHERE day BETWEEN ?1 AND ?2 ' +
+  'GROUP BY book_id'
 const SITE_BOOKS_SQL =
   "SELECT book_id, event, dim, SUM(n) AS n FROM site_stats WHERE day BETWEEN ?1 AND ?2 AND book_id <> '' " +
   'GROUP BY book_id, event, dim'
@@ -71,7 +82,8 @@ const LISTEN_RANGE_SQL =
 /**
  * In-memory stand-in for the D1 binding. Understands only the statements the Worker uses:
  * the read-counter upsert and read on `read_counts`, the listen_stats upsert and range read, and
- * the site_stats upsert, the four admin read SELECTs and the prune delete. Batch results are
+ * the site_stats upsert, the admin read SELECTs (days, books, cohorts, first, hours, terms, listens)
+ * and the prune delete. Batch results are
  * `{ results }` objects, as D1 returns them.
  * Any other SQL throws, so a typo fails the tests loudly. `batch()` runs its statements in order
  * and, like D1, rolls every change back when one of them throws.
@@ -231,12 +243,52 @@ export class FakeD1 implements D1Like {
 
     if (text === SITE_DAYS_SQL) {
       const [from, to] = values as [string, string]
-      const inRange = (r: SiteRecord) => r.day >= from && r.day <= to
+      const inRange = (r: SiteRecord) => r.day >= from && r.day <= to && r.event !== 'pv.hour'
       return groupSum(
         [...this.siteRows.values()],
-        (r) => ({ day: r.day, event: r.event, dim: r.dim }),
+        (r) => ({ day: r.day, event: r.event, dim: r.event === 'search.zero' ? '' : r.dim }),
         inRange,
       )
+    }
+
+    if (text === SITE_HOURS_SQL) {
+      const [from, to] = values as [string, string]
+      const inRange = (r: SiteRecord) => r.day >= from && r.day <= to && r.event === 'pv.hour'
+      const groups = new Map<string, { wd: number; hour: string; n: number }>()
+      for (const r of this.siteRows.values()) {
+        if (!inRange(r)) continue
+        const wd = new Date(`${r.day}T00:00:00Z`).getUTCDay()
+        const key = `${wd}|${r.dim}`
+        const g = groups.get(key)
+        if (g) g.n += r.n
+        else groups.set(key, { wd, hour: r.dim, n: r.n })
+      }
+      return [...groups.values()]
+    }
+
+    if (text === SITE_TERMS_SQL) {
+      const [from, to] = values as [string, string]
+      const inRange = (r: SiteRecord) =>
+        r.day >= from && r.day <= to && r.event === 'search.zero' && r.dim !== ''
+      return groupSum([...this.siteRows.values()], (r) => ({ term: r.dim }), inRange)
+        .sort((a, b) => {
+          const d = (b.n as number) - (a.n as number)
+          if (d !== 0) return d
+          return (a.term as string) < (b.term as string) ? -1 : (a.term as string) > (b.term as string) ? 1 : 0
+        })
+        .slice(0, 100)
+    }
+
+    if (text === LISTENS_BY_BOOK_SQL) {
+      const [from, to] = values as [string, string]
+      const groups = new Map<string, { book: string; sessions: number }>()
+      for (const r of this.listenRows.values()) {
+        if (r.day < from || r.day > to) continue
+        const g = groups.get(r.book_id)
+        if (g) g.sessions += r.sessions
+        else groups.set(r.book_id, { book: r.book_id, sessions: r.sessions })
+      }
+      return [...groups.values()]
     }
 
     if (text === SITE_BOOKS_SQL) {

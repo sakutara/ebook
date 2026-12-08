@@ -131,6 +131,12 @@ export interface SiteStatsBody {
   days: { day: string; event: string; dim: string; n: number }[]
   books: { book: string; event: string; dim: string; n: number }[]
   cohorts: { day: string; cohort: string; n: number }[]
+  /** Σ pv.hour by weekday (0 = Sunday) and Vietnam hour, over [from, to]. */
+  hours: { wd: number; hour: string; n: number }[]
+  /** Σ search.zero by non-empty term over [from, to], top 100 by n desc then term asc. */
+  terms: { term: string; n: number }[]
+  /** Σ listen_stats sessions by book over [from, to]. */
+  listens: { book: string; sessions: number }[]
 }
 
 export interface SiteStore {
@@ -148,14 +154,24 @@ const UPSERT_SQL =
   'n = n + excluded.n, updated_at = excluded.updated_at'
 const PRUNE_SQL = 'DELETE FROM site_stats WHERE day < ?1'
 const DAYS_SQL =
-  'SELECT day, event, dim, SUM(n) AS n FROM site_stats WHERE day BETWEEN ?1 AND ?2 ' +
-  'GROUP BY day, event, dim'
+  "SELECT day, event, CASE WHEN event = 'search.zero' THEN '' ELSE dim END AS dim, SUM(n) AS n " +
+  "FROM site_stats WHERE day BETWEEN ?1 AND ?2 AND event <> 'pv.hour' " +
+  "GROUP BY day, event, CASE WHEN event = 'search.zero' THEN '' ELSE dim END"
 const BOOKS_SQL =
   "SELECT book_id, event, dim, SUM(n) AS n FROM site_stats WHERE day BETWEEN ?1 AND ?2 AND book_id <> '' " +
   'GROUP BY book_id, event, dim'
 const COHORTS_SQL =
   "SELECT day, dim, SUM(n) AS n FROM site_stats WHERE day BETWEEN ?1 AND ?2 AND event = 'user.week' " +
   'GROUP BY day, dim'
+const HOURS_SQL =
+  "SELECT CAST(strftime('%w', day) AS INTEGER) AS wd, dim AS hour, SUM(n) AS n FROM site_stats " +
+  "WHERE day BETWEEN ?1 AND ?2 AND event = 'pv.hour' GROUP BY wd, hour"
+const TERMS_SQL =
+  "SELECT dim AS term, SUM(n) AS n FROM site_stats WHERE day BETWEEN ?1 AND ?2 AND event = 'search.zero' " +
+  "AND dim <> '' GROUP BY dim ORDER BY n DESC, dim LIMIT 100"
+const LISTENS_SQL =
+  'SELECT book_id AS book, SUM(sessions) AS sessions FROM listen_stats WHERE day BETWEEN ?1 AND ?2 ' +
+  'GROUP BY book_id'
 const FIRST_SQL = 'SELECT MIN(day) AS day FROM site_stats'
 /** Longest accepted admin range, in days (inclusive). */
 const MAX_SPAN = 366
@@ -345,8 +361,11 @@ export function siteStore(db: D1BatchLike): SiteStore {
         db.prepare(BOOKS_SQL).bind(range.from, range.to),
         db.prepare(COHORTS_SQL).bind(cohortFrom, range.cohortTo),
         db.prepare(FIRST_SQL).bind(),
+        db.prepare(HOURS_SQL).bind(range.from, range.to),
+        db.prepare(TERMS_SQL).bind(range.from, range.to),
+        db.prepare(LISTENS_SQL).bind(range.from, range.to),
       ])) as { results: Record<string, unknown>[] }[]
-      const [days, books, cohorts, first] = results.map((r) => r.results)
+      const [days, books, cohorts, first, hours, terms, listens] = results.map((r) => r.results)
       return {
         from: range.from,
         to: range.to,
@@ -369,6 +388,16 @@ export function siteStore(db: D1BatchLike): SiteStore {
           day: r.day as string,
           cohort: r.dim as string,
           n: Number(r.n),
+        })),
+        hours: (hours ?? []).map((r) => ({
+          wd: Number(r.wd),
+          hour: r.hour as string,
+          n: Number(r.n),
+        })),
+        terms: (terms ?? []).map((r) => ({ term: r.term as string, n: Number(r.n) })),
+        listens: (listens ?? []).map((r) => ({
+          book: r.book as string,
+          sessions: Number(r.sessions),
         })),
       }
     },

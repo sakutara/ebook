@@ -144,6 +144,9 @@ describe('siteStore.read', () => {
       days: [],
       books: [],
       cohorts: [],
+      hours: [],
+      terms: [],
+      listens: [],
     })
   })
 
