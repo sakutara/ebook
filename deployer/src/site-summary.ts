@@ -9,6 +9,43 @@ export interface TopRow {
   n: number
 }
 
+/**
+ * One row of the combined top-books table (ui.md W5): a book with any count in the range.
+ * `downloads` = dl.ok; `failures` = dl.fail + open.fail; `listens` = listen sessions.
+ */
+export interface CombinedBookRow {
+  book: string
+  /** null when the slug is not in the deployer catalog (UI shows "khác (<slug>)"). */
+  title: string | null
+  views: number
+  opens: number
+  downloads: number
+  listens: number
+  failures: number
+}
+
+/** Columns of the combined books table; the UI header buttons map to these keys. */
+export type BookSortKey = 'views' | 'opens' | 'downloads' | 'listens' | 'failures'
+
+export type SortDir = 'asc' | 'desc'
+
+/**
+ * Pure: returns a new array sorted by `key` in direction `dir`. Ties are broken by slug asc
+ * in both directions, so the order is stable. The input array and its rows are not mutated.
+ */
+export function sortCombinedBooks(
+  rows: readonly CombinedBookRow[],
+  key: BookSortKey,
+  dir: SortDir,
+): CombinedBookRow[] {
+  const sign = dir === 'desc' ? -1 : 1
+  return [...rows].sort((a, b) => {
+    const byKey = sign * (a[key] - b[key])
+    if (byKey !== 0) return byKey
+    return a.book < b.book ? -1 : a.book > b.book ? 1 : 0
+  })
+}
+
 export interface SiteTotals {
   pv: number
   open: number
@@ -71,6 +108,8 @@ export interface SiteSummary {
   topOpen: TopRow[]
   /** Top 10 by download-start count desc, ties by slug asc. */
   topDownload: TopRow[]
+  /** Every book with any count (views, opens, dl.ok, listens, failures); default opens desc, ties by slug asc. */
+  books: CombinedBookRow[]
   /**
    * DAU = user.active on `to`; WAU = Σ user.week over the ISO week containing `to`; MAU = Σ
    * user.month over the calendar month containing `to` (both partial if current).
@@ -210,6 +249,32 @@ function topN(entries: Map<string, number>, titles: Map<string, string>): TopRow
     .sort(([a, na], [b, nb]) => nb - na || (a < b ? -1 : a > b ? 1 : 0))
     .slice(0, TOP_N)
     .map(([book, n]) => ({ book, title: titles.get(book) ?? null, n }))
+}
+
+function combinedBooks(body: SiteStatsBody, titles: Map<string, string>): CombinedBookRow[] {
+  const acc = new Map<string, CombinedBookRow>()
+  const rowFor = (book: string): CombinedBookRow => {
+    let r = acc.get(book)
+    if (!r) {
+      r = { book, title: titles.get(book) ?? null, views: 0, opens: 0, downloads: 0, listens: 0, failures: 0 }
+      acc.set(book, r)
+    }
+    return r
+  }
+  for (const r of body.books) {
+    switch (r.event) {
+      case 'view': rowFor(r.book).views += r.n; break
+      case 'open': rowFor(r.book).opens += r.n; break
+      case 'dl.ok': rowFor(r.book).downloads += r.n; break
+      case 'dl.fail':
+      case 'open.fail': rowFor(r.book).failures += r.n; break
+    }
+  }
+  for (const r of body.listens) rowFor(r.book).listens += r.sessions
+  const withAnyCount = [...acc.values()].filter(
+    (r) => r.views + r.opens + r.downloads + r.listens + r.failures > 0,
+  )
+  return sortCombinedBooks(withAnyCount, 'opens', 'desc')
 }
 
 function usersFor(body: SiteStatsBody, from: string, to: string): SiteSummary['users'] {
@@ -371,6 +436,7 @@ export function summarizeSite(body: SiteStatsBody, titles: Map<string, string>, 
     topFailing,
     topOpen: topN(opens, titles),
     topDownload: topN(downloads, titles),
+    books: combinedBooks(body, titles),
     users: usersFor(body, from, to),
     cohorts: cohortsFor(body, to, today),
     time: timeFor(body, from, to),
