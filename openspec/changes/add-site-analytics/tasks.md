@@ -178,7 +178,7 @@ Waves (suggested; the TL loop is the authority):
   - Done when: DAU/New/Returning, WAU/MAU by calendar ISO week/month, newShare, cohort size and retention k∈{1,2,4,8} with "—" (null) when week C+k not ended or outside rows
 - [ ] 6.4 Stats tab shell + ListenSection extraction
   - Scenarios: listen-stats.tab.render, listen-stats.tab.shared-range, listen-stats.tab.not-connected, listen-stats.tab.loading, listen-stats.tab.empty, listen-stats.tab.error, listen-stats.tab.layout
-  - Files: deployer/src/ui/StatsTab.tsx, deployer/src/ui/ListenSection.tsx, tests/deployer/ui-stats.test.tsx
+  - Files: deployer/src/ui/StatsTab.tsx, deployer/src/ui/ListenSection.tsx, tests/deployer/ui-stats.test.tsx, tests/e2e/deployer-stats.spec.ts (TL: existing e2e opens Nghe first and follows the new range controls)
   - Test: `npx vitest run tests/deployer/ui-stats.test.tsx tests/deployer/listen-summary.test.ts`
   - Depends: 6.1
   - UI: W1, W1a, W1b, W1c, W1d
