@@ -31,7 +31,37 @@ export interface SiteSummary {
   /** null when the body has no previous period (compare line hidden). */
   prevTotals: SiteTotals | null
   /** Every day from..to inclusive, zero-filled. `dl` = download starts; `fail` = dl.fail + open.fail. */
-  series: { day: string; pv: number; open: number; dl: number; fail: number }[]
+  series: {
+    day: string
+    pv: number
+    open: number
+    dl: number
+    fail: number
+    requests: number
+    reports: number
+    searches: number
+    zero: number
+  }[]
+  /** Totals over [from, to] of `request` and `report` (device-counted on saved). */
+  inbox: { requests: number; reports: number }
+  device: {
+    /** Σ user.mode standalone ÷ Σ user.mode; null when Σ user.mode is 0. */
+    standaloneShare: number | null
+    /** Σ pv.offline ÷ Σ pv; null when Σ pv is 0. */
+    offlineShare: number | null
+    /** Share of Σ user.ver, desc by share then version asc; top 5 then 'khác' for the rest. [] when none. */
+    versions: { version: string; share: number }[]
+  }
+  search: {
+    searches: number
+    zero: number
+    /** zero ÷ searches; null when searches is 0. */
+    zeroRate: number | null
+    /** search.zero terms with count ≥ 2, top 50 (default list). */
+    terms: { term: string; n: number }[]
+    /** Top 50 terms regardless of count (the "Hiện cả từ chỉ có 1 lượt" list). */
+    allTerms: { term: string; n: number }[]
+  }
   /** pv, open, dlStart, dlOk. */
   funnel: [number, number, number, number]
   failReasons: { group: FailGroup; dl: number; open: number }[]
@@ -82,6 +112,8 @@ const COHORT_SPAN_DAYS = 63
 const RETENTION_WEEKS = [1, 2, 4, 8] as const
 
 const TOP_N = 10
+const VERSION_TOP_N = 5
+const TERMS_TOP_N = 50
 
 const DL_GROUP: Record<string, FailGroup> = {
   offline: 'Mất mạng',
@@ -240,8 +272,9 @@ export function summarizeSite(body: SiteStatsBody, titles: Map<string, string>, 
   const totals = totalsFor(body.days, from, to)
   const prevTotals = body.prev === null ? null : totalsFor(body.days, body.prev.from, body.prev.to)
 
-  const byDay = new Map<string, { pv: number; open: number; dl: number; fail: number }>()
-  for (let d = from; d <= to; d = nextDay(d)) byDay.set(d, { pv: 0, open: 0, dl: 0, fail: 0 })
+  const byDay = new Map<string, SiteSummary['series'][number]>()
+  for (let d = from; d <= to; d = nextDay(d))
+    byDay.set(d, { day: d, pv: 0, open: 0, dl: 0, fail: 0, requests: 0, reports: 0, searches: 0, zero: 0 })
   const groups = new Map<FailGroup, { dl: number; open: number }>(GROUPS.map((g) => [g, { dl: 0, open: 0 }]))
   for (const r of body.days) {
     const cell = byDay.get(r.day)
@@ -250,6 +283,10 @@ export function summarizeSite(body: SiteStatsBody, titles: Map<string, string>, 
       else if (r.event === 'open') cell.open += r.n
       else if (r.event === 'dl.start') cell.dl += r.n
       else if (r.event === 'dl.fail' || r.event === 'open.fail') cell.fail += r.n
+      else if (r.event === 'request') cell.requests += r.n
+      else if (r.event === 'report') cell.reports += r.n
+      else if (r.event === 'search') cell.searches += r.n
+      else if (r.event === 'search.zero') cell.zero += r.n
     }
     if (r.day < from || r.day > to) continue
     if (r.event === 'dl.fail' && DL_GROUP[r.dim]) groups.get(DL_GROUP[r.dim])!.dl += r.n
@@ -278,10 +315,57 @@ export function summarizeSite(body: SiteStatsBody, titles: Map<string, string>, 
     .slice(0, TOP_N)
     .map(([book, f]) => ({ book, title: titles.get(book) ?? null, dlFail: f.dlFail, openFail: f.openFail }))
 
+  const series = [...byDay.values()]
+  const inbox = { requests: 0, reports: 0 }
+  const search = { searches: 0, zero: 0 }
+  const modes = { standalone: 0, all: 0 }
+  let pvAll = 0
+  let offline = 0
+  const versionCount = new Map<string, number>()
+  for (const r of body.days) {
+    if (r.day < from || r.day > to) continue
+    if (r.event === 'request') inbox.requests += r.n
+    else if (r.event === 'report') inbox.reports += r.n
+    else if (r.event === 'search') search.searches += r.n
+    else if (r.event === 'search.zero') search.zero += r.n
+    else if (r.event === 'user.mode') {
+      modes.all += r.n
+      if (r.dim === 'standalone') modes.standalone += r.n
+    } else if (r.event === 'pv') pvAll += r.n
+    else if (r.event === 'pv.offline') offline += r.n
+    else if (r.event === 'user.ver') versionCount.set(r.dim, (versionCount.get(r.dim) ?? 0) + r.n)
+  }
+  const verTotal = [...versionCount.values()].reduce((a, b) => a + b, 0)
+  const ranked = [...versionCount.entries()]
+    .filter(([, n]) => n > 0)
+    .sort(([va, na], [vb, nb]) => nb - na || (va < vb ? -1 : va > vb ? 1 : 0))
+  const versions: SiteSummary['device']['versions'] = ranked
+    .slice(0, VERSION_TOP_N)
+    .map(([version, n]) => ({ version, share: n / verTotal }))
+  const restN = ranked.slice(VERSION_TOP_N).reduce((a, [, n]) => a + n, 0)
+  if (restN > 0) versions.push({ version: 'khác', share: restN / verTotal })
+
+  const termRows = [...body.terms]
+    .sort((a, b) => b.n - a.n || (a.term < b.term ? -1 : a.term > b.term ? 1 : 0))
+    .map(({ term, n }) => ({ term, n }))
+
   return {
     totals,
     prevTotals,
-    series: [...byDay.entries()].map(([day, v]) => ({ day, ...v })),
+    series,
+    inbox,
+    device: {
+      standaloneShare: modes.all === 0 ? null : modes.standalone / modes.all,
+      offlineShare: pvAll === 0 ? null : offline / pvAll,
+      versions,
+    },
+    search: {
+      searches: search.searches,
+      zero: search.zero,
+      zeroRate: search.searches === 0 ? null : search.zero / search.searches,
+      terms: termRows.filter((t) => t.n >= 2).slice(0, TERMS_TOP_N),
+      allTerms: termRows.slice(0, TERMS_TOP_N),
+    },
     funnel: [totals.pv, totals.open, totals.dlStart, totals.dlOk],
     failReasons: GROUPS.map((group) => ({ group, ...groups.get(group)! })),
     topFailing,
