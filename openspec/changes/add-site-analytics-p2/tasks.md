@@ -145,7 +145,7 @@ Waves (suggested; the TL loop is the authority)
   - Depends: —
   - UI: W2 (bars), M8
   - Done when: SVG bar chart for 24 hours or 7 weekdays with highlight on hover/focus/←→ (fill colour transition with tokens only, `motion-reduce` outcome), readout, accessible text alternative, handles all-zero input; no new dependency
-- [ ] 6.2 TimePanel (hour + weekday)
+- [x] 6.2 TimePanel (hour + weekday)
   - Scenarios: site-analytics.p2.by-hour, site-analytics.p2.by-weekday
   - Files: deployer/src/ui/TimePanel.tsx, tests/deployer/time-panel.test.tsx
   - Test: `npx vitest run tests/deployer/time-panel.test.tsx`
