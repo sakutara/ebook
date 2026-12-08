@@ -236,7 +236,7 @@ Waves (suggested; the TL loop is the authority):
   - Depends: 3.2 (3.3, 4.1, 4.2 merged)
   - UI: —
   - Done when: online start → one `POST r2.test/tally` with `pv library` and `user.active`; offline start sends none, then online sends; reader/library screens show nothing new (AC7); existing e2e still pass (r2-mock change is additive)
-- [ ] 7.2 Deployer e2e: overview narrow and motion
+- [x] 7.2 Deployer e2e: overview narrow and motion
   - Scenarios: site-analytics.dashboard.layout, site-analytics.motion.m1, site-analytics.motion.m2, site-analytics.motion.reduced
   - Files: tests/e2e/deployer-stats.spec.ts
   - Test: `npx playwright test tests/e2e/deployer-stats.spec.ts`
