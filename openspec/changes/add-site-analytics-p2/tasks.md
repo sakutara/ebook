@@ -46,7 +46,7 @@ Waves (suggested; the TL loop is the authority)
   - Depends: 1.1 (shared case table must exist)
   - UI: —
   - Done when: new `SiteEvent` members, `AppMode`, `vnHour` (16:59/17:00 UTC → 23/00), `VERSION_RE`, `guardTerm` identical in behaviour to the Worker copy and run over `tests/shared/guard-term-cases.json`; P1 model tests green
-- [ ] 2.2 Model: `userTouch` adds user.mode and user.ver
+- [x] 2.2 Model: `userTouch` adds user.mode and user.ver
   - Scenarios: site-analytics.p2.mode, site-analytics.p2.bad-version
   - Files: src/stats/site-model.ts, tests/unit/site-model-user-p2.test.ts
   - Test: `npx vitest run tests/unit/site-model.test.ts tests/unit/site-model-user-p2.test.ts`
