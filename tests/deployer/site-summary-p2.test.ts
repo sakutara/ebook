@@ -202,9 +202,18 @@ describe('site-analytics.p2.inbox', () => {
     })
     const s = summarizeSite(b, new Map(), TODAY)
     expect(s.series).toEqual([
-      { day: '2026-12-01', pv: 4, open: 0, dl: 0, fail: 0, requests: 1, reports: 0, searches: 5, zero: 2 },
-      { day: '2026-12-02', pv: 0, open: 0, dl: 0, fail: 0, requests: 0, reports: 0, searches: 0, zero: 0 },
-      { day: '2026-12-03', pv: 0, open: 0, dl: 0, fail: 0, requests: 0, reports: 3, searches: 0, zero: 0 },
+      {
+        day: '2026-12-01', pv: 4, open: 0, dl: 0, fail: 0, requests: 1, reports: 0, searches: 5, zero: 2,
+        dlOk: 0, dlFail: 0, openFail: 0, appError: 0, dau: 0,
+      },
+      {
+        day: '2026-12-02', pv: 0, open: 0, dl: 0, fail: 0, requests: 0, reports: 0, searches: 0, zero: 0,
+        dlOk: 0, dlFail: 0, openFail: 0, appError: 0, dau: 0,
+      },
+      {
+        day: '2026-12-03', pv: 0, open: 0, dl: 0, fail: 0, requests: 0, reports: 3, searches: 0, zero: 0,
+        dlOk: 0, dlFail: 0, openFail: 0, appError: 0, dau: 0,
+      },
     ])
   })
 })

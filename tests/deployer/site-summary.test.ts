@@ -73,9 +73,39 @@ describe('site-analytics.dashboard.overview', () => {
     })
     const s = summarizeSite(b, new Map(), '2026-12-08')
     expect(s.series).toEqual([
-      { day: '2026-12-01', pv: 4, open: 2, dl: 0, fail: 0, requests: 0, reports: 0, searches: 0, zero: 0 },
-      { day: '2026-12-02', pv: 0, open: 0, dl: 0, fail: 0, requests: 0, reports: 0, searches: 0, zero: 0 },
-      { day: '2026-12-03', pv: 0, open: 0, dl: 3, fail: 3, requests: 0, reports: 0, searches: 0, zero: 0 },
+      {
+        day: '2026-12-01', pv: 4, open: 2, dl: 0, fail: 0, requests: 0, reports: 0, searches: 0, zero: 0,
+        dlOk: 0, dlFail: 0, openFail: 0, appError: 0, dau: 0,
+      },
+      {
+        day: '2026-12-02', pv: 0, open: 0, dl: 0, fail: 0, requests: 0, reports: 0, searches: 0, zero: 0,
+        dlOk: 0, dlFail: 0, openFail: 0, appError: 0, dau: 0,
+      },
+      {
+        day: '2026-12-03', pv: 0, open: 0, dl: 3, fail: 3, requests: 0, reports: 0, searches: 0, zero: 0,
+        dlOk: 0, dlFail: 1, openFail: 2, appError: 0, dau: 0,
+      },
+    ])
+  })
+
+  it('site-analytics.p2.csv-day series entries carry per-day dlOk, dlFail, openFail, appError and dau', () => {
+    const b = body({
+      days: [
+        day('2026-12-01', 'dl.ok', '', 4),
+        day('2026-12-01', 'dl.fail', 'network', 1),
+        day('2026-12-01', 'app.error', '', 2),
+        day('2026-12-01', 'user.active', '', 7),
+        day('2026-12-02', 'open.fail', 'offline', 3),
+        day('2026-12-02', 'user.active', '', 5),
+        day('2026-12-02', 'user.active', '', 1),
+        day('2026-12-08', 'user.active', '', 99), // outside the range: not in series
+      ],
+    })
+    const s = summarizeSite(b, new Map(), '2026-12-08')
+    expect(s.series.map((r) => [r.day, r.dlOk, r.dlFail, r.openFail, r.appError, r.dau])).toEqual([
+      ['2026-12-01', 4, 1, 0, 2, 7],
+      ['2026-12-02', 0, 0, 3, 0, 6],
+      ['2026-12-03', 0, 0, 0, 0, 0],
     ])
   })
 
