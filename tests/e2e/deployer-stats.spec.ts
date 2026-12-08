@@ -918,6 +918,11 @@ test.describe('deployer stats P2 dashboard', () => {
       const jumps = samples.tops.slice(1).filter((t, i) => t !== samples.tops[i]).length
       expect(jumps, `row order changed in ${jumps} steps (${mode})`).toBeLessThanOrEqual(1)
       expect(samples.transforms.every((t) => t === 'none' || t === 'matrix(1, 0, 0, 1, 0, 0)')).toBe(true)
+      // M9: the rows themselves declare no transition, so a later change cannot make them glide.
+      const rowTransitions = await table
+        .locator('tbody tr')
+        .evaluateAll((rows) => rows.map((r) => getComputedStyle(r).transitionDuration))
+      expect(rowTransitions.every((d) => d.split(',').every((x) => parseFloat(x) < 0.001))).toBe(true)
     }
   })
 
