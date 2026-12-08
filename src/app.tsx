@@ -1,3 +1,5 @@
+import { isFacebookBrowser } from './domain/in-app-browser'
+import { FacebookNotice } from './ui/FacebookNotice'
 import type { ComponentType } from 'preact'
 import { syncStatus } from './sync/sync-engine'
 import { updateAvailable, applyUpdate } from './pwa'
@@ -61,6 +63,17 @@ export function App({ pages, donate = null }: { pages: Pages; donate?: DonateCon
   // A shared book link shows the library (its popup opens there).
   const r: Route = cur.name === 'book' ? { name: 'library' } : cur
   const showBanner = donate !== null
+
+  if (r.name === 'read' && isFacebookBrowser()) {
+    return (
+      <main class="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-4 px-gutter">
+        <FacebookNotice />
+        <a href="#/" class="inline-flex min-h-11 items-center text-fluid-sm font-semibold text-accent">
+          Về tủ truyện
+        </a>
+      </main>
+    )
+  }
 
   if (r.name === 'read') {
     return (

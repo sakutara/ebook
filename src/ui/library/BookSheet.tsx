@@ -1,4 +1,6 @@
 import { useEffect, useRef } from 'preact/hooks'
+import { isFacebookBrowser } from '../../domain/in-app-browser'
+import { FacebookNotice } from '../FacebookNotice'
 import { Icon, IconButton } from '../icons/Icon'
 import { useBackClose } from '../useBackClose'
 import { CoverImage } from './CoverImage'
@@ -35,6 +37,7 @@ function sizeText(bytes: number): string {
  */
 export function BookSheet(p: BookSheetProps) {
   const { book, cached, stale, localOnly, fraction } = p.card
+  const blocked = isFacebookBrowser()
   const canRead = p.online || cached
   const canDownload = p.online || cached
   const pct = fraction === undefined ? undefined : Math.round(fraction * 100)
@@ -50,7 +53,7 @@ export function BookSheet(p: BookSheetProps) {
   useBackClose(true, p.onClose)
 
   useEffect(() => {
-    actions.current?.querySelector<HTMLButtonElement>('button')?.focus()
+    actions.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus()
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !coveredRef.current) onCloseRef.current()
     }
@@ -203,19 +206,20 @@ export function BookSheet(p: BookSheetProps) {
         )}
 
         <div ref={actions} class="mt-auto flex shrink-0 flex-col gap-3 pt-5">
+          {blocked && <FacebookNotice />}
           <div class="flex flex-wrap items-center justify-center gap-2">
             <IconButton
               icon={canRead ? 'read' : 'cloud-off'}
               label={canRead ? (pct ? 'Đọc tiếp' : 'Đọc truyện') : 'Cần mạng để đọc'}
               variant="primary"
-              disabled={!canRead}
+              disabled={!canRead || blocked}
               class="size-14"
               onClick={p.onRead}
             />
             <IconButton
               icon={canDownload ? 'download' : 'cloud-off'}
               label={canDownload ? 'Tải tệp EPUB về máy' : 'Cần mạng để tải'}
-              disabled={!canDownload}
+              disabled={!canDownload || blocked}
               class="size-12 border border-line bg-surface-2"
               onClick={p.onDownload}
             />
