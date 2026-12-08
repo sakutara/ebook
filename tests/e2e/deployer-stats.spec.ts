@@ -157,6 +157,9 @@ function siteBody(from: string, to: string, scale: number) {
     days,
     books,
     cohorts,
+    hours: [],
+    terms: [],
+    listens: [],
   }
 }
 
