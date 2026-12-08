@@ -40,6 +40,9 @@ async function connectedStore(listenStats: AdminClient['listenStats']) {
   return { store, client, createClient: () => client }
 }
 
+/** Opens the Nghe section of the Thống kê shell. */
+const openListen = () => fireEvent.click(screen.getByRole('tab', { name: 'Nghe' }))
+
 describe('listen-stats tab', () => {
   it('listen-stats.tab.render: tiles, engine split, both captioned tables and vi-VN grouping for the last 30 days', async () => {
     const listenStats = vi.fn(async () => body())
@@ -47,6 +50,7 @@ describe('listen-stats tab', () => {
     store.catalog.value = [metadata('pham', 'Phàm Nhân Tu Tiên')]
     render(<StatsTab store={store} createClient={createClient} />)
 
+    openListen()
     await screen.findByText(/Engine: TinyVoca/)
     expect(listenStats).toHaveBeenCalledWith(daysBefore(TODAY, 29), TODAY)
     const tiles = document.querySelector('dl')!
@@ -63,6 +67,47 @@ describe('listen-stats tab', () => {
     expect(within(top).getByText('2. sach')).toBeInTheDocument()
   })
 
+  it('listen-stats.tab.render: opens on Tổng quan with the overview and users slots and makes no listen request', async () => {
+    const listenStats = vi.fn(async () => body())
+    const { store, createClient } = await connectedStore(listenStats)
+    render(<StatsTab store={store} createClient={createClient} />)
+
+    expect(screen.getByRole('tab', { name: 'Tổng quan' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Nghe' })).toHaveAttribute('aria-selected', 'false')
+    expect(screen.getByTestId('overview-slot')).toBeInTheDocument()
+    expect(screen.getByTestId('users-slot')).toBeInTheDocument()
+    expect(screen.getByRole('tablist', { name: 'Phần thống kê' })).toBeInTheDocument()
+    expect(listenStats).not.toHaveBeenCalled()
+  })
+
+  it('listen-stats.tab.render: the section switch moves between tabs with the arrow keys and loads Nghe', async () => {
+    const listenStats = vi.fn(async () => body())
+    const { store, createClient } = await connectedStore(listenStats)
+    render(<StatsTab store={store} createClient={createClient} />)
+
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Tổng quan' }), { key: 'ArrowRight' })
+    expect(screen.getByRole('tab', { name: 'Nghe' })).toHaveAttribute('aria-selected', 'true')
+    await screen.findByText(/Engine: TinyVoca/)
+    expect(listenStats).toHaveBeenCalledTimes(1)
+
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Nghe' }), { key: 'ArrowLeft' })
+    expect(screen.getByRole('tab', { name: 'Tổng quan' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByTestId('overview-slot')).toBeInTheDocument()
+  })
+
+  it('listen-stats.tab.shared-range: 7 ngày picked in Tổng quan is the range the Nghe section loads', async () => {
+    const listenStats = vi.fn(async () => body([], daysBefore(TODAY, 6), TODAY))
+    const { store, createClient } = await connectedStore(listenStats)
+    render(<StatsTab store={store} createClient={createClient} />)
+
+    fireEvent.click(screen.getByRole('button', { name: '7 ngày' }))
+    expect(listenStats).not.toHaveBeenCalled()
+    openListen()
+    await screen.findByText('Chưa có phiên nghe nào trong khoảng này')
+    expect(listenStats).toHaveBeenCalledTimes(1)
+    expect(listenStats).toHaveBeenCalledWith(daysBefore(TODAY, 6), TODAY)
+  })
+
   it('listen-stats.tab.not-connected: shows the connect hint and makes no request', () => {
     const listenStats = vi.fn(async () => body())
     const worker = fakeWorker()
@@ -70,6 +115,8 @@ describe('listen-stats tab', () => {
     const createClient = () => ({ ...worker.client, listenStats })
     render(<StatsTab store={store} createClient={createClient} />)
 
+    expect(screen.getByText('Kết nối Worker để xem thống kê')).toBeInTheDocument()
+    openListen()
     expect(screen.getByText('Kết nối Worker để xem thống kê')).toBeInTheDocument()
     expect(listenStats).not.toHaveBeenCalled()
   })
@@ -80,19 +127,23 @@ describe('listen-stats tab', () => {
     const { store, createClient } = await connectedStore(listenStats)
     const { container } = render(<StatsTab store={store} createClient={createClient} />)
 
+    openListen()
     expect(screen.getAllByText('…')).toHaveLength(4)
+    fireEvent.click(screen.getByRole('button', { name: 'Tuỳ chọn' }))
     expect(screen.getByRole('button', { name: 'Xem' })).toBeDisabled()
-    expect(container.firstElementChild).toHaveAttribute('aria-busy', 'true')
+    expect(container.querySelector('[aria-busy]')).toHaveAttribute('aria-busy', 'true')
 
     answer(body())
     await screen.findByText(/Engine: TinyVoca/)
-    expect(container.firstElementChild).toHaveAttribute('aria-busy', 'false')
+    expect(container.querySelector('[aria-busy]')).toHaveAttribute('aria-busy', 'false')
+    expect(screen.getByRole('button', { name: 'Xem' })).not.toBeDisabled()
   })
 
   it('listen-stats.tab.empty: says there are no sessions, tiles are 0 and tables are hidden', async () => {
     const { store, createClient } = await connectedStore(async () => body([]))
     render(<StatsTab store={store} createClient={createClient} />)
 
+    openListen()
     expect(await screen.findByText('Chưa có phiên nghe nào trong khoảng này')).toBeInTheDocument()
     expect(screen.queryByRole('table')).toBeNull()
     expect(screen.getAllByText('0')).not.toHaveLength(0)
@@ -109,14 +160,35 @@ describe('listen-stats tab', () => {
     })
     render(<StatsTab store={store} createClient={createClient} />)
 
+    openListen()
     expect(await screen.findByRole('alert')).toHaveTextContent(text)
     expect(screen.queryByRole('table')).toBeNull()
+  })
+
+  it('listen-stats.tab.error.invalid-range: a range over 366 days or from after to shows the message and sends no request', async () => {
+    const listenStats = vi.fn(async () => body())
+    const { store, createClient } = await connectedStore(listenStats)
+    render(<StatsTab store={store} createClient={createClient} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tuỳ chọn' }))
+    fireEvent.input(screen.getByLabelText('Từ ngày'), { target: { value: daysBefore(TODAY, 400) } })
+    fireEvent.input(screen.getByLabelText('Đến ngày'), { target: { value: TODAY } })
+    fireEvent.click(screen.getByRole('button', { name: 'Xem' }))
+    expect(screen.getByText('Khoảng ngày không hợp lệ (tối đa 366 ngày)')).toBeInTheDocument()
+
+    fireEvent.input(screen.getByLabelText('Từ ngày'), { target: { value: TODAY } })
+    fireEvent.input(screen.getByLabelText('Đến ngày'), { target: { value: daysBefore(TODAY, 1) } })
+    fireEvent.click(screen.getByRole('button', { name: 'Xem' }))
+    expect(screen.getByText('Khoảng ngày không hợp lệ (tối đa 366 ngày)')).toBeInTheDocument()
+    expect(listenStats).not.toHaveBeenCalled()
   })
 
   it('listen-stats.tab.layout.narrow: tiles are 2 by 2 below 640 px, controls are 44 px high, no wide-only classes', async () => {
     const { store, createClient } = await connectedStore(async () => body())
     const { container } = render(<StatsTab store={store} createClient={createClient} />)
+    openListen()
     await screen.findByText(/Engine: TinyVoca/)
+    fireEvent.click(screen.getByRole('button', { name: 'Tuỳ chọn' }))
 
     const tiles = document.querySelector('dl')!
     expect(tokens(tiles)).toContain('grid-cols-2')
@@ -126,11 +198,13 @@ describe('listen-stats tab', () => {
     expect(tokens(tables).some((t) => /^grid-cols-/.test(t))).toBe(false)
     expect(tokens(screen.getByRole('button', { name: 'Xem' }))).toContain('min-h-11')
     expect(tokens(screen.getByLabelText('Từ ngày'))).toContain('min-h-11')
+    for (const tab of screen.getAllByRole('tab')) expect(tokens(tab)).toContain('min-h-11')
   })
 
   it('listen-stats.tab.layout.wide: tiles are 4 in a row from 640 px and the tables sit side by side from 1024 px', async () => {
     const { store, createClient } = await connectedStore(async () => body())
     const { container } = render(<StatsTab store={store} createClient={createClient} />)
+    openListen()
     await screen.findByText(/Engine: TinyVoca/)
 
     const tiles = document.querySelector('dl')!
@@ -139,16 +213,18 @@ describe('listen-stats tab', () => {
     expect(tokens(tables)).toContain('lg:grid-cols-2')
   })
 
-  it('listen-stats.motion.m1: tab and preset buttons change colour only, like the existing tabs (transition-colors, no raw ms or easing)', async () => {
+  it('listen-stats.motion.m1: tab and preset buttons change colour only (transition-colors, --dur-fast, --ease-out, no raw ms)', async () => {
     const { store, createClient } = await connectedStore(async () => body())
     render(<StatsTab store={store} createClient={createClient} />)
+    openListen()
     await screen.findByText(/Engine: TinyVoca/)
 
-    for (const name of ['7 ngày', '30 ngày']) {
-      const t = tokens(screen.getByRole('button', { name }))
+    for (const el of [...screen.getAllByRole('tab'), ...['7 ngày', '30 ngày', '90 ngày'].map((n) => screen.getByRole('button', { name: n }))]) {
+      const t = tokens(el)
       expect(t).toContain('transition-colors')
-      expect(t.some((c) => c.startsWith('ease-') || c.startsWith('duration-') || /\[\d+m?s\]/.test(c))).toBe(false)
-      expect(t.some((c) => c.startsWith('transition-all') || c.startsWith('duration-1'))).toBe(false)
+      expect(t).toContain('duration-(--dur-fast)')
+      expect(t).toContain('ease-(--ease-out)')
+      expect(t.some((c) => /\[\d+m?s\]/.test(c) || c.startsWith('transition-all') || c === 'duration-100' || c === 'duration-150')).toBe(false)
     }
   })
 
