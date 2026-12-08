@@ -9,8 +9,9 @@ import { localOnlyAdapter } from './sync/adapters'
 import { createSyncEngine } from './sync/sync-engine'
 import { createListenQueue } from './stats/listen-queue'
 import { createSiteQueue } from './stats/site-queue'
-import { createSiteStats, setSiteStats, siteStats, type UserReader } from './stats/site-stats'
-import { type Screen, type UserState } from './stats/site-model'
+import { createSiteStats, setSiteStats, siteStats, type CtxReader, type UserReader } from './stats/site-stats'
+import { type AppMode, type Screen, type UserState } from './stats/site-model'
+import { APP_VERSION } from './changelog'
 import { setListenQueue } from './ui/reader/useListen'
 import { initPWA } from './pwa'
 import { route, startRouter, type Route } from './router'
@@ -47,7 +48,17 @@ const readSiteUser: UserReader = async () => {
   const row = await db.settings.get('stats.user')
   return (row?.value as UserState | undefined) ?? null
 }
-setSiteStats(siteQueue ? createSiteStats(siteQueue, undefined, readSiteUser) : null)
+// Standalone = installed app (display-mode standalone or fullscreen, or iOS navigator.standalone).
+function appMode(): AppMode {
+  const nav = navigator as Navigator & { standalone?: boolean }
+  const displayMode =
+    typeof window.matchMedia === 'function' &&
+    (window.matchMedia('(display-mode: standalone)').matches ||
+      window.matchMedia('(display-mode: fullscreen)').matches)
+  return displayMode || nav.standalone === true ? 'standalone' : 'browser'
+}
+const readSiteCtx: CtxReader = () => ({ mode: appMode(), version: APP_VERSION, online: navigator.onLine })
+setSiteStats(siteQueue ? createSiteStats(siteQueue, undefined, readSiteUser, readSiteCtx) : null)
 siteQueue?.start()
 startRouter()
 if (siteQueue) {
@@ -66,6 +77,7 @@ if (siteQueue) {
     if (key === lastRoute) return
     lastRoute = key
     siteStats().pageView(SCREEN[r.name])
+    if (r.name === 'book') siteStats().bookViewed(r.id)
   })
   window.addEventListener('error', () => siteStats().appError())
   window.addEventListener('unhandledrejection', () => siteStats().appError())
