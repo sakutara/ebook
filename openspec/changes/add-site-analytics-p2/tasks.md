@@ -182,7 +182,7 @@ Waves (suggested; the TL loop is the authority)
   - Done when: combined table (Xem, Mở, Tải, Nghe, Lỗi) with header sort (`aria-sort`, keyboard), unknown slug shown as "khác (slug)", top 20 with "Xem thêm" expand per spec + ui.md, M9: no row movement, active arrow colour only; props only
 - [ ] 6.7 Overview: mount panels, books table, CSV buttons
   - Scenarios: site-analytics.p2.csv-day, site-analytics.p2.csv-escape, site-analytics.p2.by-weekday, site-analytics.p2.device, site-analytics.p2.terms, site-analytics.p2.books
-  - Files: deployer/src/ui/SiteOverview.tsx, tests/deployer/site-overview-p2-mount.test.tsx
+  - Files: deployer/src/ui/SiteOverview.tsx, tests/deployer/site-overview-p2-mount.test.tsx, tests/deployer/site-overview.test.tsx, tests/deployer/stats-motion.test.tsx (TL: P1 top-10 table is replaced by the combined BooksTable; minimal P1 assertion updates)
   - Test: `npx vitest run tests/deployer`
   - Depends: 5.4, 6.5 (6.2, 6.3, 6.4, 6.6 merged)
   - UI: W1–W6, M10
