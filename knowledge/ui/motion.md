@@ -9,7 +9,7 @@ generated: { by: claude-opus-5-5, at: 2026-12-01T10:00:00+07:00 }
 
 # Tokens
 
-Home: `@theme` in `src/styles/app.css` — added by `add-site-analytics` (first change to use
+Home: `@theme` in `src/styles/app.css` — added by `add-site-analytics` (2026-12-08, first change to use
 them; usage `duration-(--dur-fast) ease-(--ease-out)`). Defining `--ease-out`/`--ease-in` there
 replaces Tailwind's default `ease-out`/`ease-in` curves app-wide (intended). Older code still
 uses raw `duration-150/200/300` until touched.

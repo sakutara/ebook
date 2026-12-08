@@ -66,6 +66,11 @@ Options weighed:
 
 # Consequences
 
+- **Implemented** in `add-site-analytics` phase 1 (main@051fbe4, archived 2026-12-08):
+  `worker/src/tally.ts`, `worker/migrations/0003_site_stats.sql`, `src/stats/site-*.ts`, deployer
+  Thống kê. The admin `days` window also reaches back to the first of the Vietnam month of `to`
+  (complete MAU for short ranges).
+
 - The owner applies migration 0003 and deploys the Worker (with its Cron Trigger) before the app release; an app
   talking to an old Worker keeps its queue and retries.
 - Numbers are approximate: visitors who leave before the app script runs, blocked storage,

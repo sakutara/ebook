@@ -284,7 +284,7 @@ just a link to the sheet; per-book linking is not cheap.
   "Người dùng" (S1, S1b, S2–S5) + Cloudflare Web Analytics on. AC1–AC12, AC14–AC20.
 - **P2 (deployable)**: Should items (hourly + weekday, install share, search counts and
   zero-result words, requests/reports daily counts, combined top books, CSV). AC13, AC21.
-  Depends on P1.
+  Depends on P1. **Moved to change `add-site-analytics-p2` at archive (2026-12-08).**
 - **P3 (optional)**: Later items, each only after an explicit owner yes.
 
 ## Owner answers (2026-12-08)

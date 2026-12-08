@@ -3,12 +3,12 @@ type: Domain Concept
 title: Site analytics ("thống kê trang")
 description: What is counted (page views, book opens, downloads, failures, app errors, user flags), on which Vietnam day, how DAU/WAU/MAU and weekly retention are derived without any identifier, and where the owner sees it.
 tags: [stats, analytics, worker, deployer]
-status: draft
+status: stable
 generated: { by: claude-opus-5-5, at: 2026-12-08T14:00:00+07:00 }
 ---
 
-Decision: [0013](/decisions/0013-anonymous-site-analytics-d1.md). Change: `openspec/changes/add-site-analytics/`
-(design.md has the full contracts). Store: [siteQueue / site_stats](/data/site-queue.md). UI:
+Decision: [0013](/decisions/0013-anonymous-site-analytics-d1.md). Spec: `openspec/specs/site-analytics/spec.md`, `openspec/specs/worker/spec.md`; design:
+`openspec/changes/archive/2026-12-08-add-site-analytics/design.md`. Phase 2: `openspec/changes/add-site-analytics-p2/`. Store: [siteQueue / site_stats](/data/site-queue.md). UI:
 [Stats dashboard](/ui/stats-dashboard.md).
 
 # Day
@@ -19,7 +19,7 @@ from that day. Listen stats ([Listen stats](/domain/listen-stats.md)) keep the d
 # Events (phase 1)
 | event | book | dim |
 |---|---|---|
-| `pv` page view: app start, every route change, tap-opened book popup, donate dialog | `''` | screen |
+| `pv` page view: app start, every route change, tap-opened book popup, donate dialog (`DonateBanner.tsx`) | `''` | screen |
 | `open` reader ready | slug | `''` |
 | `open.fail` reader error view | slug | offline, download, not-found, corrupt, other |
 | `dl.start` / `dl.ok` user-started download (not stale refresh) | slug | `''` |
@@ -37,6 +37,7 @@ first activity of a new day it counts `user.active`; first ever `user.new`; new 
 `user.week` (cohort dim); new month `user.month`. A clock moved back counts nothing.
 - DAU = Σ `user.active` per day; returning = DAU − new.
 - WAU = Σ `user.week` over an ISO week; MAU = Σ `user.month` over a month (calendar, not sliding).
+  The admin read always returns the whole Vietnam month of `to`, so MAU is complete for short ranges.
 - Retention(C, k) = Σ `user.week` dim C in week C+k ÷ Σ in week C; k = 1, 2, 4, 8; "—" until
   week C+k has ended.
 Approximate: cleared storage or private windows = new user; two browsers = two users; Safari

@@ -91,3 +91,10 @@
 ## 2026-12-08 — add-site-analytics: EA
 - Owner verified [0013](/decisions/0013-anonymous-site-analytics-d1.md) option A (now stable): Vietnam day (Asia/Ho_Chi_Minh), ingest path `POST /tally`, id-less user flags (DAU/WAU/MAU, weekly cohorts), 1-year retention by Worker cron, Cloudflare Web Analytics via build-time beacon.
 - Added [Site analytics](/domain/site-analytics.md), [siteQueue / site_stats](/data/site-queue.md) (Dexie v8, D1 migration 0003), [Stats dashboard](/ui/stats-dashboard.md); [Motion](/ui/motion.md) tokens move into `@theme` with this change; [Deploy the R2 Worker](/playbooks/deploy-r2-worker.md) gets the 0003 + cron + Web Analytics section.
+
+## 2026-12-08 — add-site-analytics archived (phase 1)
+- Merged on `main` (051fbe4; unit 1296 tests / 115 files, e2e 247); archived to `openspec/changes/archive/2026-12-08-add-site-analytics/`; main spec `site-analytics` created (12 requirements), `worker` +3 (`POST /tally`, `GET /admin/site-stats`, 1-year prune), `listen-stats` tab requirement modified (sections + shared range).
+- [0013](/decisions/0013-anonymous-site-analytics-d1.md) marked implemented; TL addition recorded: admin `days` window covers the Vietnam month of `to` (MAU). [Site analytics](/domain/site-analytics.md), [siteQueue](/data/site-queue.md), [Stats dashboard](/ui/stats-dashboard.md) now stable; [As-is architecture](/product/architecture.md) updated (Dexie v8, `/tally`, cron, tests, debt).
+- Phase 2 (AC13, AC21) moved to proposal-only change `openspec/changes/add-site-analytics-p2/` (`skip_specs: true` until its EA adds deltas).
+- Debt: pagehide beacon best effort; first batch may wait ≤ 5 min; no test that the SW does not cache the CF beacon; one-off donate-dialog teardown error in autobuild.
+- Owner-pending: D1 migration 0003 → Worker deploy (cron) → app release; `VITE_CF_BEACON_TOKEN`; optional rate-limit rule on `/listens` + `/tally`.

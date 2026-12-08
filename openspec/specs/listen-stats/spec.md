@@ -126,11 +126,15 @@ The deployer SHALL provide `summarize(rows, titles)` returning totals (sessions,
 - **THEN** it sends `GET /admin/listen-stats?from=&to=` with the Bearer token and returns the parsed body, mapping 401 to the existing `AdminError('auth')`
 
 ### Requirement: The deployer has a Thống kê tab
-The deployer SHALL show a third tab "Thống kê" with two date inputs, presets 7 and 30 days, a submit button, four tiles, the engine split, a per-day table and a top 10 table, per `ui.md` W1. It SHALL load the last 30 days on first open and handle states W1a to W1d. It SHALL be usable at 375 px and 1280 px.
+The deployer SHALL show a third tab "Thống kê" with sections "Tổng quan" and "Nghe" and a shared range (presets 7, 30, 90 days and Tuỳ chọn). The "Nghe" section SHALL show the four listen tiles, engine split, per-day table and top 10 table with the same texts and numbers as before, load the last 30 days on first open, handle states W1a to W1d, and be usable at 375 px and 1280 px.
 
 #### Scenario: listen-stats.tab.render
-- **WHEN** the tab opens with a valid token and data
+- **WHEN** the "Nghe" section opens with a valid token and data
 - **THEN** tiles, engine split, both captioned tables and Vietnamese number grouping are shown for the last 30 days
+
+#### Scenario: listen-stats.tab.shared-range
+- **WHEN** the owner picks "7 ngày" in Tổng quan and then switches to "Nghe"
+- **THEN** the listen view loads the same last 7 days
 
 #### Scenario: listen-stats.tab.not-connected
 - **WHEN** the Worker is not connected
@@ -153,7 +157,7 @@ The deployer SHALL show a third tab "Thống kê" with two date inputs, presets 
 - **THEN** there is no horizontal page scroll, tiles are 2x2 then 4 in a row, and controls are at least 44 px high
 
 #### Scenario: listen-stats.motion.m1
-- **WHEN** a tab or preset button is pressed
+- **WHEN** a tab, section or preset button is pressed
 - **THEN** only its colour changes, using `transition-colors` with `--dur-fast` and `--ease-out`
 - **AND** with reduced motion the colour change is the same
 

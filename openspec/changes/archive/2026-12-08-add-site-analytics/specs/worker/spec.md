@@ -48,7 +48,7 @@ The Worker SHALL serve `GET /admin/site-stats?from=&to=` behind the admin token 
 
 #### Scenario: worker.admin.site-stats.body
 - **WHEN** a 30-day range with data is asked
-- **THEN** `days` covers the previous 30 days and the range summed over books, `books` covers only the range without site-wide rows, and `cohorts` holds only `user.week` sums by day and cohort
+- **THEN** `days` covers the previous 30 days, the range and at least the Vietnam month of `to` (from `retainedFrom` at most), summed over books, `books` covers only the range without site-wide rows, and `cohorts` holds only `user.week` sums by day and cohort
 
 #### Scenario: worker.admin.site-stats.unbound
 - **WHEN** `COUNTS` is unbound

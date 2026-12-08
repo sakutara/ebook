@@ -3,11 +3,11 @@ type: UI Pattern
 title: Owner stats dashboard (deployer Thống kê)
 description: Layout, chart, colour-scale and accessibility choices for the deployer Thống kê tab (Tổng quan, Người dùng, Nghe) so devs build charts the same way.
 tags: [ui, deployer, stats, charts]
-status: draft
+status: stable
 generated: { by: claude-opus-5-5, at: 2026-12-08T14:00:00+07:00 }
 ---
 
-Source change: `openspec/changes/add-site-analytics/ui.md`. Motion: [Motion tokens](/ui/motion.md).
+Source change: `openspec/changes/archive/2026-12-08-add-site-analytics/ui.md`. Code: `deployer/src/ui/{StatsTab,SiteOverview,UsersPanel,LineChart,ListenSection}.tsx`. Motion: [Motion tokens](/ui/motion.md).
 
 # Choices (ui-ux-pro-max chart guidance: trend over time → line chart; never colour alone)
 - **Charts are hand-written inline SVG** (`deployer/src/ui/LineChart.tsx`), no chart library:

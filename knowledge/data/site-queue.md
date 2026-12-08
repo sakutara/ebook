@@ -3,7 +3,7 @@ type: Data Store
 title: siteQueue (Dexie v8), stats.user and D1 site_stats
 description: Device queue of pre-aggregated site counts waiting to be sent, the device's user-flag dates, and the server table of per-Vietnam-day anonymous site counts in Cloudflare D1 (1-year retention).
 tags: [stats, analytics, dexie, d1]
-status: draft
+status: stable
 generated: { by: claude-opus-5-5, at: 2026-12-08T14:00:00+07:00 }
 ---
 

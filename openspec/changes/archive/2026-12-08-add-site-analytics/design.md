@@ -235,7 +235,7 @@ GET /admin/site-stats?from=YYYY-MM-DD&to=YYYY-MM-DD   (Bearer + ADMIN_ORIGINS as
   200 → {
     "from", "to", "retainedFrom", "firstDay": string | null,          // MIN(day) in table
     "prev": { "from", "to" } | null,
-    "days":    [ { "day", "event", "dim", "n" } ],   // Σ over books, day ∈ [prev?.from ?? from, to]
+    "days":    [ { "day", "event", "dim", "n" } ],   // Σ over books, day ∈ [max(retainedFrom, min(prev?.from ?? from, 1st of VN month of to)), to] (task 1.6: MAU/WAU complete for short ranges)
     "books":   [ { "book", "event", "dim", "n" } ],  // Σ over days, day ∈ [from, to], book ≠ ''
     "cohorts": [ { "day", "cohort", "n" } ]          // event user.week, day ∈ [monday(from), min(VN today, to + 63)]
   }
