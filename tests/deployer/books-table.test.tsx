@@ -110,6 +110,11 @@ describe('BooksTable', () => {
     const btn = sortButton('Xem')
     expect(btn.tabIndex).toBeGreaterThanOrEqual(0)
     expect(btn.getAttribute('type')).toBe('button')
+    // Enter and Space must reach the native button's default action (click), so nothing may cancel them.
+    for (const key of ['Enter', ' ']) {
+      const notCancelled = fireEvent.keyDown(btn, { key })
+      expect(notCancelled).toBe(true)
+    }
     fireEvent.click(btn)
     expect(sortHeader('Xem').getAttribute('aria-sort')).toBe('descending')
     expect(titleCells()[0]).toBe('Truyện b')
