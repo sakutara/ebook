@@ -17,6 +17,7 @@ import { IconButton, IconTextButton } from '../icons/Icon'
 import { query } from '../library/library-state'
 import { useLiveQuery } from '../useLiveQuery'
 import { showToast } from '../toast-store'
+import { siteStats } from '../../stats/site-stats'
 
 export interface RequestPageProps {
   db: AppDB
@@ -121,6 +122,7 @@ export function RequestPage({ db, formConfig, flush }: RequestPageProps) {
       else setMessage({ text: result.kind === 'duplicate' ? 'Bạn đã yêu cầu truyện này' : 'Truyện đã có trong thư viện' })
       return
     }
+    siteStats().requestSent()
 
     setTitle('')
     setAuthor('')
