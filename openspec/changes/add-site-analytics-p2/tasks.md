@@ -85,7 +85,7 @@ Waves (suggested; the TL loop is the authority)
   - Depends: 3.2
   - UI: —
   - Done when: `createSiteStats` gets ctx = standalone (matchMedia display-mode standalone/fullscreen or `navigator.standalone`), `APP_VERSION`, `navigator.onLine`; the `book` route also calls `bookViewed(id)` once per route change (deduped with the existing key); without R2 nothing changes; P1 wiring tests green
-- [ ] 4.3 Query-only catalog matcher
+- [x] 4.3 Query-only catalog matcher
   - Scenarios: site-analytics.p2.search-zero (matcher part)
   - Files: src/ui/library/library-model.ts, tests/unit/library-query-match.test.ts
   - Test: `npx vitest run tests/unit/library-query-match.test.ts tests/unit/library-model.test.ts tests/unit/library.test.tsx`
