@@ -61,6 +61,9 @@ function siteBody(days: SiteStatsBody['days'] = [{ day: TODAY, event: 'user.acti
     ],
     books: [],
     cohorts: [{ day: TODAY, cohort: isoWeek(TODAY), n: 1630 }],
+    hours: [],
+    terms: [],
+    listens: [],
   }
 }
 

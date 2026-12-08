@@ -55,7 +55,26 @@ export interface SiteSummary {
   }
   /** Cohorts with size > 0, newest first. ret[k] = Retention(C, k) as a fraction, null when "—". */
   cohorts: { week: string; size: number; ret: Record<1 | 2 | 4 | 8, number | null> }[]
+  time: {
+    /** 24 entries '00'…'23'. avg = Σ pv.hour over the range ÷ days in range (0 when no days). */
+    byHour: { hour: string; avg: number }[]
+    /** Monday first. avg = Σ pv over that weekday in the range ÷ count of that weekday in the range (0 when none). */
+    byWeekday: { wd: number; label: WeekdayLabel; avg: number }[]
+  }
 }
+
+export type WeekdayLabel = 'T2' | 'T3' | 'T4' | 'T5' | 'T6' | 'T7' | 'CN'
+
+/** Monday first. `wd` = 0 is Sunday (strftime('%w') / getUTCDay). */
+const WEEKDAY_ORDER: { wd: number; label: WeekdayLabel }[] = [
+  { wd: 1, label: 'T2' },
+  { wd: 2, label: 'T3' },
+  { wd: 3, label: 'T4' },
+  { wd: 4, label: 'T5' },
+  { wd: 5, label: 'T6' },
+  { wd: 6, label: 'T7' },
+  { wd: 0, label: 'CN' },
+]
 
 const DAY_MS = 86_400_000
 /** Cohort rows cover days up to min(VN today, to + 63) (design.md, Contracts F). */
@@ -99,6 +118,41 @@ function weekMonday(week: string): string {
   const jan4 = `${week.slice(0, 4)}-01-04`
   const dow = (new Date(`${jan4}T00:00:00Z`).getUTCDay() + 6) % 7 // Mon = 0 … Sun = 6
   return addDays(jan4, -dow + (Number(week.slice(6)) - 1) * 7)
+}
+
+function weekdayOf(day: string): number {
+  return new Date(`${day}T00:00:00Z`).getUTCDay()
+}
+
+function timeFor(body: SiteStatsBody, from: string, to: string): SiteSummary['time'] {
+  // Days in range per weekday, and the number of days in total.
+  const dayCount = new Map<number, number>()
+  let days = 0
+  for (let d = from; d <= to; d = nextDay(d)) {
+    days += 1
+    const wd = weekdayOf(d)
+    dayCount.set(wd, (dayCount.get(wd) ?? 0) + 1)
+  }
+
+  const hourSum = new Map<string, number>()
+  for (const r of body.hours) hourSum.set(r.hour, (hourSum.get(r.hour) ?? 0) + r.n)
+  const byHour = Array.from({ length: 24 }, (_, h) => {
+    const hour = String(h).padStart(2, '0')
+    return { hour, avg: days === 0 ? 0 : (hourSum.get(hour) ?? 0) / days }
+  })
+
+  const pvByWd = new Map<number, number>()
+  for (const r of body.days) {
+    if (r.event !== 'pv' || r.day < from || r.day > to) continue
+    const wd = weekdayOf(r.day)
+    pvByWd.set(wd, (pvByWd.get(wd) ?? 0) + r.n)
+  }
+  const byWeekday = WEEKDAY_ORDER.map(({ wd, label }) => {
+    const count = dayCount.get(wd) ?? 0
+    return { wd, label, avg: count === 0 ? 0 : (pvByWd.get(wd) ?? 0) / count }
+  })
+
+  return { byHour, byWeekday }
 }
 
 function totalsFor(rows: SiteStatsBody['days'], from: string, to: string): SiteTotals {
@@ -235,5 +289,6 @@ export function summarizeSite(body: SiteStatsBody, titles: Map<string, string>, 
     topDownload: topN(downloads, titles),
     users: usersFor(body, from, to),
     cohorts: cohortsFor(body, to, today),
+    time: timeFor(body, from, to),
   }
 }
