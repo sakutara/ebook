@@ -91,6 +91,8 @@ async function openConnected(page: Page): Promise<void> {
 async function openStats(page: Page): Promise<void> {
   await page.getByRole('tab', { name: 'Thống kê' }).click()
   await expect(page.getByRole('tabpanel', { name: 'Thống kê' })).toBeVisible()
+  // The tab opens on Tổng quan since add-site-analytics; these specs cover the Nghe section.
+  await page.getByRole('tab', { name: 'Nghe', exact: true }).click()
 }
 
 /** Computed transition of an element: property list, duration list, timing list and colours. */
@@ -146,7 +148,7 @@ test.describe('deployer stats tab', () => {
 
     await page.getByRole('button', { name: '7 ngày' }).click()
     await expect(page.getByRole('button', { name: '7 ngày' })).toHaveAttribute('aria-pressed', 'true')
-    expect(mock.requests.at(-1)).toEqual({ from: daysBefore(TODAY, 6), to: TODAY })
+    await expect.poll(() => mock.requests.at(-1)).toEqual({ from: daysBefore(TODAY, 6), to: TODAY })
   })
 
   test('listen-stats.tab.not-connected: the connect hint is shown and no stats request is made', async ({ page }) => {
@@ -167,7 +169,9 @@ test.describe('deployer stats tab', () => {
 
     await expect(page.locator('[aria-busy="true"]')).toBeVisible()
     await expect(page.getByText('…').first()).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Xem' })).toBeDisabled()
+    // Xem only exists in the Tuỳ chọn view; while loading the range controls are disabled.
+    await expect(page.getByRole('button', { name: 'Tuỳ chọn' })).toBeDisabled()
+    await expect(page.getByRole('button', { name: '7 ngày' })).toBeDisabled()
 
     release()
     await expect(page.getByText('Engine: TinyVoca 97 % · Hệ thống 3 %')).toBeVisible()
@@ -211,6 +215,7 @@ test.describe('deployer stats tab', () => {
     expect(cards[0]).toBeCloseTo(cards[1]!, 0)
     expect(cards[2]).toBeGreaterThan(cards[0]! + 10)
 
+    await page.getByRole('button', { name: 'Tuỳ chọn' }).click()
     for (const control of [
       page.getByLabel('Từ ngày'),
       page.getByLabel('Đến ngày'),

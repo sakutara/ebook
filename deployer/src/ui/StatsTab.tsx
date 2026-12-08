@@ -1,35 +1,34 @@
-import { useEffect, useState } from 'preact/hooks'
-import { AdminError, createAdminClient, type AdminClient } from '../admin-client'
-import { summarize, type ListenSummary } from '../listen-summary'
-import type { ListenStats } from '../types'
+import { useMemo, useState } from 'preact/hooks'
+import { createAdminClient, type AdminClient } from '../admin-client'
 import { defaultStore, type DeployerStore } from './store-ref'
+import { ListenSection } from './ListenSection'
 
 export interface StatsTabProps {
   store?: DeployerStore
   createClient?: (baseUrl: string, token: string) => AdminClient
 }
 
-/** Default window on first open, and the 2nd preset; the other preset is 7 days. */
+/** Default window on first open. */
 const WINDOW_DAYS = 30
-const PRESET_DAYS = [7, 30] as const
+const PRESET_DAYS = [7, 30, 90] as const
+/** Same limit as the Worker's listen-stats route (`to - from` in days, at most 366). */
+const MAX_SPAN_DAYS = 366
+const INVALID_RANGE = 'Khoảng ngày không hợp lệ (tối đa 366 ngày)'
 
-/** Button colour is the only change on press (M1): colour tokens only, no raw durations. */
-const BUTTON = 'min-h-11 cursor-pointer rounded-full border px-4 text-fluid-sm font-medium transition-colors'
+type Section = 'overview' | 'listen'
+const SECTIONS: Section[] = ['overview', 'listen']
+const SECTION_LABEL: Record<Section, string> = { overview: 'Tổng quan', listen: 'Nghe' }
+
+/** Button colour is the only change on press (M5): colour tokens only, `--dur-fast` and `--ease-out`. */
+const BUTTON =
+  'min-h-11 cursor-pointer rounded-full border px-4 text-fluid-sm font-medium transition-colors duration-(--dur-fast) ease-(--ease-out)'
 const BUTTON_ON = 'border-accent bg-accent text-on-accent'
 const BUTTON_OFF = 'border-line bg-surface-2 text-ink-muted hover:text-ink'
 const INPUT = 'min-h-11 rounded-lg border border-line bg-surface px-3 text-fluid-base text-ink'
-const CARD = 'rounded-xl border border-line bg-surface-2 p-4'
-const TH = 'px-2 py-2 text-left font-medium text-ink-muted'
-const TD = 'px-2 py-2 tabular-nums'
 
 interface Range {
   from: string
   to: string
-}
-
-interface Loaded {
-  summary: ListenSummary
-  empty: boolean
 }
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -57,115 +56,110 @@ function dayLabel(iso: string): string {
   return `${d}/${m}/${y}`
 }
 
-function pct(ratio: number): string {
-  return `${Math.round(ratio * 100)} %`
+/** Days from `from` to `to` (`to - from`), or NaN for an incomplete date. */
+function spanDays(r: Range): number {
+  if (!r.from || !r.to) return NaN
+  const [fy, fm, fd] = r.from.split('-').map(Number)
+  const [ty, tm, td] = r.to.split('-').map(Number)
+  return (Date.UTC(ty!, tm! - 1, td!) - Date.UTC(fy!, fm! - 1, fd!)) / 86_400_000
 }
 
-function errorText(e: unknown): string {
-  if (e instanceof AdminError) {
-    if (e.kind === 'http' && e.status === 503) return 'Thống kê chưa sẵn sàng (D1)'
-    if (e.kind === 'http' && e.status === 400) return 'Khoảng ngày không hợp lệ (tối đa 366 ngày)'
-    return e.message
-  }
-  return e instanceof Error ? e.message : 'Lỗi không xác định'
+/** The invalid-range message for a custom range, or null when it can be sent. */
+function rangeError(r: Range): string | null {
+  const span = spanDays(r)
+  if (Number.isNaN(span) || span < 0 || span > MAX_SPAN_DAYS) return INVALID_RANGE
+  return null
 }
 
-/** Thống kê tab: listen sessions for a date range from `GET /admin/listen-stats` (W1, W1a to W1d). */
+/**
+ * Thống kê tab shell (W1): owns the shared range and the section switch.
+ * Tổng quan holds the overview and users slots (6.6, 6.7); Nghe is `ListenSection`.
+ */
 export function StatsTab({ store = defaultStore, createClient = createAdminClient }: StatsTabProps) {
   const conn = store.conn.value
   const connected = conn.state === 'ok'
-  const [range, setRange] = useState<Range>(() => presetRange(WINDOW_DAYS))
-  const [preset, setPreset] = useState<number | null>(WINDOW_DAYS)
-  const [loading, setLoading] = useState(false)
-  const [loaded, setLoaded] = useState<Loaded | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [section, setSection] = useState<Section>('overview')
+  const [preset, setPreset] = useState<number | 'custom' | null>(WINDOW_DAYS)
+  /** Draft range shown in the custom inputs. */
+  const [draft, setDraft] = useState<Range>(() => presetRange(WINDOW_DAYS))
+  /** Range the visible section loads; changed by presets and by `Xem`. */
+  const [applied, setApplied] = useState<Range>(() => presetRange(WINDOW_DAYS))
+  const [reloadKey, setReloadKey] = useState(0)
+  const [listenBusy, setListenBusy] = useState(false)
 
-  async function load(r: Range) {
-    setLoading(true)
-    setError(null)
-    try {
-      const client = createClient(conn.baseUrl, conn.token)
-      const body: ListenStats = await client.listenStats(r.from, r.to)
-      const titles = new Map(store.catalog.value.map((b) => [b.id, b.title]))
-      setLoaded({
-        summary: summarize(body.rows, titles, { from: body.from, to: body.to }),
-        empty: body.rows.length === 0,
-      })
-    } catch (e) {
-      setLoaded(null)
-      setError(errorText(e))
-    } finally {
-      setLoading(false)
-    }
-  }
+  const client = useMemo(
+    () => (connected ? createClient(conn.baseUrl, conn.token) : null),
+    [connected, conn.baseUrl, conn.token, createClient],
+  )
 
-  // First open (and the first connection while open) loads the last 30 days; no request while not connected.
-  useEffect(() => {
-    if (connected) void load(presetRange(WINDOW_DAYS))
-  }, [connected])
-
-  function onSubmit(e: Event) {
-    e.preventDefault()
-    if (connected && !loading) void load(range)
+  function apply(r: Range) {
+    setApplied(r)
+    setDraft(r)
+    setReloadKey((k) => k + 1)
   }
 
   function pressPreset(days: number) {
-    const r = presetRange(days)
-    setRange(r)
     setPreset(days)
-    void load(r)
+    apply(presetRange(days))
   }
 
-  const s = loaded?.summary
-  const tiles: [string, string][] = [
-    ['Phiên', loading ? '…' : s ? s.totals.sessions.toLocaleString('vi-VN') : '0'],
-    ['Phút', loading ? '…' : s ? s.totals.minutes.toLocaleString('vi-VN') : '0'],
-    ['Nhạc nền', loading ? '…' : s ? pct(s.totals.musicRatio) : '0 %'],
-    ['Chuông', loading ? '…' : s ? pct(s.totals.jingleRatio) : '0 %'],
-  ]
-  const showResults = !loading && s !== undefined && !loaded?.empty
+  function pressCustom() {
+    setPreset('custom')
+    setDraft(applied)
+  }
+
+  function onSubmit(e: Event) {
+    e.preventDefault()
+    if (!connected || listenBusy || preset !== 'custom') return
+    if (rangeError(draft) !== null) return
+    apply(draft)
+  }
+
+  function onTabKey(e: KeyboardEvent) {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
+    e.preventDefault()
+    const step = e.key === 'ArrowRight' ? 1 : SECTIONS.length - 1
+    const next = SECTIONS[(SECTIONS.indexOf(section) + step) % SECTIONS.length]!
+    setSection(next)
+    document.getElementById(`stats-tab-${next}`)?.focus()
+  }
+
+  const invalid = preset === 'custom' ? rangeError(draft) : null
 
   return (
-    <div class="grid min-w-0 content-start gap-4" aria-busy={loading}>
-      <form class="grid gap-3 rounded-xl border border-line p-4" onSubmit={onSubmit}>
-        <h2 class="font-serif text-fluid-lg font-semibold">Khoảng ngày</h2>
-        <div class="grid grid-cols-2 gap-3">
-          <label class="grid gap-1 text-fluid-sm text-ink-muted">
-            Từ ngày
-            <input
-              type="date"
-              class={INPUT}
-              value={range.from}
-              max={range.to}
-              disabled={!connected}
-              onInput={(e) => {
-                setRange({ ...range, from: (e.currentTarget as HTMLInputElement).value })
-                setPreset(null)
-              }}
-            />
-          </label>
-          <label class="grid gap-1 text-fluid-sm text-ink-muted">
-            Đến ngày
-            <input
-              type="date"
-              class={INPUT}
-              value={range.to}
-              min={range.from}
-              disabled={!connected}
-              onInput={(e) => {
-                setRange({ ...range, to: (e.currentTarget as HTMLInputElement).value })
-                setPreset(null)
-              }}
-            />
-          </label>
+    <div class="grid min-w-0 content-start gap-4">
+      <div class="grid gap-3 lg:flex lg:items-center lg:justify-between">
+        <h2 class="font-serif text-fluid-lg font-semibold">Thống kê</h2>
+        <div role="tablist" aria-label="Phần thống kê" class="flex flex-wrap items-center gap-2" onKeyDown={onTabKey}>
+          {SECTIONS.map((s) => {
+            const on = section === s
+            return (
+              <button
+                key={s}
+                id={`stats-tab-${s}`}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                aria-controls={`stats-panel-${s}`}
+                tabIndex={on ? 0 : -1}
+                onClick={() => setSection(s)}
+                class={`${BUTTON} ${on ? BUTTON_ON : BUTTON_OFF}`}
+              >
+                {SECTION_LABEL[s]}
+              </button>
+            )
+          })}
         </div>
-        <div class="flex flex-wrap items-center gap-2">
+      </div>
+
+      <form class="grid gap-3" onSubmit={onSubmit}>
+        <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Khoảng ngày">
           {PRESET_DAYS.map((days) => (
             <button
               key={days}
               type="button"
               aria-pressed={preset === days}
-              disabled={!connected || loading}
+              disabled={!connected || listenBusy}
               onClick={() => pressPreset(days)}
               class={`${BUTTON} ${preset === days ? BUTTON_ON : BUTTON_OFF}`}
             >
@@ -173,97 +167,82 @@ export function StatsTab({ store = defaultStore, createClient = createAdminClien
             </button>
           ))}
           <button
-            type="submit"
-            disabled={!connected || loading}
-            class={`${BUTTON} ${BUTTON_ON}`}
+            type="button"
+            aria-pressed={preset === 'custom'}
+            disabled={!connected || listenBusy}
+            onClick={pressCustom}
+            class={`${BUTTON} ${preset === 'custom' ? BUTTON_ON : BUTTON_OFF}`}
           >
-            Xem
+            Tuỳ chọn
           </button>
         </div>
+
+        {preset === 'custom' && (
+          <div class="grid gap-3">
+            <div class="grid grid-cols-2 gap-3">
+              <label class="grid gap-1 text-fluid-sm text-ink-muted">
+                Từ ngày
+                <input
+                  type="date"
+                  class={INPUT}
+                  value={draft.from}
+                  max={draft.to}
+                  disabled={!connected}
+                  onInput={(e) => setDraft({ ...draft, from: (e.currentTarget as HTMLInputElement).value })}
+                />
+              </label>
+              <label class="grid gap-1 text-fluid-sm text-ink-muted">
+                Đến ngày
+                <input
+                  type="date"
+                  class={INPUT}
+                  value={draft.to}
+                  min={draft.from}
+                  disabled={!connected}
+                  onInput={(e) => setDraft({ ...draft, to: (e.currentTarget as HTMLInputElement).value })}
+                />
+              </label>
+            </div>
+            <div>
+              <button
+                type="submit"
+                disabled={!connected || listenBusy || invalid !== null}
+                class={`${BUTTON} ${BUTTON_ON}`}
+              >
+                Xem
+              </button>
+            </div>
+            {invalid !== null && (
+              <p role="alert" class="rounded-lg bg-danger-soft px-3 py-2 text-fluid-sm text-danger">
+                {invalid}
+              </p>
+            )}
+          </div>
+        )}
       </form>
+
+      <p class="text-fluid-sm text-ink-muted">{`${dayLabel(applied.from)} – ${dayLabel(applied.to)}`}</p>
 
       {!connected && <p class="text-fluid-sm text-ink-muted">Kết nối Worker để xem thống kê</p>}
 
-      {error !== null && (
-        <p role="alert" class="rounded-lg bg-danger-soft px-3 py-2 text-fluid-sm text-danger">
-          {error}
-        </p>
+      {section === 'overview' && (
+        <div id="stats-panel-overview" role="tabpanel" aria-labelledby="stats-tab-overview" class="grid gap-4">
+          <div data-testid="overview-slot" />
+          <div data-testid="users-slot" />
+        </div>
       )}
 
-      {connected && error === null && (
-        <>
-          <dl class="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            {tiles.map(([label, value]) => (
-              <div key={label} class={CARD}>
-                <dt class="text-fluid-sm text-ink-muted">{label}</dt>
-                <dd class="font-serif text-fluid-xl font-semibold tabular-nums">{value}</dd>
-              </div>
-            ))}
-          </dl>
-
-          {!loading && loaded?.empty && (
-            <p class="text-fluid-base text-ink-muted">Chưa có phiên nghe nào trong khoảng này</p>
-          )}
-
-          {showResults && s && (
-            <p class="text-fluid-sm text-ink-muted">
-              {`Engine: TinyVoca ${pct(s.totals.engines.tinyvoca / s.totals.sessions)} · Hệ thống ${pct(s.totals.engines.system / s.totals.sessions)}`}
-            </p>
-          )}
-
-          {showResults && s && (
-            <div class="grid gap-4 lg:grid-cols-2">
-              <section class="grid min-w-0 content-start gap-2">
-                <h2 class="font-serif text-fluid-lg font-semibold">Theo ngày</h2>
-                <div class="overflow-x-auto">
-                  <table class="w-full text-fluid-sm">
-                    <caption class="sr-only">Phiên nghe theo ngày</caption>
-                    <thead>
-                      <tr class="border-b border-line">
-                        <th scope="col" class={TH}>Ngày</th>
-                        <th scope="col" class={TH}>Phiên</th>
-                        <th scope="col" class={TH}>Phút</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {[...s.perDay].reverse().map((d) => (
-                        <tr key={d.day} class="border-b border-line">
-                          <td class={TD}>{dayLabel(d.day)}</td>
-                          <td class={TD}>{d.sessions.toLocaleString('vi-VN')}</td>
-                          <td class={TD}>{d.minutes.toLocaleString('vi-VN')}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-              <section class="grid min-w-0 content-start gap-2">
-                <h2 class="font-serif text-fluid-lg font-semibold">Top 10 truyện</h2>
-                <div class="overflow-x-auto">
-                  <table class="w-full text-fluid-sm">
-                    <caption class="sr-only">10 truyện nghe nhiều nhất</caption>
-                    <thead>
-                      <tr class="border-b border-line">
-                        <th scope="col" class={TH}>Truyện</th>
-                        <th scope="col" class={TH}>Phút</th>
-                        <th scope="col" class={TH}>Phiên</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {s.topBooks.map((b, i) => (
-                        <tr key={b.book} class="border-b border-line">
-                          <td class={TD}>{`${i + 1}. ${b.title ?? b.book}`}</td>
-                          <td class={TD}>{b.minutes.toLocaleString('vi-VN')}</td>
-                          <td class={TD}>{b.sessions.toLocaleString('vi-VN')}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-            </div>
-          )}
-        </>
+      {section === 'listen' && (
+        <div id="stats-panel-listen" role="tabpanel" aria-labelledby="stats-tab-listen">
+          <ListenSection
+            client={client}
+            store={store}
+            from={applied.from}
+            to={applied.to}
+            reloadKey={reloadKey}
+            onBusyChange={setListenBusy}
+          />
+        </div>
       )}
     </div>
   )
