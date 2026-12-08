@@ -8,9 +8,13 @@ import { createErrorReportAdapter, createFormAdapter, createRoutingAdapter } fro
 import { localOnlyAdapter } from './sync/adapters'
 import { createSyncEngine } from './sync/sync-engine'
 import { createListenQueue } from './stats/listen-queue'
+import { createSiteQueue } from './stats/site-queue'
+import { createSiteStats, setSiteStats, siteStats, type UserReader } from './stats/site-stats'
+import { type Screen, type UserState } from './stats/site-model'
 import { setListenQueue } from './ui/reader/useListen'
 import { initPWA } from './pwa'
-import { startRouter } from './router'
+import { route, startRouter, type Route } from './router'
+import { effect } from '@preact/signals'
 import { getServices } from './services'
 import { ReaderPage } from './ui/reader/ReaderPage'
 import { RequestPage } from './ui/request/RequestPage'
@@ -37,7 +41,39 @@ const listenQueue = r2Config
   : null
 setListenQueue(listenQueue)
 listenQueue?.start()
+// Site analytics (design.md, Contract C): counted only when R2 is configured.
+const siteQueue = r2Config ? createSiteQueue({ db, endpoint: `${r2Config.baseUrl}/tally` }) : null
+const readSiteUser: UserReader = async () => {
+  const row = await db.settings.get('stats.user')
+  return (row?.value as UserState | undefined) ?? null
+}
+setSiteStats(siteQueue ? createSiteStats(siteQueue, undefined, readSiteUser) : null)
+siteQueue?.start()
 startRouter()
+if (siteQueue) {
+  const SCREEN: Record<Route['name'], Screen> = {
+    library: 'library',
+    read: 'read',
+    book: 'book',
+    settings: 'settings',
+    request: 'request',
+  }
+  // The router listens to both hashchange and popstate, so one navigation can set the same route twice.
+  let lastRoute: string | null = null
+  effect(() => {
+    const r = route.value
+    const key = 'id' in r ? `${r.name}/${r.id}` : r.name
+    if (key === lastRoute) return
+    lastRoute = key
+    siteStats().pageView(SCREEN[r.name])
+  })
+  window.addEventListener('error', () => siteStats().appError())
+  window.addEventListener('unhandledrejection', () => siteStats().appError())
+  window.addEventListener('pagehide', () => siteQueue.beacon())
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') siteStats().touch()
+  })
+}
 const services = getServices()
 const reportFormConfig = getReportFormConfig()
 void services.catalogSync.start()
