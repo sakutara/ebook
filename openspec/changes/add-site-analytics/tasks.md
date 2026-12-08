@@ -139,7 +139,7 @@ Waves (suggested; the TL loop is the authority):
   - Done when: `opened(slug)` when the view reaches ready; `openFailed` with reason at the three existing catch sites; every existing error view and message unchanged (reader-page tests green)
 
 ## 5. Beacon and motion tokens (H)
-- [ ] 5.1 Cloudflare Web Analytics injection
+- [x] 5.1 Cloudflare Web Analytics injection
   - Scenarios: site-analytics.cfwa.token, site-analytics.cfwa.absent
   - Files: vite.config.ts, .env.example, tests/unit/cf-beacon.test.ts
   - Test: `npx vitest run tests/unit/cf-beacon.test.ts`
