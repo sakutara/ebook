@@ -92,7 +92,7 @@ Waves (suggested; the TL loop is the authority)
   - Depends: —
   - UI: —
   - Done when: an exported pure `countQueryMatches(books, query)` uses exactly the matcher `LibraryPage` applies for the query text (same normalisation, diacritics) but ignores genre/author/saved filters; the existing list filtering is refactored to share it without behaviour change (library tests green); empty list returns 0
-- [ ] 4.4 LibraryPage: tap `view` and settled-search stats
+- [x] 4.4 LibraryPage: tap `view` and settled-search stats
   - Scenarios: site-analytics.p2.view, site-analytics.p2.search-zero, site-analytics.p2.search-settle
   - Files: src/ui/library/LibraryPage.tsx, tests/unit/site-search-wiring.test.tsx, tests/unit/site-pv-overlays.test.tsx (TL: 2-line mock addition for the new SiteStats methods)
   - Test: `npx vitest run tests/unit/site-search-wiring.test.tsx tests/unit/site-pv-overlays.test.tsx tests/unit/library.test.tsx`
