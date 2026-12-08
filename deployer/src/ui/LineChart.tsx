@@ -187,7 +187,9 @@ export function LineChart({ series, label, highlightDay, onHighlight, format = d
         class="h-48 w-full touch-none select-none lg:h-64"
         onPointerDown={onPointer}
         onPointerMove={onPointer}
-        onPointerLeave={() => {
+        onPointerLeave={(e) => {
+          // A touch tap ends with pointerleave; keep the tapped day highlighted.
+          if (e.pointerType === 'touch' || e.pointerType === 'pen') return
           if (highlightDay !== null) onHighlight(null)
         }}
       >

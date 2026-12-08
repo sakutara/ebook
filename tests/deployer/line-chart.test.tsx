@@ -157,6 +157,22 @@ describe('site-analytics.dashboard.highlight', () => {
     expect(onHighlight).toHaveBeenLastCalledWith('2026-11-02')
   })
 
+  it('site-analytics.dashboard.highlight: a touch tap keeps the highlight after pointerup and pointerleave', () => {
+    const onHighlight = vi.fn()
+    const { container } = render(
+      <LineChart series={SERIES} label="Tải" highlightDay="2026-11-02" onHighlight={onHighlight} />,
+    )
+    const svg = pinSvg(container)
+    const ev = (type: string) => {
+      const e = new MouseEvent(type, { bubbles: false, clientX: 300 })
+      Object.defineProperty(e, 'pointerType', { value: 'touch' })
+      return e
+    }
+    fireEvent(svg, ev('pointerup'))
+    fireEvent(svg, ev('pointerleave'))
+    expect(onHighlight).not.toHaveBeenCalledWith(null)
+  })
+
   it('pointer leave clears the highlight', () => {
     const onHighlight = vi.fn()
     const { container } = render(
