@@ -12,6 +12,8 @@ const BATCH = 50
 const WIRE_N_CAP = 1000
 const BACKOFF_FIRST_MS = 60_000
 const BACKOFF_MAX_MS = 30 * 60_000
+/** Periodic flush while visible and rows exist. */
+const TICK_MS = 5 * 60_000
 
 interface SiteLocks {
   request(name: string, opts: { ifAvailable: true }, cb: (l: unknown) => Promise<void>): Promise<void>
@@ -34,10 +36,11 @@ export interface SiteQueue {
   count(items: SiteCount[], user?: UserState): Promise<void>
   /** Single-flight, never throws. Keeps rows on 404/5xx/network with backoff; sends nothing offline. */
   flush(): Promise<void>
-  /** pagehide path. Not implemented yet (task 2.6). */
+  /** pagehide path: ≤ 50 rows via sendBeacon; subtracted only when the browser answers true. */
   beacon(): void
-  /** Not implemented yet (task 2.6). */
+  /** flush once; online and visible flush; every 5 min while visible with rows. */
   start(): void
+  /** Clears the timer and the listeners. */
   stop(): void
 }
 
@@ -46,6 +49,14 @@ export function createSiteQueue(deps: SiteQueueDeps): SiteQueue {
   const now = deps.now ?? (() => Date.now())
   const fetchFn: typeof fetch = deps.fetch ?? ((input, init) => globalThis.fetch(input, init))
   const online = deps.online ?? (() => (typeof navigator !== 'undefined' ? navigator.onLine : true))
+  const sendBeacon =
+    deps.sendBeacon ??
+    (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function'
+      ? (url: string, data: Blob) => navigator.sendBeacon(url, data)
+      : undefined)
+
+  let listening = false
+  let timer: ReturnType<typeof setInterval> | null = null
 
   async function count(items: SiteCount[], user?: UserState): Promise<void> {
     await db.transaction('rw', db.siteQueue, db.settings, async () => {
@@ -93,13 +104,18 @@ export function createSiteQueue(deps: SiteQueueDeps): SiteQueue {
     nextAt = 0
   }
 
+  /** Wire body shared by flush and beacon. */
+  function payload(batch: SiteQueueRow[]): string {
+    const counts = batch.map((r) => ({ day: r.day, event: r.event, book: r.book, dim: r.dim, n: Math.min(r.n, WIRE_N_CAP) }))
+    return JSON.stringify({ v: 1, counts })
+  }
+
   /** Returns 'ok' (2xx), 'drop' (400/413) or 'keep' (404, 5xx, network). */
   async function send(batch: SiteQueueRow[]): Promise<'ok' | 'drop' | 'keep'> {
-    const counts = batch.map((r) => ({ day: r.day, event: r.event, book: r.book, dim: r.dim, n: Math.min(r.n, WIRE_N_CAP) }))
     try {
       const res = await fetchFn(deps.endpoint, {
         method: 'POST',
-        body: JSON.stringify({ v: 1, counts }),
+        body: payload(batch),
         headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
       })
       if (res.ok) return 'ok'
@@ -167,12 +183,63 @@ export function createSiteQueue(deps: SiteQueueDeps): SiteQueue {
     return inFlight
   }
 
+  function isVisible(): boolean {
+    return typeof document !== 'undefined' && document.visibilityState === 'visible'
+  }
+
+  /** Beacon: ≤ 50 rows; subtracted only on true (at-most-once: lost if the browser drops it). */
+  function beacon(): void {
+    void (async () => {
+      try {
+        if (!sendBeacon) return
+        const batch = await db.siteQueue.orderBy('day').limit(BATCH).toArray()
+        if (batch.length === 0) return
+        const blob = new Blob([payload(batch)], { type: 'text/plain;charset=UTF-8' })
+        if (sendBeacon(deps.endpoint, blob) === true) await subtract(batch)
+      } catch {
+        // Best effort: pagehide must never throw.
+      }
+    })()
+  }
+
+  /** Periodic tick: flushes only while visible and rows exist. */
+  async function tick(): Promise<void> {
+    try {
+      if (!isVisible()) return
+      if ((await db.siteQueue.count()) > 0) await flush()
+    } catch {
+      // Best effort.
+    }
+  }
+
+  const onOnline = (): void => {
+    void flush()
+  }
+  const onVisible = (): void => {
+    if (isVisible()) void flush()
+  }
+
   return {
     count,
     flush,
-    beacon(): void {},
-    start(): void {},
-    stop(): void {},
+    beacon,
+    start(): void {
+      if (!listening) {
+        listening = true
+        globalThis.addEventListener('online', onOnline)
+        if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisible)
+        timer = setInterval(() => void tick(), TICK_MS)
+      }
+      void flush()
+    },
+    stop(): void {
+      if (!listening) return
+      listening = false
+      if (timer !== null) clearInterval(timer)
+      timer = null
+      globalThis.removeEventListener('online', onOnline)
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisible)
+    },
   }
 }
 
