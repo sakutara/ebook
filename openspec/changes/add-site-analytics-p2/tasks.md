@@ -152,7 +152,7 @@ Waves (suggested; the TL loop is the authority)
   - Depends: 5.1, 6.1
   - UI: W2, M7
   - Done when: weekday bars and the hour × weekday heat grid per ui.md from `summary.time` / hours rows, empty/loading/offline states, M7 dim-then-enter on new data with tokens and a reduced-motion outcome; props only, no fetch
-- [ ] 6.3 DevicePanel
+- [x] 6.3 DevicePanel
   - Scenarios: site-analytics.p2.device
   - Files: deployer/src/ui/DevicePanel.tsx, tests/deployer/device-panel.test.tsx
   - Test: `npx vitest run tests/deployer/device-panel.test.tsx`
