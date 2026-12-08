@@ -71,7 +71,7 @@ Waves (suggested; the TL loop is the authority)
   - Done when: `bookViewed(slug)` → `view` (non-slug ignored); `searched(raw, zero)` → `search` and, when zero, `search.zero` with dim `guardTerm(raw)` ('' when rejected); `requestSent()` → `request`; `reportSent()` → `report`; no-op default singleton has the new methods
 
 ## 4. App hooks
-- [ ] 4.1 Search watcher (pure, injectable timer)
+- [x] 4.1 Search watcher (pure, injectable timer)
   - Scenarios: site-analytics.p2.search-settle, site-analytics.p2.search-dedupe
   - Files: src/ui/library/search-stats.ts, tests/unit/search-stats.test.ts
   - Test: `npx vitest run tests/unit/search-stats.test.ts`
