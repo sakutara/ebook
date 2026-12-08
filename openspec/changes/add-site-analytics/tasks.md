@@ -222,11 +222,11 @@ Waves (suggested; the TL loop is the authority):
 
 - [ ] 6.9 Mount Tổng quan and Người dùng in the Stats shell
   - Scenarios: site-analytics.dashboard.overview, site-analytics.dashboard.offline, site-analytics.users.tiles
-  - Files: deployer/src/ui/StatsTab.tsx, tests/deployer/ui-stats.test.tsx
+  - Files: deployer/src/ui/StatsTab.tsx, deployer/src/ui/SiteOverview.tsx, tests/deployer/ui-stats.test.tsx, tests/deployer/site-overview.test.tsx
   - Test: `npx vitest run tests/deployer`
-  - Depends: 6.7 (6.6, 6.8 merged)
+  - Depends: 6.8 (6.6, 6.7 merged)
   - UI: W1, W2e (offline), W3
-  - Done when: the overview-slot renders `<SiteOverview client store from to reloadKey onBusyChange />` and the users slot renders `UsersPanel`; the shell uses `useOnline()` to disable range chips, inputs and the section switch while offline; busy state is shared; existing Nghe behaviour unchanged (added by the TL: mounting was missing from 6.4-6.7)
+  - Done when: ONE fetch feeds both panels: SiteOverview gets an `onSummary(summary | null, state)` callback (or the shell lifts the fetch) and the users slot renders `UsersPanel({ users, cohorts, to, today, empty, loading, error, online })` from the same summary (no second request); the shell uses `useOnline()` to disable range chips, inputs and the section switch while offline; busy state is shared; existing Nghe behaviour unchanged (added by the TL: mounting was missing from 6.4-6.7)
 
 ## 7. E2E
 - [ ] 7.1 App e2e: flush and no public UI
