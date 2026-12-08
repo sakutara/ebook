@@ -138,7 +138,7 @@ Waves (suggested; the TL loop is the authority)
   - Done when: `toCsv` is RFC 4180 (CRLF, UTF-8 BOM, quotes for , " CR LF, a leading = + - @ prefixed with '), `dayCsv` columns per design in Vietnamese (Ngày,Xem trang,Mở,Tải,Tải OK,Tải lỗi,Xem lỗi,Lỗi app,DAU,Mới,Quay lại,Tìm kiếm,Không thấy,Yêu cầu,Báo lỗi), `booksCsv` (Truyện,Slug,Xem,Mở,Tải,Nghe,Lỗi), file-name helpers `thong-ke-ngay_<from>_<to>.csv` / `thong-ke-truyen_…`, a `downloadCsv(name, text)` Blob + `<a download>` helper
 
 ## 6. Deployer UI
-- [ ] 6.1 BarChart (hour bars)
+- [x] 6.1 BarChart (hour bars)
   - Scenarios: site-analytics.p2.by-hour (render)
   - Files: deployer/src/ui/BarChart.tsx, tests/deployer/bar-chart.test.tsx
   - Test: `npx vitest run tests/deployer/bar-chart.test.tsx`
