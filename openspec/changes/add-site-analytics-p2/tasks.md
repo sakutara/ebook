@@ -131,7 +131,7 @@ Waves (suggested; the TL loop is the authority)
   - Done when: `books` = every book with any count: views, opens, downloads (dl.ok), listens (from `body.listens`), failures (dl.fail + open.fail), title from catalog or null; a listen-only book appears; unknown slug → null title; default order stable (ties by slug); the sort helper used by the UI is pure and covered
 - [ ] 5.4 CSV
   - Scenarios: site-analytics.p2.csv-day, site-analytics.p2.csv-escape
-  - Files: deployer/src/csv.ts, tests/deployer/csv.test.ts
+  - Files: deployer/src/csv.ts, tests/deployer/csv.test.ts, deployer/src/site-summary.ts, tests/deployer/site-summary.test.ts, tests/deployer/site-summary-p2.test.ts (TL: series entries also gain per-day dlOk, dlFail, openFail, appError, dau so dayCsv has its columns; Mới/Quay lại joined from users.daily by day)
   - Test: `npx vitest run tests/deployer/csv.test.ts`
   - Depends: 5.3
   - UI: —
