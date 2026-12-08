@@ -55,7 +55,7 @@ Waves (suggested; the TL loop is the authority):
   - UI: —
   - Done when: `scheduled` calls `ctx.waitUntil(prune)`; unbound `COUNTS` is a no-op; `[triggers] crons = ["10 20 * * *"]`; index.ts stays the only Cloudflare-globals file (handler stays pure)
 
-- [ ] 1.6 Admin days window covers the month of `to` (MAU)
+- [x] 1.6 Admin days window covers the month of `to` (MAU)
   - Scenarios: worker.admin.site-stats.body (days window)
   - Files: worker/src/tally.ts, tests/worker/site-read.test.ts
   - Test: `npx vitest run tests/worker`
