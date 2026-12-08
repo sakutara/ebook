@@ -1,6 +1,6 @@
 /// <reference types="vitest/config" />
 import { readFileSync } from 'node:fs'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import preact from '@preact/preset-vite'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -13,6 +13,26 @@ declare const self: { location: { origin: string } }
 const base = process.env.BASE_PATH ?? '/'
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf-8')) as { version: string }
+
+// Cloudflare Web Analytics (design.md, AC20). The token is public, not a secret. Only a token made of
+// letters and digits is used, so it cannot break out of the attribute; anything else is ignored.
+// Only the reader build lists this plugin: vite.deployer.config.ts does not.
+const CF_BEACON_TOKEN_PATTERN = /^[A-Za-z0-9]+$/
+function cfBeaconPlugin(): Plugin {
+  let token = ''
+  return {
+    name: 'cf-web-analytics-beacon',
+    configResolved(config) {
+      const raw = config.env.VITE_CF_BEACON_TOKEN ?? ''
+      token = CF_BEACON_TOKEN_PATTERN.test(raw) ? raw : ''
+    },
+    transformIndexHtml(html) {
+      if (!token) return html
+      const tag = `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"${token}"}'></script>`
+      return html.includes('</body>') ? html.replace('</body>', () => `${tag}</body>`) : html + tag
+    },
+  }
+}
 
 export default defineConfig({
   base,
@@ -32,6 +52,7 @@ export default defineConfig({
   plugins: [
     preact(),
     tailwindcss(),
+    cfBeaconPlugin(),
     VitePWA({
       registerType: 'prompt',
       includeAssets: ['favicon.svg', 'apple-touch-icon-180x180.png'],
