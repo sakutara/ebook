@@ -24,3 +24,10 @@ Source change: `openspec/changes/archive/2026-12-08-add-site-analytics/ui.md`. C
 - Numbers `tabular-nums`, `toLocaleString('vi-VN')`; dates `dd/MM/yyyy`; ISO weeks `YYYY-Www`.
 - Reloads keep the old numbers dimmed (`opacity-60`) instead of blanking; first load shows "…".
 - Controls ≥ 44 px (`min-h-11`); presets are `aria-pressed` chips; sections are a tablist.
+
+# Phase 2 additions (draft, `openspec/changes/add-site-analytics-p2/ui.md`)
+- Bars (`BarChart.tsx`) follow the line-chart rules: inline SVG, one focus stop, ←/→ readout.
+- Hour × weekday grid reuses the cohort heat scale; values in `sr-only`/`title`.
+- Sortable tables: header buttons with `aria-sort`; rows reorder instantly on click, never animated.
+- Reader-typed text (search terms) is rendered as text nodes only.
+- CSV: built client-side, UTF-8 BOM, CRLF, formula-injection prefix `'`.

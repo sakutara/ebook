@@ -98,3 +98,7 @@
 - Phase 2 (AC13, AC21) moved to proposal-only change `openspec/changes/add-site-analytics-p2/` (`skip_specs: true` until its EA adds deltas).
 - Debt: pagehide beacon best effort; first batch may wait ≤ 5 min; no test that the SW does not cache the CF beacon; one-off donate-dialog teardown error in autobuild.
 - Owner-pending: D1 migration 0003 → Worker deploy (cron) → app release; `VITE_CF_BEACON_TOKEN`; optional rate-limit rule on `/listens` + `/tally`.
+
+## 2026-12-08 — add-site-analytics-p2: EA
+- Owner: "Làm P2 luôn đi". Design/ui/spec deltas written in `openspec/changes/add-site-analytics-p2/` (skip_specs removed). Hourly data goes into the same `site_stats` table (event `pv.hour`), not a new table.
+- Draft decision [0014](/decisions/0014-zero-result-search-terms.md) amends [0013](/decisions/0013-anonymous-site-analytics-d1.md): guarded zero-result search terms + hour/mode/version dims. Phase 2 notes added to [Site analytics](/domain/site-analytics.md) and [Stats dashboard](/ui/stats-dashboard.md).

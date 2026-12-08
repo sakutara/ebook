@@ -50,3 +50,11 @@ Rows older than Vietnam today − 365 are deleted by a daily Worker cron. Reader
 # Outside our store
 Referrer, country and device come from Cloudflare Web Analytics (beacon, token
 `VITE_CF_BEACON_TOKEN`); the Thống kê tab links to its dashboard.
+
+# Phase 2 (designed 2026-12-08, not built — `openspec/changes/add-site-analytics-p2/`)
+New events through the same `/tally` and `site_stats` (no migration, no Dexie change):
+`pv.hour` (dim Vietnam hour, with every `pv`), `pv.offline`, `view` (per-book popup opens),
+`user.mode` (`standalone|browser`) and `user.ver` (app version) with `user.active`, `search` (settled
+query: unchanged 1.5 s, distinct per page load), `search.zero` (query matches no catalog book,
+filters ignored; dim = guarded term or `''`, [0014](/decisions/0014-zero-result-search-terms.md)),
+`request` / `report` (submit returned `saved`). Weekday traffic is derived from daily `pv`.

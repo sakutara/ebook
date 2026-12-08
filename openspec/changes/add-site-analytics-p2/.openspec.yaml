@@ -1,4 +1,1 @@
 schema: spec-driven
-# Proposal only (split from add-site-analytics at its archive, 2026-12-08). The EA adds
-# specs/ deltas and must remove this flag then.
-skip_specs: true
