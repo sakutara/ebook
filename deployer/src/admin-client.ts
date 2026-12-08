@@ -1,4 +1,4 @@
-import type { Catalog, ListenStats } from './types'
+import type { Catalog, ListenStats, SiteStatsBody } from './types'
 
 export type AdminErrorKind = 'auth' | 'origin' | 'conflict' | 'network' | 'http'
 
@@ -40,6 +40,8 @@ export interface AdminClient {
   list(prefix: string, cursor?: string): Promise<{ objects: { key: string }[]; cursor?: string }>
   /** GET /admin/listen-stats?from=&to= (omitted when absent); 401 → AdminError('auth'). */
   listenStats(from?: string, to?: string): Promise<ListenStats>
+  /** GET /admin/site-stats?from=&to= (omitted when absent); 401 → auth, 403 → origin. */
+  siteStats(from?: string, to?: string): Promise<SiteStatsBody>
 }
 
 export interface AdminDeps {
@@ -154,6 +156,16 @@ export function createAdminClient(baseUrl: string, token: string, deps: AdminDep
       const res = await send(`${base}/admin/listen-stats${qs ? `?${qs}` : ''}`, { headers: auth })
       if (!res.ok) throw failFor(res.status)
       return (await res.json()) as ListenStats
+    },
+
+    async siteStats(from, to) {
+      const params = new URLSearchParams()
+      if (from !== undefined) params.set('from', from)
+      if (to !== undefined) params.set('to', to)
+      const qs = params.toString()
+      const res = await send(`${base}/admin/site-stats${qs ? `?${qs}` : ''}`, { headers: auth })
+      if (!res.ok) throw failFor(res.status)
+      return (await res.json()) as SiteStatsBody
     },
   }
 }
