@@ -23,7 +23,7 @@ Waves (suggested; the TL loop is the authority)
 - F: 7.1, 7.2
 
 ## 1. Worker
-- [ ] 1.1 Worker: new event shapes, `guardTerm`, shared case table
+- [x] 1.1 Worker: new event shapes, `guardTerm`, shared case table
   - Scenarios: worker.tally.p2-accept, worker.tally.p2-reject, worker.tally.p2-guard-mismatch, worker.tally.p2-term-cap
   - Files: worker/src/tally.ts, tests/shared/guard-term-cases.json, tests/worker/tally-p2.test.ts
   - Test: `npx vitest run tests/worker`
