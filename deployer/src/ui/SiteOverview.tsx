@@ -6,6 +6,11 @@ import { summarizeSite, type SiteSummary } from '../site-summary'
 import type { SiteStatsBody } from '../types'
 import { BarChart } from './BarChart'
 import { ChangedValue, LineChart } from './LineChart'
+import { TimePanel } from './TimePanel'
+import { DevicePanel } from './DevicePanel'
+import { SearchPanel } from './SearchPanel'
+import { BooksTable } from './BooksTable'
+import { dayCsv, booksCsv, dayCsvName, booksCsvName, downloadCsv } from '../csv'
 import type { DeployerStore } from './store-ref'
 
 /* M1a: dim transition, only once a first load has data (the first-load placeholder does not animate). */
@@ -32,8 +37,6 @@ const MEASURES: { key: Measure; label: string }[] = [
   { key: 'dl', label: 'Tải' },
   { key: 'fail', label: 'Lỗi' },
 ]
-
-type TopMode = 'open' | 'download'
 
 /** W1 `[Ngày | Giờ]`: Giờ shows average page views per hour; only Xem trang applies to it. */
 type ChartView = 'day' | 'hour'
@@ -183,6 +186,18 @@ function compareText(s: SiteSummary, body: SiteStatsBody) {
   )
 }
 
+/* M10 CSV press: colour only, --dur-fast; reduced motion = instant. */
+const CSV_BTN =
+  'min-h-11 rounded-lg border border-line bg-surface-2 px-4 text-fluid-sm font-medium text-ink transition-colors duration-(--dur-fast) ease-(--ease-out) hover:bg-surface active:bg-line motion-reduce:transition-none disabled:opacity-50'
+
+function CsvButton({ testId, disabled, onClick }: { testId: string; disabled: boolean; onClick: () => void }) {
+  return (
+    <button type="button" data-testid={testId} disabled={disabled} onClick={onClick} class={CSV_BTN}>
+      Tải CSV
+    </button>
+  )
+}
+
 /** Scrolls the highlighted day's table row into view (click or Enter on the chart). */
 function scrollToHighlight(day: string | null) {
   if (day === null) return
@@ -263,7 +278,6 @@ export function SiteOverview({ client, store, from, to, reloadKey, onBusyChange,
   const [error, setError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [measure, setMeasure] = useState<Measure>('pv')
-  const [topMode, setTopMode] = useState<TopMode>('open')
   const [highlight, setHighlight] = useState<string | null>(null)
   const [view, setView] = useState<ChartView>('day')
   const [hourIndex, setHourIndex] = useState<number | null>(null)
@@ -498,10 +512,27 @@ export function SiteOverview({ client, store, from, to, reloadKey, onBusyChange,
                 </div>
               </section>
 
+              <TimePanel
+                weekday={s.time.byWeekday}
+                hours={loaded.body.hours}
+                empty={false}
+                loading={loading}
+                error={error}
+                online={online}
+              />
+
               <section class="grid min-w-0 content-start gap-2">
                 <h3 class="font-serif text-fluid-lg font-semibold">Phễu</h3>
                 <Funnel funnel={s.funnel} />
               </section>
+
+              <p data-testid="inbox-line" class="text-fluid-sm text-ink-muted">
+                {`Yêu cầu truyện ${fmt(s.inbox.requests)} · Báo lỗi ${fmt(s.inbox.reports)}`}
+              </p>
+
+              <DevicePanel device={s.device} empty={false} loading={loading} error={error} online={online} />
+
+              <SearchPanel search={s.search} empty={false} loading={loading} error={error} online={online} />
 
               <div data-testid="failure-grid" class="grid gap-4 lg:grid-cols-2">
                 <section class="grid min-w-0 content-start gap-2">
@@ -557,8 +588,16 @@ export function SiteOverview({ client, store, from, to, reloadKey, onBusyChange,
                 </section>
               </div>
 
-              <div data-testid="top-grid" class="grid gap-4 lg:grid-cols-2">
-                <section class="grid min-w-0 content-start gap-2 lg:order-first">
+              <BooksTable books={s.books} empty={false} loading={loading} error={error} online={online} />
+              <div class="flex justify-end">
+                <CsvButton
+                  testId="csv-books"
+                  disabled={loading}
+                  onClick={() => downloadCsv(booksCsvName(from, to), booksCsv(s))}
+                />
+              </div>
+
+              <section class="grid min-w-0 content-start gap-2">
                   <div class="overflow-x-auto lg:max-h-[28rem] lg:overflow-y-auto">
                     <table class="w-full text-fluid-sm">
                       <caption class="sr-only">Số liệu theo ngày</caption>
@@ -608,50 +647,15 @@ export function SiteOverview({ client, store, from, to, reloadKey, onBusyChange,
                       </tbody>
                     </table>
                   </div>
+                <div class="flex justify-end">
+                  <CsvButton
+                    testId="csv-day"
+                    disabled={loading}
+                    onClick={() => downloadCsv(dayCsvName(from, to), dayCsv(s))}
+                  />
+                </div>
                 </section>
 
-                <section class="grid min-w-0 content-start gap-2">
-                  <h3 class="font-serif text-fluid-lg font-semibold">Top truyện</h3>
-                  <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Xếp hạng truyện">
-                    {(['open', 'download'] as const).map((mode) => (
-                      <button
-                        key={mode}
-                        type="button"
-                        aria-pressed={topMode === mode}
-                        aria-label={`Truyện: ${mode === 'open' ? 'Mở' : 'Tải'}`}
-                        disabled={!online}
-                        onClick={() => setTopMode(mode)}
-                        class={`${CHIP} ${topMode === mode ? CHIP_ON : CHIP_OFF}`}
-                      >
-                        {mode === 'open' ? 'Mở' : 'Tải'}
-                      </button>
-                    ))}
-                  </div>
-                  <div class="overflow-x-auto">
-                    <table class="w-full text-fluid-sm">
-                      <caption class="sr-only">
-                        {topMode === 'open' ? '10 truyện mở nhiều nhất' : '10 truyện tải nhiều nhất'}
-                      </caption>
-                      <thead>
-                        <tr class="border-b border-line">
-                          <th scope="col" class={TH}>#</th>
-                          <th scope="col" class={TH}>Truyện</th>
-                          <th scope="col" class={TH_NUM}>Số</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {(topMode === 'open' ? s.topOpen : s.topDownload).map((r, i) => (
-                          <tr key={r.book} class="border-b border-line">
-                            <td class={TD}>{i + 1}</td>
-                            <td class={TD}>{r.title ?? `khác (${r.book})`}</td>
-                            <td class={TD_NUM}>{fmt(r.n)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </section>
-              </div>
             </>
           )}
         </div>

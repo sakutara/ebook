@@ -207,8 +207,6 @@ describe('stats motion (ui.md M1a–M5)', () => {
 
     const measure = screen.getByRole('button', { name: 'Tải' })
     expect(measure).toHaveClass('transition-colors', 'duration-(--dur-fast)', 'ease-(--ease-out)')
-    const topChip = screen.getByRole('button', { name: 'Truyện: Mở' })
-    expect(topChip).toHaveClass('transition-colors', 'duration-(--dur-fast)', 'ease-(--ease-out)')
   })
 
   it('listen-stats.motion.m1: tab buttons change colour only, transition-colors --dur-fast', async () => {
