@@ -166,7 +166,7 @@ Waves (suggested; the TL loop is the authority)
   - Depends: 5.2
   - UI: W4, M7
   - Done when: tiles (searches, zero, zero rate), top-50 terms table, the "hiện cả từ chỉ có 1 lượt" toggle hidden-by-default behaviour (count ≥ 2), the privacy note text per ui.md, states and M7 motion; props only
-- [ ] 6.5 Overview: Ngày | Giờ switch and day-table columns
+- [x] 6.5 Overview: Ngày | Giờ switch and day-table columns
   - Scenarios: site-analytics.p2.by-hour (chart switch), site-analytics.p2.motion-switch
   - Files: deployer/src/ui/SiteOverview.tsx, tests/deployer/site-overview-p2.test.tsx
   - Test: `npx vitest run tests/deployer/site-overview.test.tsx tests/deployer/site-overview-p2.test.tsx`
