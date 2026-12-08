@@ -1,12 +1,14 @@
 import type { SiteSummary } from '../site-summary'
 import { isoWeek } from '../../../src/stats/site-model'
+import { ChangedValue } from './LineChart'
 
+/* M1a: dim transition, only once a first load has data (the first-load placeholder does not animate). */
+const M1A_RELOAD = 'transition-opacity duration-(--dur-fast) ease-(--ease-out)'
 const CARD = 'rounded-xl border border-line bg-surface-2 p-4'
 const TH = 'px-2 py-2 text-left font-medium text-ink-muted'
 const TH_NUM = 'px-2 py-2 text-right font-medium text-ink-muted'
 const TD = 'px-2 py-2 tabular-nums'
 const TD_NUM = 'px-2 py-2 text-right tabular-nums'
-/* No transition classes: motion is task 6.8. */
 const CHART_ID = 'users-hatch'
 const ACCOUNT_LINK = 'https://dash.cloudflare.com/?to=/:account/web-analytics'
 const NOTE =
@@ -119,12 +121,15 @@ export function UsersPanel({ users, cohorts, to, today, empty, loading, error, o
     >
       <h3 class="font-serif text-fluid-lg font-semibold">Người dùng (ước tính)</h3>
 
-      <div data-testid="users-body" class={`grid min-w-0 content-start gap-4 ${dim ? 'opacity-60' : ''}`}>
+      <div
+        data-testid="users-body"
+        class={`grid min-w-0 content-start gap-4 ${dim ? 'opacity-60' : 'opacity-100'} ${users !== null ? M1A_RELOAD : ''}`}
+      >
         <dl data-testid="users-tiles" class="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <div data-testid="tile-dau" class={CARD}>
             <dt class="text-fluid-sm text-ink-muted">Hoạt động {dayLabel(to).slice(0, 5)}</dt>
             <dd class="font-serif text-fluid-xl font-semibold tabular-nums text-ink">
-              <span>{value(fmt(u.dau))}</span>
+              <ChangedValue text={value(fmt(u.dau))} index={0} />
             </dd>
           </div>
           <div data-testid="tile-wau" class={CARD}>
@@ -133,7 +138,7 @@ export function UsersPanel({ users, cohorts, to, today, empty, loading, error, o
               {running(weekRunning)}
             </dt>
             <dd class="font-serif text-fluid-xl font-semibold tabular-nums text-ink">
-              <span>{value(fmt(u.wau))}</span>
+              <ChangedValue text={value(fmt(u.wau))} index={1} />
             </dd>
           </div>
           <div data-testid="tile-mau" class={CARD}>
@@ -142,16 +147,18 @@ export function UsersPanel({ users, cohorts, to, today, empty, loading, error, o
               {running(monthRunning)}
             </dt>
             <dd class="font-serif text-fluid-xl font-semibold tabular-nums text-ink">
-              <span>{value(fmt(u.mau))}</span>
+              <ChangedValue text={value(fmt(u.mau))} index={2} />
             </dd>
           </div>
           <div data-testid="tile-new-share" class={CARD}>
             <dt class="text-fluid-sm text-ink-muted">Mới và quay lại</dt>
             <dd class="font-serif text-fluid-xl font-semibold tabular-nums text-ink">
-              <span>{value(`Mới ${newPct === null ? '—' : `${newPct} %`}`)}</span>{' '}
-              <span class="text-fluid-sm text-ink-muted">
-                {value(`Quay lại ${retPct === null ? '—' : `${retPct} %`}`)}
-              </span>
+              <ChangedValue text={value(`Mới ${newPct === null ? '—' : `${newPct} %`}`)} index={3} />{' '}
+              <ChangedValue
+                text={value(`Quay lại ${retPct === null ? '—' : `${retPct} %`}`)}
+                index={3}
+                class="text-fluid-sm text-ink-muted"
+              />
             </dd>
           </div>
         </dl>
@@ -256,7 +263,7 @@ export function UsersPanel({ users, cohorts, to, today, empty, loading, error, o
                               key={k}
                               data-testid={`cohort-${c.week}-${k}`}
                               data-level={sh.level}
-                              class={`${TD_NUM} ${sh.cls}`}
+                              class={`${TD_NUM} ${sh.cls} transition-colors duration-(--dur-fast) ease-(--ease-out) motion-reduce:transition-none`}
                             >
                               {r === null ? '—' : `${Math.round(r * 100)} %`}
                             </td>

@@ -219,3 +219,55 @@ export function LineChart({ series, label, highlightDay, onHighlight, format = d
     </div>
   )
 }
+
+/* Shared stats motion primitives (ui.md M1b, M2). Tokens only; opacity and transform only. */
+
+/** M1b stagger: 30 ms per changed value (values fixed by ui.md), at most 6 values (index 0..5). */
+export const STAGGER_MS = 30
+const STAGGER_MAX = 6
+
+const VALUE_START = 'inline-block opacity-0 translate-y-[0.25em] motion-reduce:translate-none'
+const VALUE_ENTER =
+  'inline-block opacity-100 translate-y-0 transition-[opacity,translate] duration-(--dur-base) ease-(--ease-out) motion-reduce:duration-(--dur-fast) motion-reduce:delay-0!'
+const VALUE_STILL = 'inline-block opacity-100 translate-y-0'
+
+type ValuePhase = 'still' | 'start' | 'enter'
+
+function FadeValue({ text, delay, animate, class: className }: { text: string; delay: string; animate: boolean; class?: string }) {
+  const [phase, setPhase] = useState<ValuePhase>(animate ? 'start' : 'still')
+  useEffect(() => {
+    if (phase !== 'start') return
+    // Two frames: the start state is computed before the enter state is set, so the transition runs.
+    let inner = 0
+    const outer = requestAnimationFrame(() => {
+      inner = requestAnimationFrame(() => setPhase('enter'))
+    })
+    return () => {
+      cancelAnimationFrame(outer)
+      cancelAnimationFrame(inner)
+    }
+  }, [phase])
+  const cls = phase === 'enter' ? VALUE_ENTER : phase === 'start' ? VALUE_START : VALUE_STILL
+  return (
+    <span
+      data-motion={phase}
+      class={className ? `${cls} ${className}` : cls}
+      style={{ transitionDelay: delay }}
+    >
+      {text}
+    </span>
+  )
+}
+
+/**
+ * A stat value that fades and rises in when its text changes (M1b). The key remounts the value on
+ * every change, so a newer load restarts from the start state; the first render does not animate.
+ */
+export function ChangedValue({ text, index, class: className }: { text: string; index: number; class?: string }) {
+  const mounted = useRef(false)
+  useEffect(() => {
+    mounted.current = true
+  }, [])
+  const delay = `${Math.min(index, STAGGER_MAX - 1) * STAGGER_MS}ms`
+  return <FadeValue key={text} text={text} delay={delay} animate={mounted.current} class={className} />
+}
