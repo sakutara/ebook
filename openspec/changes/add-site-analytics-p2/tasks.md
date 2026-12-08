@@ -62,7 +62,7 @@ Waves (suggested; the TL loop is the authority)
   - Depends: 2.2
   - UI: —
   - Done when: `createSiteStats(q, now, readUser, ctx?)` where `ctx()` returns `{ mode, version, online }`; `pageView` also counts `pv.hour` (vnHour of now) and `pv.offline` when `online` is false; `touch` passes mode/version to `userTouch`; no ctx → P1 behaviour exactly; every method still fire-and-forget and exception-safe
-- [ ] 3.2 Recorder: view, search, request, report methods
+- [x] 3.2 Recorder: view, search, request, report methods
   - Scenarios: site-analytics.p2.view, site-analytics.p2.search-zero, site-analytics.p2.request, site-analytics.p2.report
   - Files: src/stats/site-stats.ts, tests/unit/site-stats-p2-events.test.ts
   - Test: `npx vitest run tests/unit/site-stats.test.ts tests/unit/site-stats-p2.test.ts tests/unit/site-stats-p2-events.test.ts`
