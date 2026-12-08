@@ -3,8 +3,11 @@
 export type Screen = 'library' | 'book' | 'read' | 'request' | 'settings' | 'donate'
 export type DlReason = 'offline' | 'network' | 'not-found' | 'server' | 'http' | 'invalid' | 'cancelled' | 'quota' | 'other'
 export type OpenReason = 'offline' | 'download' | 'not-found' | 'corrupt' | 'other'
+export type AppMode = 'standalone' | 'browser'
 export type SiteEvent = 'pv' | 'open' | 'open.fail' | 'dl.start' | 'dl.ok' | 'dl.fail'
   | 'app.error' | 'user.active' | 'user.new' | 'user.week' | 'user.month'
+  | 'pv.hour' | 'pv.offline' | 'view' | 'user.mode' | 'user.ver'
+  | 'search' | 'search.zero' | 'request' | 'report'
 export interface SiteCount { day: string; event: SiteEvent; book: string /* '' or slug */; dim: string; n: number }
 export interface UserState { first: string; day: string; week: string; month: string }
 
@@ -30,6 +33,42 @@ export function isoWeek(day: string): string {
   const jan1 = Date.UTC(year, 0, 1)
   const week = Math.floor((thursday - jan1) / DAY_MS / 7) + 1
   return `${year}-W${String(week).padStart(2, '0')}`
+}
+
+/** App version `x.y.z`, each part 1–3 digits (design.md, `user.ver`). */
+export const VERSION_RE: RegExp = /^\d{1,3}\.\d{1,3}\.\d{1,3}$/
+
+const DOMAIN_RE = /\.\w{2,}\b/
+const WWW_RE = /www\./i
+const DIGIT_RE = /\p{Nd}/gu
+const NOT_TERM_CHAR_RE = /[^\p{L}\p{M}\p{Nd} ]/gu
+
+/** Vietnam hour '00'..'23' of an epoch-ms instant (UTC+7). */
+export function vnHour(ms: number): string {
+  return String(new Date(ms + VN_OFFSET_MS).getUTCHours()).padStart(2, '0')
+}
+
+/**
+ * Zero-result term guard (decision 0014, design.md). Returns the normalised term, or '' when the
+ * raw text is rejected. Identical in behaviour to `guardTerm` in `worker/src/tally.ts`.
+ */
+export function guardTerm(raw: string): string {
+  if (raw.includes('@') || raw.includes('://') || WWW_RE.test(raw) || DOMAIN_RE.test(raw)) {
+    return ''
+  }
+  const text = raw
+    .normalize('NFC')
+    .toLocaleLowerCase('vi')
+    .replace(NOT_TERM_CHAR_RE, ' ')
+    .replace(/ +/g, ' ')
+    .trim()
+  if ((text.match(DIGIT_RE) ?? []).length >= 3) return ''
+  const words = text === '' ? [] : text.split(' ')
+  if (words.length > 6) return ''
+  if (words.some((w) => [...w].length > 20)) return ''
+  const length = [...text].length
+  if (length < 2 || length > 40) return ''
+  return text
 }
 
 /** 'YYYY-MM' of a YYYY-MM-DD day. */
