@@ -10,6 +10,7 @@ import { toast } from '../../src/ui/toast-store'
 import { setSiteStats, type SiteStats } from '../../src/stats/site-stats'
 import { SEARCH_SETTLE_MS } from '../../src/ui/library/search-stats'
 import type { BookSource } from '../../src/source/r2-source'
+import { genreKey } from '../../src/domain/genre'
 
 let db: AppDB
 let stats: { [K in keyof SiteStats]: ReturnType<typeof vi.fn> }
@@ -50,7 +51,7 @@ afterEach(async () => {
   await db.delete()
 })
 
-function book(id: string, title: string): Book {
+function book(id: string, title: string, genres: string[] = []): Book {
   return {
     id,
     name: `${title}.epub`,
@@ -58,7 +59,7 @@ function book(id: string, title: string): Book {
     normTitle: normalize(title),
     author: '',
     normAuthor: '',
-    genres: [],
+    genres,
     description: '',
     size: 10,
     modifiedTime: 100,
@@ -179,6 +180,49 @@ describe('site-analytics.p2.search-settle (settled searches)', () => {
   })
 })
 
+describe('site-analytics.p2.search-settle (lifecycle and catalog guard)', () => {
+  it('site-analytics.p2.search-settle: unmounting with a pending search counts nothing', async () => {
+    await db.books.bulkPut([book('a', 'Sách A')])
+    const view = render(<LibraryPage services={makeServices() as any} />)
+    await screen.findByRole('article', { name: 'Sách A' })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    type('sách')
+    view.unmount()
+    wait(SEARCH_SETTLE_MS)
+    expect(stats.searched).not.toHaveBeenCalled()
+  })
+
+  it('site-analytics.p2.search-settle: a query restored on mount is not counted', async () => {
+    query.value = 'sách'
+    await db.books.bulkPut([book('a', 'Sách A')])
+    render(<LibraryPage services={makeServices() as any} />)
+    await screen.findByRole('article', { name: 'Sách A' })
+    // Real timers: the settle wait has to elapse for real after the page has mounted.
+    await new Promise((r) => setTimeout(r, SEARCH_SETTLE_MS + 100))
+    expect(stats.searched).not.toHaveBeenCalled()
+  })
+
+  it('site-analytics.p2.search-settle: nothing counts before the catalog has loaded, and a retyped query counts once it has', async () => {
+    await db.books.bulkPut([book('a', 'Sách A')])
+    render(<LibraryPage services={makeServices() as any} />)
+    // Typed before the live book list has loaded.
+    await act(async () => {
+      query.value = 'sách'
+    })
+    expect(screen.queryByRole('article', { name: 'Sách A' })).toBeNull()
+    fireEvent.focusOut(searchInput())
+    expect(stats.searched).not.toHaveBeenCalled()
+
+    await screen.findByRole('article', { name: 'Sách A' })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    type('')
+    type('sách')
+    wait(SEARCH_SETTLE_MS)
+    expect(stats.searched).toHaveBeenCalledTimes(1)
+    expect(stats.searched).toHaveBeenCalledWith('sách', false)
+  })
+})
+
 describe('site-analytics.p2.search-dedupe (one count per query per page load)', () => {
   it('site-analytics.p2.search-dedupe: the same query settling twice counts once', async () => {
     await renderWithCatalog([book('a', 'Sách A')])
@@ -210,6 +254,24 @@ describe('site-analytics.p2.search-zero (zero-result searches)', () => {
     wait(SEARCH_SETTLE_MS)
     expect(stats.searched).toHaveBeenCalledTimes(1)
     expect(stats.searched).toHaveBeenCalledWith('sách a', false)
+  })
+
+  it('site-analytics.p2.search-zero: a genre filter hiding a matching book is not a zero result', async () => {
+    await renderWithCatalog([book('a', 'Sách A', ['Kiếm Hiệp']), book('b', 'Bạch Y', ['Tiên Hiệp'])])
+    genre.value = genreKey('Tiên Hiệp')
+    await act(async () => {})
+    expect(screen.queryByRole('article', { name: 'Sách A' })).toBeNull()
+    expect(screen.getByRole('article', { name: 'Bạch Y' })).toBeInTheDocument()
+    // "Sách A" exists in the catalog but the genre filter hides it: a match, not a zero result.
+    type('sách a')
+    wait(SEARCH_SETTLE_MS)
+    expect(stats.searched).toHaveBeenCalledTimes(1)
+    expect(stats.searched).toHaveBeenCalledWith('sách a', false)
+    // A title absent from the catalog still counts zero while the genre filter is on.
+    type('xyz')
+    wait(SEARCH_SETTLE_MS)
+    expect(stats.searched).toHaveBeenCalledTimes(2)
+    expect(stats.searched).toHaveBeenLastCalledWith('xyz', true)
   })
 
   it('site-analytics.p2.search-zero: an empty catalog counts no search at all', async () => {

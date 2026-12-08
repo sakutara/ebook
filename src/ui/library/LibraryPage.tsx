@@ -145,11 +145,17 @@ export function LibraryPage({ services, report }: LibraryPageProps) {
   // watcher never needs rebuilding. Nothing counts until the catalog has loaded and is non-empty.
   const catalog = useRef({ books, loaded })
   catalog.current = { books, loaded }
+  // Only a loaded, non-empty catalog can count. Checked before a query starts its wait as well as when
+  // it settles: a query typed earlier would otherwise be marked as reported and never counted later.
+  const countable = () => {
+    const now = catalog.current
+    return now.loaded && !!now.books && now.books.length > 0
+  }
   const [searchWatcher] = useState(() =>
     createSearchWatcher({
       onSettled: (raw) => {
         const now = catalog.current
-        if (!now.loaded || !now.books || now.books.length === 0) return
+        if (!countable() || !now.books) return
         // The full loaded list, not the filtered cards: filters never decide a zero result.
         siteStats().searched(raw, countQueryMatches(now.books, raw) === 0)
       },
@@ -175,6 +181,7 @@ export function LibraryPage({ services, report }: LibraryPageProps) {
       queryMounted.current = true
       return
     }
+    if (!countable()) return
     searchWatcher.change(q)
   }, [q, searchWatcher])
 
