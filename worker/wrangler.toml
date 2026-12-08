@@ -17,3 +17,7 @@ ADMIN_ORIGINS = "http://localhost:5174"
 APP_ORIGIN = "https://ebook.fiddle.vn"
 
 # Secret, not committed: wrangler secret put ADMIN_TOKEN
+
+[triggers]
+# Daily 03:10 Vietnam (20:10 UTC): prune site_stats older than 365 days (worker.prune.*)
+crons = ["10 20 * * *"]
