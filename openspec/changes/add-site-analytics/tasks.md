@@ -162,7 +162,7 @@ Waves (suggested; the TL loop is the authority):
   - Depends: —
   - UI: —
   - Done when: `SiteStatsBody` type; `AdminClient.siteStats(from?, to?)` calls `/admin/site-stats` with Bearer like `listenStats`; errors surfaced the same way
-- [ ] 6.2 `summarizeSite`: totals, series, funnel, failures, tops
+- [x] 6.2 `summarizeSite`: totals, series, funnel, failures, tops
   - Scenarios: site-analytics.dashboard.overview, site-analytics.dashboard.compare, site-analytics.dashboard.failures, site-analytics.dashboard.unknown-slug
   - Files: deployer/src/site-summary.ts, tests/deployer/site-summary.test.ts
   - Test: `npx vitest run tests/deployer/site-summary.test.ts tests/deployer/listen-summary.test.ts`
