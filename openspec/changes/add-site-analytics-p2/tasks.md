@@ -173,7 +173,7 @@ Waves (suggested; the TL loop is the authority)
   - Depends: 5.2 (6.1 merged)
   - UI: W1, W6 (columns), M6
   - Done when: traffic chart has the `[Ngày | Giờ]` switch (hour view from hours rows, day view unchanged), the day table gains Tìm kiếm / Không thấy / Yêu cầu / Báo lỗi columns, M6 cross-fade with tokens and a reduced-motion outcome; P1 overview tests green
-- [ ] 6.6 BooksTable (combined, sortable)
+- [x] 6.6 BooksTable (combined, sortable)
   - Scenarios: site-analytics.p2.books, site-analytics.p2.books-sort, site-analytics.p2.motion-sort
   - Files: deployer/src/ui/BooksTable.tsx, tests/deployer/books-table.test.tsx
   - Test: `npx vitest run tests/deployer/books-table.test.tsx`
