@@ -220,7 +220,7 @@ Waves (suggested; the TL loop is the authority):
   - UI: M1a, M1b, M1c, M2, M3, M4, M5
   - Done when: transitions use only the duration/easing tokens, animate opacity/transform/colour only (no layout properties), every motion has a `prefers-reduced-motion` no-motion outcome, interruptible; unit test asserts classes/tokens (e2e in 7.2)
 
-- [ ] 6.9 Mount Tổng quan and Người dùng in the Stats shell
+- [x] 6.9 Mount Tổng quan and Người dùng in the Stats shell
   - Scenarios: site-analytics.dashboard.overview, site-analytics.dashboard.offline, site-analytics.users.tiles
   - Files: deployer/src/ui/StatsTab.tsx, deployer/src/ui/SiteOverview.tsx, tests/deployer/ui-stats.test.tsx, tests/deployer/site-overview.test.tsx
   - Test: `npx vitest run tests/deployer`
