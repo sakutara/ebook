@@ -47,7 +47,7 @@ Waves (suggested; the TL loop is the authority):
   - Depends: 1.3 (and 1.2 merged: same handler.ts)
   - UI: —
   - Done when: route inside `handleAdmin` after auth like `/admin/listen-stats`; defaults to = VN today, from = to − 29; 400/503 as specified; existing admin tests green
-- [ ] 1.5 Scheduled prune + cron trigger
+- [x] 1.5 Scheduled prune + cron trigger
   - Scenarios: worker.prune.unbound, worker.prune.cutoff
   - Files: worker/src/index.ts, worker/wrangler.toml, tests/worker/scheduled.test.ts
   - Test: `npx vitest run tests/worker && npm run worker:typecheck`
