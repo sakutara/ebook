@@ -147,6 +147,39 @@ describe('siteStore.read', () => {
     })
   })
 
+  it('worker.admin.site-stats.body (days window): a short range reads from the first day of the month of to, so MAU of that month is complete', async () => {
+    const db = await seeded([
+      row('2026-11-30', 'user.month', '', '', 9), // previous month: outside the window
+      row('2026-12-01', 'user.month', '', '', 4), // first day of the month of to: inside
+      row('2026-12-07', 'user.month', '', '', 2),
+    ])
+    const range = resolveSiteRange({ from: '2026-12-06', to: '2026-12-08' }, NOW)
+    if (range === 'bad') throw new Error('range should be accepted')
+    const body = await siteStore(db).read(range)
+    expect(body.from).toBe('2026-12-06')
+    expect(body.to).toBe('2026-12-08')
+    expect(body.prev).toEqual({ from: '2026-12-03', to: '2026-12-05' })
+    expect(body.days).toEqual(
+      expect.arrayContaining([
+        { day: '2026-12-01', event: 'user.month', dim: '', n: 4 },
+        { day: '2026-12-07', event: 'user.month', dim: '', n: 2 },
+      ]),
+    )
+    expect(body.days.some((d) => d.day === '2026-11-30')).toBe(false)
+  })
+
+  it('worker.admin.site-stats.body (days window): the days lower bound never goes below retainedFrom', async () => {
+    const db = await seeded([
+      row('2025-12-07', 'user.month', '', '', 4), // before retainedFrom: outside the read
+      row('2025-12-08', 'user.month', '', '', 6),
+    ])
+    const range = resolveSiteRange({ from: '2025-12-09', to: '2025-12-10' }, NOW)
+    if (range === 'bad') throw new Error('range should be accepted')
+    expect(range.retainedFrom).toBe('2025-12-08')
+    const body = await siteStore(db).read(range)
+    expect(body.days).toEqual([{ day: '2025-12-08', event: 'user.month', dim: '', n: 6 }])
+  })
+
   it('worker.admin.site-stats.clamp: a clamped range with prev null reads from retainedFrom', async () => {
     const db = await seeded([
       row('2025-12-07', 'pv', '', 'library', 4), // before retainedFrom: outside the read

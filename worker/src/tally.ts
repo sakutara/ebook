@@ -272,8 +272,12 @@ export function siteStore(db: D1BatchLike): SiteStore {
     },
     async read(range) {
       const cohortFrom = mondayOf(range.from)
+      // The days window also covers the calendar month of `to` (MAU), clamped to retention.
+      const monthStart = `${range.to.slice(0, 8)}01`
+      const daysFrom = [range.prev?.from ?? range.from, monthStart].reduce((a, b) => (a < b ? a : b))
+      const daysLower = daysFrom < range.retainedFrom ? range.retainedFrom : daysFrom
       const results = (await db.batch([
-        db.prepare(DAYS_SQL).bind(range.prev?.from ?? range.from, range.to),
+        db.prepare(DAYS_SQL).bind(daysLower, range.to),
         db.prepare(BOOKS_SQL).bind(range.from, range.to),
         db.prepare(COHORTS_SQL).bind(cohortFrom, range.cohortTo),
         db.prepare(FIRST_SQL).bind(),
