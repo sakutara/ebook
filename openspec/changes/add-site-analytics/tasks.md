@@ -130,7 +130,7 @@ Waves (suggested; the TL loop is the authority):
   - Depends: 3.1
   - UI: —
   - Done when: `downloadCounted` emits start before fetch, ok after `bumpReadCount`, fail with `downloadReason` then rethrows unchanged; `CacheError.reason` set; `download(…, false)` emits nothing; `CacheErrorKind` and thrown errors unchanged
-- [ ] 4.2 Reader open / open.fail
+- [x] 4.2 Reader open / open.fail
   - Scenarios: site-analytics.open.ok, site-analytics.open.corrupt, site-analytics.open.offline
   - Files: src/ui/reader/ReaderPage.tsx, tests/unit/reader-stats.test.tsx
   - Test: `npx vitest run tests/unit/reader-stats.test.tsx tests/unit/reader-page.test.tsx`
