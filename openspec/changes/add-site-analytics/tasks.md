@@ -123,7 +123,7 @@ Waves (suggested; the TL loop is the authority):
   - Done when: opening DonateDialog counts `donate`; a tap-opened BookSheet counts `book`; closing counts nothing; a sheet opened by the `book` route is not counted twice
 
 ## 4. Cache and reader hooks (D)
-- [ ] 4.1 Download events with reasons
+- [x] 4.1 Download events with reasons
   - Scenarios: site-analytics.dl.ok, site-analytics.dl.reasons, site-analytics.dl.refresh-silent
   - Files: src/cache/book-cache.ts, src/services.ts, tests/unit/book-cache-stats.test.ts
   - Test: `npx vitest run tests/unit/book-cache-stats.test.ts tests/unit/book-cache.test.ts tests/unit/read-count.test.ts`
