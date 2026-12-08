@@ -189,7 +189,7 @@ Waves (suggested; the TL loop is the authority)
   - Done when: from ONE fetch the overview renders TimePanel, DevicePanel, SearchPanel and BooksTable in the order of ui.md, and two CSV buttons (day, books) that download the current range via the 5.4 helpers (M10 colour press, tokens); no second request; empty/error/offline states still correct; P1 behaviour intact
 
 ## 7. E2E
-- [ ] 7.1 App e2e: zero-result search
+- [x] 7.1 App e2e: zero-result search
   - Scenarios: site-analytics.p2.search-zero, site-analytics.p2.search-settle
   - Files: tests/e2e/site-analytics.spec.ts, tests/e2e/r2-mock.ts
   - Test: `npx playwright test tests/e2e/site-analytics.spec.ts --project=mobile`
