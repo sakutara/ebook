@@ -27,11 +27,25 @@ export interface MockBook {
 /** Read counts per book id (`counts.json`). Only ids with n > 0 are meaningful. */
 export type MockCounts = Record<string, number>
 
+/**
+ * `/tally` behaviour. `'off'` (default) answers 404 as before, so specs that do not ask for it see no change.
+ * `'ok'` answers 200 `{accepted, rejected}` and records the body; `'unavailable'` answers 503 and records it.
+ */
+export type MockTally = 'off' | 'ok' | 'unavailable'
+
+/** One POST /tally that reached the mock while `tally` was `'ok'` or `'unavailable'`. */
+export interface MockTallyPost {
+  contentType: string
+  body: string
+}
+
 export interface R2MockOptions {
   /** `null` or `undefined` makes `catalog.json` answer 404 (an empty bucket). */
   books?: MockBook[] | null
   /** `counts.json` body; `null` or `undefined` (default) answers 404 so existing specs do not change. */
   counts?: MockCounts | null | 'unavailable'
+  /** `/tally` behaviour; `undefined` means `'off'` (404, nothing recorded). */
+  tally?: MockTally
 }
 
 export interface R2MockController {
@@ -42,8 +56,12 @@ export interface R2MockController {
    * `'unavailable'` answers 503.
    */
   setCounts(counts: MockCounts | null | 'unavailable'): void
+  /** Replaces the `/tally` behaviour from now on (see `MockTally`). */
+  setTally(mode: MockTally): void
   /** Every URL that reached the R2 mock, in order. */
   readonly requests: string[]
+  /** Every POST /tally body recorded while the tally mock was on, in order. */
+  readonly tallies: MockTallyPost[]
   /** Number of requests whose path ends with `pathSuffix`. */
   count(pathSuffix: string): number
 }
@@ -157,7 +175,9 @@ async function notFound(route: Route): Promise<void> {
 export async function mockR2(context: BrowserContext, options: R2MockOptions = {}): Promise<R2MockController> {
   let books: MockBook[] | null = options.books ?? null
   let counts: MockCounts | null | 'unavailable' = options.counts ?? null
+  let tally: MockTally = options.tally ?? 'off'
   const requests: string[] = []
+  const tallies: MockTallyPost[] = []
 
   // The "Có gì mới" popup opens once per version and its modal blocks clicks; keep it out of e2e unless a spec clears the key.
   const appVersion = JSON.parse(readFileSync(fileURLToPath(new URL('../../package.json', import.meta.url)), 'utf8')).version as string
@@ -190,6 +210,27 @@ export async function mockR2(context: BrowserContext, options: R2MockOptions = {
         status: 200,
         headers: { ...CORS_HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
         body: JSON.stringify({ schema: 1, counts }),
+      })
+      return
+    }
+
+    if (url.pathname === '/tally' && tally !== 'off') {
+      tallies.push({ contentType: request.headers()['content-type'] ?? '', body: request.postData() ?? '' })
+      if (tally === 'unavailable') {
+        await route.fulfill({ status: 503, headers: CORS_HEADERS, body: 'unavailable' })
+        return
+      }
+      let accepted = 0
+      try {
+        accepted = (JSON.parse(request.postData() ?? '') as { counts: unknown[] }).counts.length
+      } catch {
+        await route.fulfill({ status: 400, headers: CORS_HEADERS, body: 'bad request' })
+        return
+      }
+      await route.fulfill({
+        status: 200,
+        headers: { ...CORS_HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+        body: JSON.stringify({ accepted, rejected: 0 }),
       })
       return
     }
@@ -256,7 +297,11 @@ export async function mockR2(context: BrowserContext, options: R2MockOptions = {
     setCounts(next) {
       counts = next
     },
+    setTally(next) {
+      tally = next
+    },
     requests,
+    tallies,
     count(pathSuffix: string) {
       return requests.filter((u) => new URL(u).pathname.endsWith(pathSuffix)).length
     },
