@@ -39,9 +39,56 @@ type Shape =
   | { book: 'none'; dim: 'week' }
   | { book: 'slug'; dim: 'open-reason' }
   | { book: 'slug'; dim: 'dl-reason' }
+  | { book: 'none'; dim: 'hour' }
+  | { book: 'none'; dim: 'mode' }
+  | { book: 'none'; dim: 'version' }
+  | { book: 'none'; dim: 'term' }
+
+/** Maximum `search.zero` items with a non-empty dim per request (decision 0014). */
+const MAX_TERMS = 5
+const MODES = new Set(['standalone', 'browser'])
+const HOUR_RE = /^(0\d|1\d|2[0-3])$/
+/** App version `x.y.z`, each part 1–3 digits. */
+export const VERSION_RE = /^\d{1,3}\.\d{1,3}\.\d{1,3}$/
+const DOMAIN_RE = /\.\w{2,}\b/
+const WWW_RE = /www\./i
+const DIGIT_RE = /\p{Nd}/gu
+const NOT_TERM_CHAR_RE = /[^\p{L}\p{M}\p{Nd} ]/gu
+
+/**
+ * Zero-result term guard (decision 0014, design.md). Returns the normalised term, or '' when the
+ * raw text is rejected. Same rules as the app copy in `src/stats/site-model.ts`.
+ */
+export function guardTerm(raw: string): string {
+  if (raw.includes('@') || raw.includes('://') || WWW_RE.test(raw) || DOMAIN_RE.test(raw)) {
+    return ''
+  }
+  const text = raw
+    .normalize('NFC')
+    .toLocaleLowerCase('vi')
+    .replace(NOT_TERM_CHAR_RE, ' ')
+    .replace(/ +/g, ' ')
+    .trim()
+  if ((text.match(DIGIT_RE) ?? []).length >= 3) return ''
+  const words = text === '' ? [] : text.split(' ')
+  if (words.length > 6) return ''
+  if (words.some((w) => [...w].length > 20)) return ''
+  const length = [...text].length
+  if (length < 2 || length > 40) return ''
+  return text
+}
 
 const SHAPES = new Map<string, Shape>([
   ['pv', { book: 'none', dim: 'screen' }],
+  ['pv.hour', { book: 'none', dim: 'hour' }],
+  ['pv.offline', { book: 'none', dim: 'empty' }],
+  ['view', { book: 'slug', dim: 'empty' }],
+  ['user.mode', { book: 'none', dim: 'mode' }],
+  ['user.ver', { book: 'none', dim: 'version' }],
+  ['search', { book: 'none', dim: 'empty' }],
+  ['search.zero', { book: 'none', dim: 'term' }],
+  ['request', { book: 'none', dim: 'empty' }],
+  ['report', { book: 'none', dim: 'empty' }],
   ['open', { book: 'slug', dim: 'empty' }],
   ['open.fail', { book: 'slug', dim: 'open-reason' }],
   ['dl.start', { book: 'slug', dim: 'empty' }],
@@ -205,6 +252,14 @@ function dimValid(shape: Shape, dim: string, day: string): boolean {
       return DL_REASONS.has(dim)
     case 'week':
       return WEEK_RE.test(dim) && dim <= isoWeek(day)
+    case 'hour':
+      return HOUR_RE.test(dim)
+    case 'mode':
+      return MODES.has(dim)
+    case 'version':
+      return VERSION_RE.test(dim)
+    case 'term':
+      return dim === '' || guardTerm(dim) === dim
   }
 }
 
@@ -246,7 +301,16 @@ export function parseTally(
 
   const rows: SiteRow[] = []
   let rejected = 0
+  let terms = 0
   for (const item of items) {
+    // Every search.zero item with a non-empty dim counts toward the cap, valid or not.
+    if (isRecord(item) && item.event === 'search.zero' && item.dim !== '') {
+      terms += 1
+      if (terms > MAX_TERMS) {
+        rejected += 1
+        continue
+      }
+    }
     const row = toRow(item, nowMs)
     if (row) rows.push(row)
     else rejected += 1
