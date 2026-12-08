@@ -183,7 +183,7 @@ Waves (suggested; the TL loop is the authority):
   - Depends: 6.1
   - UI: W1, W1a, W1b, W1c, W1d
   - Done when: shell shows range bar (7/30/90/Tuỳ chọn, invalid range message) and section switch Tổng quan / Nghe; Nghe body moved unchanged (same texts and numbers, AC14); Tổng quan and Người dùng slots render placeholders for 6.6/6.7
-- [ ] 6.5 LineChart component
+- [x] 6.5 LineChart component
   - Scenarios: site-analytics.dashboard.highlight, site-analytics.dashboard.measure
   - Files: deployer/src/ui/LineChart.tsx, tests/deployer/line-chart.test.tsx
   - Test: `npx vitest run tests/deployer/line-chart.test.tsx`
