@@ -55,7 +55,7 @@ Waves (suggested; the TL loop is the authority)
   - Done when: `userTouch(s, now, ctx?)` with ctx counts user.mode (dim mode) and user.ver (dim version, only when VERSION_RE matches) together with user.active, once per device-day; without ctx unchanged; clock-back and same-day paths unchanged
 
 ## 3. Recorder
-- [ ] 3.1 Recorder: pv.hour, pv.offline, user ctx
+- [x] 3.1 Recorder: pv.hour, pv.offline, user ctx
   - Scenarios: site-analytics.p2.hour, site-analytics.p2.offline-pv, site-analytics.p2.mode
   - Files: src/stats/site-stats.ts, tests/unit/site-stats-p2.test.ts
   - Test: `npx vitest run tests/unit/site-stats.test.ts tests/unit/site-stats-p2.test.ts`
