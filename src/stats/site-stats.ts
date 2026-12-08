@@ -6,6 +6,8 @@ import {
   BOOK_SLUG,
   userTouch,
   vnDay,
+  vnHour,
+  type AppMode,
   type DlReason,
   type OpenReason,
   type Screen,
@@ -25,6 +27,14 @@ export interface SiteStats {
 
 /** Reads the stored `stats.user` state; absent or failing means null (no stored state). */
 export type UserReader = () => Promise<UserState | null>
+
+/** P2 context read at each call: install mode, app version, and network state (`navigator.onLine`). */
+export interface SiteCtx {
+  mode: AppMode
+  version: string
+  online: boolean
+}
+export type CtxReader = () => SiteCtx
 
 /** Per page load (design.md, "app.error … ≤ 20 per page load"). */
 const APP_ERROR_CAP = 20
@@ -52,6 +62,7 @@ export function createSiteStats(
   q: SiteQueue,
   now: () => number = () => Date.now(),
   readUser?: UserReader,
+  ctx?: CtxReader,
 ): SiteStats {
   let lastDay: string | null = null
   let userDone: Promise<void> = Promise.resolve()
@@ -78,12 +89,21 @@ export function createSiteStats(
     }
   }
 
+  /** Reads ctx; a throwing ctx is ignored (P1 behaviour). */
+  function readCtx(): SiteCtx | undefined {
+    try {
+      return ctx ? ctx() : undefined
+    } catch {
+      return undefined
+    }
+  }
+
   /** Once per VN day per page load: reads the stored state, counts user flags, saves them. */
-  async function doTouch(today: string): Promise<void> {
+  async function doTouch(today: string, c: SiteCtx | undefined): Promise<void> {
     try {
       // A failing read aborts the touch (retried later today); it must not look like "no state".
       const s = readUser ? await readUser() : null
-      const r = userTouch(s, now())
+      const r = userTouch(s, now(), c ? { mode: c.mode, version: c.version } : undefined)
       if (r) await q.count(r.counts, r.state)
     } catch {
       // Best effort: a failed touch is retried on the next call that day.
@@ -92,11 +112,11 @@ export function createSiteStats(
   }
 
   /** Returns the chain that completes the user-flag write for today (already started or done). */
-  function touchNow(): Promise<void> {
+  function touchNow(c: SiteCtx | undefined): Promise<void> {
     const today = vnDay(now())
     if (today !== lastDay) {
       lastDay = today
-      userDone = doTouch(today)
+      userDone = doTouch(today, c)
     }
     return userDone
   }
@@ -112,8 +132,15 @@ export function createSiteStats(
   return {
     pageView(screen) {
       guard(() => {
-        const ready = touchNow()
-        void ready.then(() => send([item('pv', '', screen)]))
+        const c = readCtx()
+        const ready = touchNow(c)
+        const at = now()
+        const items = [item('pv', '', screen)]
+        if (c) {
+          items.push({ day: vnDay(at), event: 'pv.hour', book: '', dim: vnHour(at), n: 1 })
+          if (c.online === false) items.push(item('pv.offline', '', ''))
+        }
+        void ready.then(() => send(items))
       })
     },
     opened(book) {
@@ -143,7 +170,7 @@ export function createSiteStats(
     },
     touch() {
       guard(() => {
-        void touchNow()
+        void touchNow(readCtx())
       })
     },
   }
