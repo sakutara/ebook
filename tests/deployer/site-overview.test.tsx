@@ -4,6 +4,8 @@ import { AdminError, type AdminClient } from '../../deployer/src/admin-client'
 import { SiteOverview } from '../../deployer/src/ui/SiteOverview'
 import type { SiteDayRow, SiteBookRow, SiteStatsBody } from '../../deployer/src/types'
 import { fakeWorker, makeStore, metadata, restoreOnline, setOnline } from './ui-fakes'
+import type { SiteSummary } from '../../deployer/src/site-summary'
+import type { OverviewState } from '../../deployer/src/ui/SiteOverview'
 
 afterEach(() => {
   cleanup()
@@ -241,6 +243,27 @@ describe('site overview (Tổng quan)', () => {
     const opened = await screen.findByRole('table', { name: '10 truyện mở nhiều nhất' })
     expect(within(opened).getByText('khác (la-bi-an)')).toBeInTheDocument()
     expect(within(opened).getByText('Phạm Nhân')).toBeInTheDocument()
+  })
+
+  it('site-analytics.dashboard.overview: onSummary reports the loaded summary and the load state to the shell', async () => {
+    const { store, client } = await setup(ok())
+    const calls: [SiteSummary | null, OverviewState][] = []
+    render(
+      <SiteOverview
+        client={client}
+        store={store}
+        from={FROM}
+        to={TO}
+        reloadKey={0}
+        onSummary={(summary, state) => calls.push([summary, state])}
+      />,
+    )
+
+    await waitFor(() => expect(calls[calls.length - 1]![0]).not.toBeNull())
+    const [summary, state] = calls[calls.length - 1]!
+    expect(summary?.totals.pv).toBe(12340)
+    expect(state).toEqual({ loading: false, error: null, empty: false })
+    expect(calls.some(([s, st]) => s === null && st.loading)).toBe(true)
   })
 
   it('site-analytics.dashboard.overview: loading first time shows tiles as … and the panel is aria-busy', async () => {

@@ -3,10 +3,14 @@ import { render, screen, cleanup, within, fireEvent } from '@testing-library/pre
 import { App } from '../../deployer/src/app'
 import { AdminError, type AdminClient } from '../../deployer/src/admin-client'
 import { StatsTab } from '../../deployer/src/ui/StatsTab'
-import type { ListenRow, ListenStats } from '../../deployer/src/types'
-import { fakeWorker, makeStore, metadata, BASE } from './ui-fakes'
+import type { ListenRow, ListenStats, SiteStatsBody } from '../../deployer/src/types'
+import { isoWeek } from '../../src/stats/site-model'
+import { fakeWorker, makeStore, metadata, BASE, restoreOnline, setOnline } from './ui-fakes'
 
-afterEach(() => cleanup())
+afterEach(() => {
+  cleanup()
+  restoreOnline()
+})
 
 /** Class tokens of the element, e.g. ["grid", "lg:grid-cols-2"]. */
 const tokens = (el: Element): string[] => (el.getAttribute('class') ?? '').split(/\s+/).filter(Boolean)
@@ -32,12 +36,32 @@ function body(rows: ListenRow[] = ROWS, from = daysBefore(TODAY, 29), to = TODAY
 }
 
 /** Connected store plus a Worker client whose `listenStats` is the given fake. */
-async function connectedStore(listenStats: AdminClient['listenStats']) {
+async function connectedStore(
+  listenStats: AdminClient['listenStats'],
+  siteStats: AdminClient['siteStats'] = async () => siteBody([]),
+) {
   const worker = fakeWorker()
   const store = makeStore(worker)
   await store.connect()
-  const client: AdminClient = { ...worker.client, listenStats }
+  const client: AdminClient = { ...worker.client, listenStats, siteStats }
   return { store, client, createClient: () => client }
+}
+
+/** `/admin/site-stats` body for the last 30 days: 420 active users today, 1 630 this ISO week, 4 900 this month. */
+function siteBody(days: SiteStatsBody['days'] = [{ day: TODAY, event: 'user.active', dim: '', n: 420 }]): SiteStatsBody {
+  return {
+    from: daysBefore(TODAY, 29),
+    to: TODAY,
+    retainedFrom: daysBefore(TODAY, 60),
+    firstDay: daysBefore(TODAY, 29),
+    prev: null,
+    days: [
+      ...days,
+      { day: TODAY, event: 'user.month', dim: '', n: 4900 },
+    ],
+    books: [],
+    cohorts: [{ day: TODAY, cohort: isoWeek(TODAY), n: 1630 }],
+  }
 }
 
 /** Opens the Nghe section of the Thống kê shell. */
@@ -236,5 +260,63 @@ describe('listen-stats tab', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Thống kê' }))
     expect(screen.getByRole('tabpanel', { name: 'Thống kê' })).toBeInTheDocument()
     expect(screen.getByText('Kết nối Worker để xem thống kê')).toBeInTheDocument()
+  })
+})
+
+describe('overview and users in the shell', () => {
+  it('site-analytics.dashboard.overview: opening Tổng quan sends exactly one site-stats request and the Người dùng tiles render from it', async () => {
+    const siteStats = vi.fn(async () => siteBody())
+    const { store, createClient } = await connectedStore(async () => body(), siteStats)
+    render(<StatsTab store={store} createClient={createClient} />)
+
+    expect(await within(screen.getByTestId('tile-dau')).findByText('420')).toBeInTheDocument()
+    expect(siteStats).toHaveBeenCalledTimes(1)
+    expect(siteStats).toHaveBeenCalledWith(daysBefore(TODAY, 29), TODAY)
+    expect(within(screen.getByTestId('tile-dau')).getByText('420')).toBeInTheDocument()
+    expect(within(screen.getByTestId('tile-wau')).getByText('1.630')).toBeInTheDocument()
+    expect(within(screen.getByTestId('tile-mau')).getByText('4.900')).toBeInTheDocument()
+  })
+
+  it('site-analytics.users.tiles: the Người dùng panel sits under the overview tiles and before the traffic chart', async () => {
+    const { store, createClient } = await connectedStore(async () => body(), async () => siteBody())
+    render(<StatsTab store={store} createClient={createClient} />)
+
+    const tiles = await screen.findByTestId('tiles')
+    const users = screen.getByTestId('users-panel')
+    const chart = screen.getByTestId('overview-chart')
+    expect(tiles.compareDocumentPosition(users) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(users.compareDocumentPosition(chart) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('site-analytics.dashboard.offline: offline at mount disables the range chips, Tuỳ chọn and the section switch and sends no request', async () => {
+    setOnline(false)
+    const siteStats = vi.fn(async () => siteBody())
+    const { store, createClient } = await connectedStore(async () => body(), siteStats)
+    render(<StatsTab store={store} createClient={createClient} />)
+
+    expect(screen.getByRole('button', { name: '7 ngày' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '30 ngày' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Tuỳ chọn' })).toBeDisabled()
+    expect(screen.getByRole('tab', { name: 'Tổng quan' })).toBeDisabled()
+    expect(screen.getByRole('tab', { name: 'Nghe' })).toBeDisabled()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Đang ngoại tuyến')
+    expect(siteStats).not.toHaveBeenCalled()
+  })
+
+  it('site-analytics.dashboard.offline: going offline with the custom range open disables its inputs and Xem', async () => {
+    const { store, createClient } = await connectedStore(async () => body(), async () => siteBody())
+    render(<StatsTab store={store} createClient={createClient} />)
+    await screen.findByTestId('tiles')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tuỳ chọn' }))
+    expect(screen.getByLabelText('Từ ngày')).not.toBeDisabled()
+
+    setOnline(false)
+    fireEvent(window, new Event('offline'))
+    expect(screen.getByLabelText('Từ ngày')).toBeDisabled()
+    expect(screen.getByLabelText('Đến ngày')).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Xem' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '7 ngày' })).toBeDisabled()
+    expect(screen.getByRole('tab', { name: 'Nghe' })).toBeDisabled()
   })
 })
