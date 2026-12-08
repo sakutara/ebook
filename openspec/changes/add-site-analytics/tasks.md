@@ -116,7 +116,7 @@ Waves (suggested; the TL loop is the authority):
   - Done when: only when `getR2Config()` is set: queue + stats created, `setSiteStats`, `start()`, route effect after `startRouter()`, `error`/`unhandledrejection` → `appError`, `pagehide` → `beacon()`, `visibilitychange` visible → `touch()`; without R2 nothing is queued; `book` route counted once
 - [ ] 3.3 Donate and library-sheet page views
   - Scenarios: site-analytics.pv.flow
-  - Files: src/app.tsx, src/ui/library/LibraryPage.tsx, tests/unit/site-pv-overlays.test.tsx
+  - Files: src/ui/donate/DonateBanner.tsx, src/ui/library/LibraryPage.tsx, tests/unit/site-pv-overlays.test.tsx, tests/unit/site-pv-donate.test.tsx (TL: donate opens in DonateBanner, not app.tsx)
   - Test: `npx vitest run tests/unit/site-pv-overlays.test.tsx tests/unit/library.test.tsx tests/unit/donate-dialog.test.tsx`
   - Depends: 3.1
   - UI: —
