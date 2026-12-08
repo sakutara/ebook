@@ -96,11 +96,12 @@ describe('site-analytics.dl.ok: user-started download counts start then ok', () 
     const { sink, calls } = makeSink(log)
     const source = makeSource(log)
     const okSeen: { bumped: boolean } = { bumped: false }
+    let okRead: Promise<void> = Promise.resolve()
     const realDownload = sink.download
     sink.download = (kind, b, reason) => {
       if (kind === 'ok') {
         // bumpReadCount must already have written the local bump when ok is emitted.
-        void db.settings.get(READ_COUNTS_KEY).then((row) => {
+        okRead = db.settings.get(READ_COUNTS_KEY).then((row) => {
           const v = row?.value as ReadCountsValue | undefined
           okSeen.bumped = v?.bumps?.a !== undefined
         })
@@ -116,7 +117,7 @@ describe('site-analytics.dl.ok: user-started download counts start then ok', () 
       { kind: 'ok', book: 'a', reason: undefined },
     ])
     expect(log).toEqual(['stats:start', 'fetch', 'stats:ok'])
-    await new Promise((r) => setTimeout(r, 0))
+    await okRead
     expect(okSeen.bumped).toBe(true)
   })
 })
