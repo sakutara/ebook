@@ -100,7 +100,7 @@ Waves (suggested; the TL loop is the authority):
   - Done when: `beacon()` sends ≤ 50 rows and subtracts them only on `true`; `start()` flushes once, flushes on online/visible and every 5 min while visible with rows; `stop()` clears timers/listeners
 
 ## 3. Recorder and wiring (C)
-- [ ] 3.1 Recorder singleton `site-stats.ts`
+- [x] 3.1 Recorder singleton `site-stats.ts`
   - Scenarios: site-analytics.app-error.cap, site-analytics.users.same-day, site-analytics.users.new-then-returning, site-analytics.open.ok, site-analytics.dl.ok
   - Files: src/stats/site-stats.ts, tests/unit/site-stats.test.ts
   - Test: `npx vitest run tests/unit/site-stats.test.ts`
