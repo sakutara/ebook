@@ -171,4 +171,9 @@ describe('TimePanel', () => {
     renderPanel({ weekday: null, hours: null, loading: true })
     expect(screen.queryByTestId('time-body')).toBeNull()
   })
+
+  it('site-analytics.p2.by-weekday: a reload with data on screen dims the kept body', () => {
+    renderPanel({ loading: true })
+    expect(tokens(screen.getByTestId('time-body'))).toContain('opacity-60')
+  })
 })
