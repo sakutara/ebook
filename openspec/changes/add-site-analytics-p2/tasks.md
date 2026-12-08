@@ -159,7 +159,7 @@ Waves (suggested; the TL loop is the authority)
   - Depends: 5.2
   - UI: W3, M7
   - Done when: install share, online/offline share and top-5 versions + "khác" render per ui.md with "—" on null, states and M7 tiles motion; props only
-- [ ] 6.4 SearchPanel
+- [x] 6.4 SearchPanel
   - Scenarios: site-analytics.p2.terms, site-analytics.p2.terms-text
   - Files: deployer/src/ui/SearchPanel.tsx, tests/deployer/search-panel.test.tsx
   - Test: `npx vitest run tests/deployer/search-panel.test.tsx`
