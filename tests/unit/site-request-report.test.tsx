@@ -9,6 +9,11 @@ import { ReportDialog, type ReportDialogProps } from '../../src/ui/report/Report
 import { setSiteStats, type SiteStats } from '../../src/stats/site-stats'
 import { setOnline } from '../setup'
 
+vi.mock('../../src/requests/request-repo', async (orig) => {
+  const m = await orig<typeof import('../../src/requests/request-repo')>()
+  return { ...m, submitRequest: vi.fn(m.submitRequest) }
+})
+
 const REQ_CFG: RequestFormConfig = { formId: 'test-form', entryTitle: '111', entryAuthor: '222', entryKey: '333' }
 const REP_CFG: ReportFormConfig = { formId: 'test-form', entryBook: '111', entryChapter: '222', entryContent: '333' }
 
@@ -131,6 +136,19 @@ describe('site analytics p2: request count', () => {
     fillRequest('Tên truyện', 'Đấu Phá Thương Khung')
     submitRequestForm()
     expect(await screen.findByText('Truyện đã có trong thư viện')).toBeTruthy()
+    expect(stats.requestSent).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['duplicate', { kind: 'duplicate', existing: {} }, 'Bạn đã yêu cầu truyện này'],
+    ['too-soon', { kind: 'too-soon', waitSeconds: 4 }, /Vui lòng đợi \d+ giây rồi gửi tiếp/],
+    ['in-library', { kind: 'in-library', bookTitle: 'X' }, 'Truyện đã có trong thư viện'],
+  ])('site-analytics.p2.request.race-%s: submitRequest refusing after a passed check is not counted', async (_k, res, text) => {
+    vi.mocked(submitRequest).mockResolvedValueOnce(res as never)
+    renderRequestPage()
+    fillRequest('Tên truyện', 'Truyện Mới Hoàn Toàn')
+    submitRequestForm()
+    expect(await screen.findByText(text)).toBeTruthy()
     expect(stats.requestSent).not.toHaveBeenCalled()
   })
 })
