@@ -100,7 +100,7 @@ export function TimePanel({ weekday, hours, empty, loading, error, online }: Tim
 
             <div data-testid="time-grid" class={CARD}>
               <h4 class="font-serif text-fluid-base font-semibold">Giờ × thứ</h4>
-              <div tabIndex={0} role="region" aria-label={GRID_CAPTION} class="overflow-x-auto">
+              <div tabIndex={0} role="region" aria-label={GRID_CAPTION} class="relative overflow-x-auto">
                 <table aria-label={GRID_CAPTION} class="border-separate border-spacing-0 text-fluid-sm">
                   <thead>
                     <tr>

@@ -100,7 +100,7 @@ describe('site overview (Tổng quan)', () => {
 
     expect(screen.getByRole('table', { name: 'Lỗi theo lý do' })).toBeInTheDocument()
     expect(screen.getByRole('table', { name: '10 truyện lỗi nhiều nhất' })).toBeInTheDocument()
-    expect(screen.getByRole('table', { name: '10 truyện mở nhiều nhất' })).toBeInTheDocument()
+    expect(screen.getByRole('table', { name: 'Top truyện theo Mở' })).toBeInTheDocument()
   })
 
   it('site-analytics.dashboard.compare: ▲ 12 % against the previous period', async () => {
@@ -243,7 +243,7 @@ describe('site overview (Tổng quan)', () => {
     const { store, client } = await setup(ok())
     render(<SiteOverview client={client} store={store} from={FROM} to={TO} reloadKey={0} />)
 
-    const opened = await screen.findByRole('table', { name: '10 truyện mở nhiều nhất' })
+    const opened = await screen.findByRole('table', { name: 'Top truyện theo Mở' })
     expect(within(opened).getByText('khác (la-bi-an)')).toBeInTheDocument()
     expect(within(opened).getByText('Phạm Nhân')).toBeInTheDocument()
   })
@@ -295,7 +295,7 @@ describe('site overview (Tổng quan)', () => {
     }
   })
 
-  it('site-analytics.dashboard.layout.wide: failure tables and top and day tables sit side by side from lg', async () => {
+  it('site-analytics.dashboard.layout.wide: failure tables sit side by side from lg and the day table scrolls', async () => {
     const { store, client } = await setup(ok())
     render(<SiteOverview client={client} store={store} from={FROM} to={TO} reloadKey={0} />)
 
@@ -303,6 +303,5 @@ describe('site overview (Tổng quan)', () => {
     expect(tokens(failures)).toEqual(expect.arrayContaining(['grid', 'lg:grid-cols-2']))
     const dayTable = screen.getByRole('table', { name: 'Số liệu theo ngày' })
     expect(tokens(dayTable.parentElement!)).toEqual(expect.arrayContaining(['overflow-x-auto']))
-    expect(tokens(screen.getByTestId('top-grid'))).toEqual(expect.arrayContaining(['lg:grid-cols-2']))
   })
 })
