@@ -78,6 +78,16 @@ export interface SiteSummary {
     reports: number
     searches: number
     zero: number
+    /** dl.ok per day. */
+    dlOk: number
+    /** dl.fail per day (the `dl` part of `fail`). */
+    dlFail: number
+    /** open.fail per day (the `open` part of `fail`). */
+    openFail: number
+    /** app.error per day. */
+    appError: number
+    /** user.active per day (DAU of that day); 0 when none. */
+    dau: number
   }[]
   /** Totals over [from, to] of `request` and `report` (device-counted on saved). */
   inbox: { requests: number; reports: number }
@@ -339,7 +349,10 @@ export function summarizeSite(body: SiteStatsBody, titles: Map<string, string>, 
 
   const byDay = new Map<string, SiteSummary['series'][number]>()
   for (let d = from; d <= to; d = nextDay(d))
-    byDay.set(d, { day: d, pv: 0, open: 0, dl: 0, fail: 0, requests: 0, reports: 0, searches: 0, zero: 0 })
+    byDay.set(d, {
+      day: d, pv: 0, open: 0, dl: 0, fail: 0, requests: 0, reports: 0, searches: 0, zero: 0,
+      dlOk: 0, dlFail: 0, openFail: 0, appError: 0, dau: 0,
+    })
   const groups = new Map<FailGroup, { dl: number; open: number }>(GROUPS.map((g) => [g, { dl: 0, open: 0 }]))
   for (const r of body.days) {
     const cell = byDay.get(r.day)
@@ -352,6 +365,11 @@ export function summarizeSite(body: SiteStatsBody, titles: Map<string, string>, 
       else if (r.event === 'report') cell.reports += r.n
       else if (r.event === 'search') cell.searches += r.n
       else if (r.event === 'search.zero') cell.zero += r.n
+      if (r.event === 'dl.ok') cell.dlOk += r.n
+      else if (r.event === 'dl.fail') cell.dlFail += r.n
+      else if (r.event === 'open.fail') cell.openFail += r.n
+      else if (r.event === 'app.error') cell.appError += r.n
+      else if (r.event === 'user.active') cell.dau += r.n
     }
     if (r.day < from || r.day > to) continue
     if (r.event === 'dl.fail' && DL_GROUP[r.dim]) groups.get(DL_GROUP[r.dim])!.dl += r.n
