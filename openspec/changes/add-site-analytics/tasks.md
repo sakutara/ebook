@@ -212,7 +212,7 @@ Waves (suggested; the TL loop is the authority):
   - Depends: 6.3 (6.4 merged)
   - UI: W3
   - Done when: DAU/WAU/MAU/new-share tiles, new vs returning daily chart/table, cohort table with shaded cells and "—", accuracy note (S1b), link to `https://dash.cloudflare.com/?to=/:account/web-analytics`
-- [ ] 6.8 Motion M1–M5 on deployer stats
+- [x] 6.8 Motion M1–M5 on deployer stats
   - Scenarios: site-analytics.motion.m1, site-analytics.motion.m2, site-analytics.motion.reduced, listen-stats.motion.m1
   - Files: deployer/src/ui/SiteOverview.tsx, deployer/src/ui/UsersPanel.tsx, deployer/src/ui/LineChart.tsx, deployer/src/ui/ListenSection.tsx, tests/deployer/stats-motion.test.tsx
   - Test: `npx vitest run tests/deployer/stats-motion.test.tsx tests/deployer`
