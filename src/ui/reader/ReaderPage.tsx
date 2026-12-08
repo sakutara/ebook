@@ -32,6 +32,8 @@ import type { ReportFormConfig } from '../../config'
 import { ReportDialog, REPORT_TOAST } from '../report/ReportDialog'
 import { flattenToc, matchCurrentChapter } from '../../reports/report-options'
 import { showToast } from '../toast-store'
+import { siteStats } from '../../stats/site-stats'
+import { openReason } from '../../stats/site-model'
 
 export interface ReaderDeps {
   db: AppDB
@@ -275,6 +277,7 @@ export function ReaderPage(p: { id: string } & ReaderDeps) {
         })
       } catch (e) {
         if (cancelled) return
+        siteStats().openFailed(id, openReason('get', e))
         if (e instanceof CacheError) {
           if (e.kind === 'not-found') setView({ kind: 'not-found' })
           else setView({ kind: 'error', error: e.kind })
@@ -301,6 +304,7 @@ export function ReaderPage(p: { id: string } & ReaderDeps) {
         // The stored copy cannot be parsed (corrupt or truncated download). Drop it so that
         // retrying downloads a fresh copy instead of failing on the same bytes forever.
         console.warn('[reader] cached file unreadable, discarding it', err)
+        siteStats().openFailed(id, openReason('parse', err))
         await db.bookFiles.delete(id)
         a.destroy()
         adapter = null
@@ -343,12 +347,14 @@ export function ReaderPage(p: { id: string } & ReaderDeps) {
           saveNow = true
         }
       }
+      siteStats().opened(id)
       setView({ kind: 'ready' })
     }
 
     run().catch((err: unknown) => {
       if (cancelled) return
       console.warn('[reader] open failed', err)
+      siteStats().openFailed(id, openReason('other', err))
       setView({ kind: 'error', error: 'network' })
     })
 
