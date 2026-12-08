@@ -17,6 +17,7 @@ import { reportState, submitReport, type ReportResult } from '../../reports/repo
 import type { TocEntry } from '../reader/TocPanel'
 import { IconButton, IconTextButton } from '../icons/Icon'
 import { Combobox, type Choice } from './Combobox'
+import { siteStats } from '../../stats/site-stats'
 
 /**
  * Outcome of a confirmed report, passed to `onResult`. The host shows it with the existing Toast
@@ -239,6 +240,7 @@ export function ReportDialog(p: ReportDialogProps) {
         focusField('report-chapter')
         return
       }
+      siteStats().reportSent()
       p.onClose()
       if (navigator.onLine) {
         try {
