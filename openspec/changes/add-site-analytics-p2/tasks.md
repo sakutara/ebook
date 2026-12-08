@@ -196,7 +196,7 @@ Waves (suggested; the TL loop is the authority)
   - Depends: 4.4 (4.2, 4.5 merged)
   - UI: —
   - Done when: typing a missing title and waiting posts one `POST /tally` item `search` and one `search.zero` whose dim is the guarded term; a typed phone-like or 3+ digit query sends `search.zero` with dim ''; `pv.hour` is present in the first flush; the library screen shows no new text; P1 e2e green (mock change additive)
-- [ ] 7.2 Deployer e2e: P2 dashboard and CSV
+- [x] 7.2 Deployer e2e: P2 dashboard and CSV
   - Scenarios: site-analytics.p2.csv-day, site-analytics.p2.motion-switch, site-analytics.p2.motion-sort
   - Files: tests/e2e/deployer-stats.spec.ts
   - Test: `npx playwright test tests/e2e/deployer-stats.spec.ts`
