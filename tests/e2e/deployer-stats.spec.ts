@@ -91,6 +91,8 @@ async function openConnected(page: Page): Promise<void> {
 async function openStats(page: Page): Promise<void> {
   await page.getByRole('tab', { name: 'Thống kê' }).click()
   await expect(page.getByRole('tabpanel', { name: 'Thống kê' })).toBeVisible()
+  // The tab opens on Tổng quan since add-site-analytics; these specs cover the Nghe section.
+  await page.getByRole('tab', { name: 'Nghe', exact: true }).click()
 }
 
 /** Computed transition of an element: property list, duration list, timing list and colours. */
