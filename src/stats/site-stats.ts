@@ -4,6 +4,7 @@
 import type { SiteQueue } from './site-queue'
 import {
   BOOK_SLUG,
+  guardTerm,
   userTouch,
   vnDay,
   vnHour,
@@ -23,6 +24,10 @@ export interface SiteStats {
   download(kind: 'start' | 'ok' | 'fail', book: string, reason?: DlReason): void
   appError(): void
   touch(): void // user flags (also called inside pageView)
+  bookViewed(slug: string): void
+  searched(raw: string, zero: boolean): void
+  requestSent(): void
+  reportSent(): void
 }
 
 /** Reads the stored `stats.user` state; absent or failing means null (no stored state). */
@@ -46,6 +51,10 @@ const NOOP: SiteStats = {
   download() {},
   appError() {},
   touch() {},
+  bookViewed() {},
+  searched() {},
+  requestSent() {},
+  reportSent() {},
 }
 
 let current: SiteStats = NOOP
@@ -171,6 +180,28 @@ export function createSiteStats(
     touch() {
       guard(() => {
         void touchNow(readCtx())
+      })
+    },
+    bookViewed(slug) {
+      guard(() => {
+        if (BOOK_SLUG.test(slug)) void send([item('view', slug, '')])
+      })
+    },
+    searched(raw, zero) {
+      guard(() => {
+        const items = [item('search', '', '')]
+        if (zero) items.push(item('search.zero', '', guardTerm(raw)))
+        void send(items)
+      })
+    },
+    requestSent() {
+      guard(() => {
+        void send([item('request', '', '')])
+      })
+    },
+    reportSent() {
+      guard(() => {
+        void send([item('report', '', '')])
       })
     },
   }
