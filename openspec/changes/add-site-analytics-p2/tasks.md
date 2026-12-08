@@ -179,7 +179,7 @@ Waves (suggested; the TL loop is the authority)
   - Test: `npx vitest run tests/deployer/books-table.test.tsx`
   - Depends: 5.3
   - UI: W5, M9
-  - Done when: combined table (Xem, Mở, Tải, Nghe, Lỗi) with header sort (`aria-sort`, keyboard), unknown slug shown as "khác (slug)", top 10 with expand per ui.md, M9: no row movement, active arrow colour only; props only
+  - Done when: combined table (Xem, Mở, Tải, Nghe, Lỗi) with header sort (`aria-sort`, keyboard), unknown slug shown as "khác (slug)", top 20 with "Xem thêm" expand per spec + ui.md, M9: no row movement, active arrow colour only; props only
 - [ ] 6.7 Overview: mount panels, books table, CSV buttons
   - Scenarios: site-analytics.p2.csv-day, site-analytics.p2.csv-escape, site-analytics.p2.by-weekday, site-analytics.p2.device, site-analytics.p2.terms, site-analytics.p2.books
   - Files: deployer/src/ui/SiteOverview.tsx, tests/deployer/site-overview-p2-mount.test.tsx
