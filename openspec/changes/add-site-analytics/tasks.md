@@ -198,7 +198,7 @@ Waves (suggested; the TL loop is the authority):
   - Depends: 5.2
   - UI: W2 chart, M1c, M3
   - Done when: SVG line chart with measure series input, pointer/tap/←→ highlight of day (line + dot) and callback for the matching table row, accessible text alternative; uses motion tokens only
-- [ ] 6.6 Tổng quan panel
+- [x] 6.6 Tổng quan panel
   - Scenarios: site-analytics.dashboard.overview, site-analytics.dashboard.compare, site-analytics.dashboard.failures, site-analytics.dashboard.measure, site-analytics.dashboard.highlight, site-analytics.dashboard.empty, site-analytics.dashboard.error, site-analytics.dashboard.offline, site-analytics.dashboard.unknown-slug
   - Files: deployer/src/ui/SiteOverview.tsx, tests/deployer/site-overview.test.tsx
   - Test: `npx vitest run tests/deployer/site-overview.test.tsx tests/deployer/ui-stats.test.tsx`
