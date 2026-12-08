@@ -78,7 +78,7 @@ Waves (suggested; the TL loop is the authority)
   - Depends: —
   - UI: —
   - Done when: `SEARCH_SETTLE_MS = 1500`, `createSearchWatcher({ onSettled, setTimer?, clearTimer? })` per contract: `change` restarts the timer, `flush` settles now (blur / result opened), same normalised query reported once per watcher, '' never reported, `dispose` clears the timer
-- [ ] 4.2 `main.tsx`: ctx and `view` on the book route
+- [x] 4.2 `main.tsx`: ctx and `view` on the book route
   - Scenarios: site-analytics.p2.mode, site-analytics.p2.view, site-analytics.p2.offline-pv
   - Files: src/main.tsx, tests/unit/site-main-p2.test.tsx
   - Test: `npx vitest run tests/unit/site-main-wiring.test.tsx tests/unit/site-main-p2.test.tsx tests/unit/app.test.tsx`
