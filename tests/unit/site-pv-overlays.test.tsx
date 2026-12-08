@@ -30,6 +30,8 @@ beforeEach(() => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   stats = {
     pageView: vi.fn(),
+    bookViewed: vi.fn(),
+    searched: vi.fn(),
     opened: vi.fn(),
     openFailed: vi.fn(),
     download: vi.fn(),
