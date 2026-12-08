@@ -96,6 +96,16 @@ describe('site overview mounts the P2 panels from one fetch', () => {
     expect(calls).toBe(1)
   })
 
+  it('site-analytics.p2.by-weekday: the heat grid renders the raw body.hours cells (T2 20 h = 410, CN 21 h = 540)', async () => {
+    const { store, client } = await setup(ok(body()))
+    render(<SiteOverview client={client} store={store} from={FROM} to={TO} reloadKey={0} />)
+
+    const grid = within(await screen.findByTestId('time-grid'))
+    expect(grid.getByTitle('T2 20 h: 410')).toBeInTheDocument()
+    expect(grid.getByTitle('CN 21 h: 540')).toBeInTheDocument()
+    expect(grid.getByTitle('T2 21 h: 0')).toBeInTheDocument()
+  })
+
   it('site-analytics.p2.device: Thiết bị & mạng reads 38 % installed and 6 % offline from the same fetch', async () => {
     let calls = 0
     const { store, client } = await setup(async () => {
