@@ -22,10 +22,11 @@ import { BookSheet } from './BookSheet'
 import { siteStats } from '../../stats/site-stats'
 import { CoverImage } from './CoverImage'
 import { HotRow } from './HotRow'
-import { authorOptions, buildCards, genreOptions, hotCards, splitRecent, type CardModel } from './library-model'
+import { authorOptions, buildCards, countQueryMatches, genreOptions, hotCards, splitRecent, type CardModel } from './library-model'
 import { author, clearFilters, filter, genre, listPages, query, sort } from './library-state'
 import { FilterPanel } from './FilterPanel'
 import { SearchBar } from './SearchBar'
+import { createSearchWatcher } from './search-stats'
 import { useIncrementalList } from './useIncrementalList'
 
 export interface LibraryPageProps {
@@ -140,6 +141,30 @@ export function LibraryPage({ services, report }: LibraryPageProps) {
   const loaded = books !== undefined && files !== undefined && progress !== undefined && countsRow !== undefined
   const shown = useMemo(() => shownCounts(countsRow?.value, Date.now()), [countsRow])
 
+  // Settled-search stats: one watcher per page. Its `onSettled` reads the catalog through a ref, so the
+  // watcher never needs rebuilding. Nothing counts until the catalog has loaded and is non-empty.
+  const catalog = useRef({ books, loaded })
+  catalog.current = { books, loaded }
+  // Only a loaded, non-empty catalog can count. Checked before a query starts its wait as well as when
+  // it settles: a query typed earlier would otherwise be marked as reported and never counted later.
+  const countable = () => {
+    const now = catalog.current
+    return now.loaded && !!now.books && now.books.length > 0
+  }
+  const [searchWatcher] = useState(() =>
+    createSearchWatcher({
+      onSettled: (raw) => {
+        const now = catalog.current
+        if (!countable() || !now.books) return
+        // The full loaded list, not the filtered cards: filters never decide a zero result.
+        siteStats().searched(raw, countQueryMatches(now.books, raw) === 0)
+      },
+      setTimer: (fn, ms) => setTimeout(fn, ms),
+      clearTimer: (id) => clearTimeout(id),
+    }),
+  )
+  useEffect(() => () => searchWatcher.dispose(), [searchWatcher])
+
   const q = query.value
   const f = filter.value
   const g = genre.value
@@ -149,6 +174,16 @@ export function LibraryPage({ services, report }: LibraryPageProps) {
   const status = catalogStatus.value
   // A new search, filter or order reloads every list from its first page.
   const listKey = JSON.stringify([q, f, g, a, s])
+  // A query restored from an earlier visit is not a new search; later changes restart the settle timer.
+  const queryMounted = useRef(false)
+  useEffect(() => {
+    if (!queryMounted.current) {
+      queryMounted.current = true
+      return
+    }
+    if (!countable()) return
+    searchWatcher.change(q)
+  }, [q, searchWatcher])
 
   // Rank snapshot: the order of the "reads" list and the hot row. Taken on mount, on a new listKey,
   // when a refresh-button sync resolves, and when there is none yet and counts arrive. Live numbers
@@ -393,11 +428,14 @@ export function LibraryPage({ services, report }: LibraryPageProps) {
     sheetWasOpen.current = sheetOpen
     if (closed) sheetFromRoute.current = false
     if (!opened) return
+    // Opening a result settles the pending search at once.
+    searchWatcher.flush()
     if (sheetFromRoute.current) {
       sheetFromRoute.current = false
       return
     }
     siteStats().pageView('book')
+    if (sheetId !== null) siteStats().bookViewed(sheetId)
   }, [sheetOpen])
   const sheetCard = sheetId === null ? undefined : catalogCards.find((c) => c.book.id === sheetId)
   // The error report opened from the popup: the book it is for. Its own Back depth sits above the popup's.
@@ -459,6 +497,7 @@ export function LibraryPage({ services, report }: LibraryPageProps) {
       <div
         class="sticky z-[9] -mx-gutter -mt-3 flex flex-col gap-2.5 bg-surface px-gutter py-3"
         style={{ top: stickyTop }}
+        onFocusOut={() => searchWatcher.flush()}
       >
         <div class="flex items-center gap-2">
           <SearchBar />
