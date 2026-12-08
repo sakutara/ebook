@@ -20,6 +20,9 @@ function body(over: Partial<SiteStatsBody> = {}): SiteStatsBody {
     days: [],
     books: [],
     cohorts: [],
+    hours: [],
+    terms: [],
+    listens: [],
     ...over,
   }
 }

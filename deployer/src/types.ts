@@ -73,7 +73,29 @@ export interface SiteCohortRow {
   n: number
 }
 
-/** `GET /admin/site-stats` body. `prev` is null when the previous span is before retainedFrom. */
+/** One `hours` row: Σ `pv.hour` by weekday (0 = Sunday, strftime('%w')) and Vietnam hour '00'…'23'. */
+export interface SiteHourRow {
+  wd: number
+  hour: string
+  n: number
+}
+
+/** One `terms` row: Σ `search.zero` by non-empty term over the range (top 100). */
+export interface SiteTermRow {
+  term: string
+  n: number
+}
+
+/** One `listens` row: Σ listen sessions by book over the range. */
+export interface SiteListenRow {
+  book: string
+  sessions: number
+}
+
+/**
+ * `GET /admin/site-stats` body. `prev` is null when the previous span is before retainedFrom.
+ * `hours`, `terms`, `listens` mirror worker/src/tally.ts `SiteStatsBody` (keep in step).
+ */
 export interface SiteStatsBody {
   from: string
   to: string
@@ -84,4 +106,10 @@ export interface SiteStatsBody {
   days: SiteDayRow[]
   books: SiteBookRow[]
   cohorts: SiteCohortRow[]
+  /** Σ pv.hour by weekday and Vietnam hour over [from, to]. */
+  hours: SiteHourRow[]
+  /** Σ search.zero by non-empty term over [from, to], top 100 by n desc then term asc. */
+  terms: SiteTermRow[]
+  /** Σ listen_stats sessions by book over [from, to]. */
+  listens: SiteListenRow[]
 }
