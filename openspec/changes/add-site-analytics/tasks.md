@@ -177,7 +177,7 @@ Waves (suggested; the TL loop is the authority):
   - Depends: 6.1
   - UI: —
   - Done when: totals, prevTotals null rule, zero-filled series, funnel, fail-reason groups, topFailing/topOpen/topDownload (10, ties by slug), unknown slug → "khác", dlRate null on 0 starts
-- [ ] 6.3 `summarizeSite`: users and cohorts
+- [x] 6.3 `summarizeSite`: users and cohorts
   - Scenarios: site-analytics.users.tiles, site-analytics.users.retention
   - Files: deployer/src/site-summary.ts, tests/deployer/site-summary-users.test.ts
   - Test: `npx vitest run tests/deployer/site-summary.test.ts tests/deployer/site-summary-users.test.ts`
