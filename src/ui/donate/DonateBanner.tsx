@@ -1,6 +1,7 @@
 import { useRef, useState } from 'preact/hooks'
 import type { DonateConfig } from '../../config'
 import { IconTextButton } from '../icons/Icon'
+import { siteStats } from '../../stats/site-stats'
 import { DonateDialog } from './DonateDialog'
 
 /**
@@ -28,7 +29,10 @@ export function DonateBanner({ config }: { config: DonateConfig | null }) {
         class="flex items-center gap-2 border-t border-line bg-surface-2 px-gutter py-1.5"
       >
         <p class="min-w-0 flex-1 text-fluid-sm">Ủng hộ token dịch truyện</p>
-        <IconTextButton icon="donate" label="Ủng hộ" variant="primary" onClick={() => setOpen(true)} />
+        <IconTextButton icon="donate" label="Ủng hộ" variant="primary" onClick={() => {
+            siteStats().pageView('donate')
+            setOpen(true)
+          }} />
       </aside>
       {open && <DonateDialog config={config} onClose={close} />}
     </>

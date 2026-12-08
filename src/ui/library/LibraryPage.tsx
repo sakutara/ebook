@@ -19,6 +19,7 @@ import { removeSavedCopy } from '../cache-actions'
 import { BookCard } from './BookCard'
 import { formatReads } from '../../domain/read-count'
 import { BookSheet } from './BookSheet'
+import { siteStats } from '../../stats/site-stats'
 import { CoverImage } from './CoverImage'
 import { HotRow } from './HotRow'
 import { authorOptions, buildCards, genreOptions, hotCards, splitRecent, type CardModel } from './library-model'
@@ -375,11 +376,29 @@ export function LibraryPage({ services, report }: LibraryPageProps) {
   const [sheetId, setSheetId] = useState<string | null>(null)
   // A shared link (#/truyen/<id>) opens that book's popup, then leaves the hash at the library.
   const shared = route.value
+  // The `book` route already counted its page view (main.tsx); the popup it opens must not count again.
+  const sheetFromRoute = useRef(false)
   useEffect(() => {
     if (shared.name !== 'book') return
+    sheetFromRoute.current = true
     setSheetId(shared.id)
     navigate('#/', { replace: true })
   }, [shared])
+  // Count a `book` page view once, on the closed -> open transition of the popup (not on re-render).
+  const sheetOpen = sheetId !== null
+  const sheetWasOpen = useRef(false)
+  useEffect(() => {
+    const opened = sheetOpen && !sheetWasOpen.current
+    const closed = !sheetOpen && sheetWasOpen.current
+    sheetWasOpen.current = sheetOpen
+    if (closed) sheetFromRoute.current = false
+    if (!opened) return
+    if (sheetFromRoute.current) {
+      sheetFromRoute.current = false
+      return
+    }
+    siteStats().pageView('book')
+  }, [sheetOpen])
   const sheetCard = sheetId === null ? undefined : catalogCards.find((c) => c.book.id === sheetId)
   // The error report opened from the popup: the book it is for. Its own Back depth sits above the popup's.
   const [reportId, setReportId] = useState<string | null>(null)
