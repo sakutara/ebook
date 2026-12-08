@@ -30,7 +30,7 @@ Waves (suggested; the TL loop is the authority)
   - Depends: —
   - UI: —
   - Done when: `SHAPES` accepts pv.hour (00–23), pv.offline, view, user.mode (standalone|browser), user.ver (VERSION_RE), search, search.zero (dim '' or guardTerm(dim)===dim, max 5 non-empty-dim items per request, extras rejected), request, report; a mismatching or forged term is rejected per item; `guardTerm` per design (0014) lives in tally.ts and is exercised against the shared table (≥ 20 cases: email, URL, domain token, phone, "chương 123", 41 chars, 7 words, 21-char word, 1 char, Vietnamese title kept with diacritics, punctuation collapse, mixed case); P1 tally tests green
-- [ ] 1.2 Worker: admin read adds hours, terms, listens; `days` change
+- [x] 1.2 Worker: admin read adds hours, terms, listens; `days` change
   - Scenarios: worker.admin.site-stats.p2-hours, worker.admin.site-stats.p2-terms, worker.admin.site-stats.p2-days, worker.admin.site-stats.p2-listens
   - Files: worker/src/tally.ts, tests/worker/fake-d1.ts, tests/worker/site-read-p2.test.ts
   - Test: `npx vitest run tests/worker && npm run worker:typecheck`
