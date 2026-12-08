@@ -167,7 +167,7 @@ The deployer Thống kê tab SHALL have sections "Tổng quan" and "Nghe" with a
 Tổng quan SHALL show a "Người dùng (ước tính)" panel per `ui.md` W3: DAU of the range's last day, WAU of its ISO week, MAU of its month (marked "(đang chạy)" when not ended), new vs returning share and per-day stacked bars, and a cohort table (newest first) with cohort size and retention at weeks 1, 2, 4 and 8, where retention(C, k) = Σ `user.week` with `dim` C in week C+k ÷ Σ in week C, "—" when week C+k has not ended. It SHALL show the accuracy note and a link to Cloudflare Web Analytics.
 
 #### Scenario: site-analytics.users.tiles
-- **WHEN** the range ends 30/11/2026 with `user.active` 420 that day, Σ `user.week` 1 630 in 2026-W48 and Σ `user.month` 4 900 in November
+- **WHEN** the range ends Sunday 29/11/2026 with `user.active` 420 that day, Σ `user.week` 1 630 in 2026-W48 and Σ `user.month` 4 900 in November
 - **THEN** the tiles read 420, 1.630 and 4.900
 
 #### Scenario: site-analytics.users.retention

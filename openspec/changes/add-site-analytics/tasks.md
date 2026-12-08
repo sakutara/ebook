@@ -55,6 +55,14 @@ Waves (suggested; the TL loop is the authority):
   - UI: —
   - Done when: `scheduled` calls `ctx.waitUntil(prune)`; unbound `COUNTS` is a no-op; `[triggers] crons = ["10 20 * * *"]`; index.ts stays the only Cloudflare-globals file (handler stays pure)
 
+- [ ] 1.6 Admin days window covers the month of `to` (MAU)
+  - Scenarios: worker.admin.site-stats.body (days window)
+  - Files: worker/src/tally.ts, tests/worker/site-read.test.ts
+  - Test: `npx vitest run tests/worker`
+  - Depends: 1.3
+  - UI: —
+  - Done when: the `days` query lower bound is min(prev?.from ?? from, first day of the VN month of `to`, clamped to retainedFrom) so MAU/WAU of the period containing `to` are complete for short ranges; `books` and `cohorts` windows unchanged; deployer summaries already filter by their own ranges (TL added after QA of 6.3: ranges < 31 days undercounted MAU)
+
 ## 2. App model, Dexie, queue (A, B, E)
 - [x] 2.1 Dexie v8 `siteQueue`
   - Scenarios: site-analytics.queue.aggregate (table only)
