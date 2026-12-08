@@ -2,16 +2,19 @@ import { useEffect, useMemo, useState } from 'preact/hooks'
 import { AdminError, type AdminClient } from '../admin-client'
 import { summarizeSite, type SiteSummary } from '../site-summary'
 import type { SiteStatsBody } from '../types'
-import { LineChart } from './LineChart'
+import { ChangedValue, LineChart } from './LineChart'
 import type { DeployerStore } from './store-ref'
 
+/* M1a: dim transition, only once a first load has data (the first-load placeholder does not animate). */
+const M1A_RELOAD = 'transition-opacity duration-(--dur-fast) ease-(--ease-out)'
 const CARD = 'rounded-xl border border-line bg-surface-2 p-4'
 const TH = 'px-2 py-2 text-left font-medium text-ink-muted'
 const TH_NUM = 'px-2 py-2 text-right font-medium text-ink-muted'
 const TD = 'px-2 py-2 tabular-nums'
 const TD_NUM = 'px-2 py-2 text-right tabular-nums'
-/* Button tokens mirror StatsTab.tsx (module-private there). No transition classes: motion is task 6.8. */
-const CHIP = 'min-h-11 cursor-pointer rounded-full border px-4 text-fluid-sm font-medium disabled:opacity-50'
+/* Button tokens mirror StatsTab.tsx (module-private there). M5: colour only, --dur-fast. */
+const CHIP =
+  'min-h-11 cursor-pointer rounded-full border px-4 text-fluid-sm font-medium transition-colors duration-(--dur-fast) ease-(--ease-out) disabled:opacity-50'
 const CHIP_ON = 'border-accent bg-accent text-on-accent'
 const CHIP_OFF = 'border-line bg-surface-2 text-ink-muted hover:text-ink'
 const BANNER = 'flex flex-wrap items-center gap-3 rounded-lg bg-danger-soft px-3 py-2 text-fluid-sm text-danger'
@@ -167,6 +170,31 @@ function Funnel({ funnel }: { funnel: SiteSummary['funnel'] }) {
   )
 }
 
+/** M2: true two frames after `ready` turns on, false at once when it turns off. */
+function useReveal(ready: boolean): boolean {
+  const [shown, setShown] = useState(false)
+  useEffect(() => {
+    if (!ready) {
+      setShown(false)
+      return
+    }
+    let inner = 0
+    const outer = requestAnimationFrame(() => {
+      inner = requestAnimationFrame(() => setShown(true))
+    })
+    return () => {
+      cancelAnimationFrame(outer)
+      cancelAnimationFrame(inner)
+    }
+  }, [ready])
+  return ready && shown
+}
+
+/* M2 compare line: fades and rises 4 px after the --dur-base delay; hidden at once (no transition). */
+const M2_SHOWN =
+  'translate-y-0 opacity-100 transition-[opacity,translate] duration-(--dur-base) ease-(--ease-out) delay-(--dur-base) motion-reduce:duration-(--dur-fast) motion-reduce:translate-y-0'
+const M2_HIDDEN = 'translate-y-1 opacity-0 transition-none motion-reduce:translate-y-0'
+
 /** Reports whether the browser is online and follows the `online`/`offline` events. */
 export function useOnline(): boolean {
   const [isOnline, setIsOnline] = useState(() => navigator.onLine)
@@ -238,6 +266,7 @@ export function SiteOverview({ client, store, from, to, reloadKey, onBusyChange 
     [loaded, measure],
   )
   const counts = useMemo(() => (loaded === null ? new Map<string, DayCounts>() : dayCounts(loaded.body)), [loaded])
+  const compareShown = useReveal(!loading && loaded !== null && !loaded.empty)
 
   if (client === null) return <div data-testid="overview" class="grid min-w-0 content-start gap-4" />
 
@@ -281,14 +310,17 @@ export function SiteOverview({ client, store, from, to, reloadKey, onBusyChange 
       )}
 
       {showBody && (
-        <div data-testid="overview-body" class={`grid min-w-0 content-start gap-4 ${dim ? 'opacity-60' : ''}`}>
+        <div
+          data-testid="overview-body"
+          class={`grid min-w-0 content-start gap-4 ${dim ? 'opacity-60' : 'opacity-100'} ${loaded !== null ? M1A_RELOAD : ''}`}
+        >
           <dl data-testid="tiles" class="grid grid-cols-2 gap-4 lg:grid-cols-6">
-            {tiles.map((tile) => (
+            {tiles.map((tile, i) => (
               <div key={tile.id} data-testid={`tile-${tile.id}`} class={CARD}>
                 <dt class="text-fluid-sm text-ink-muted">{tile.label}</dt>
                 <dd class="font-serif text-fluid-xl font-semibold tabular-nums text-ink">
-                  <span>{tile.value}</span>
-                  {tile.sub !== undefined && <span class="ml-2 text-fluid-sm text-ink-muted">{tile.sub}</span>}
+                  <ChangedValue text={tile.value} index={i} />
+                  {tile.sub !== undefined && <ChangedValue text={tile.sub} index={i} class="ml-2 text-fluid-sm text-ink-muted" />}
                 </dd>
               </div>
             ))}
@@ -306,7 +338,11 @@ export function SiteOverview({ client, store, from, to, reloadKey, onBusyChange 
 
           {loaded !== null && s !== undefined && !loaded.empty && (
             <>
-              <p data-testid="compare-line" class="text-fluid-sm text-ink-muted">
+              <p
+                data-testid="compare-line"
+                data-reveal={compareShown ? 'shown' : 'hidden'}
+                class={`text-fluid-sm text-ink-muted ${compareShown ? M2_SHOWN : M2_HIDDEN}`}
+              >
                 {compareText(s, loaded.body)}
               </p>
 
@@ -427,7 +463,7 @@ export function SiteOverview({ client, store, from, to, reloadKey, onBusyChange 
                               id={`day-row-${d.day}`}
                               data-testid={`day-row-${d.day}`}
                               data-highlighted={hl ? 'true' : 'false'}
-                              class={`border-b border-line ${hl ? 'bg-surface' : ''}`}
+                              class={`border-b border-line transition-colors duration-(--dur-fast) ease-(--ease-out) ${hl ? 'bg-surface' : ''}`}
                             >
                               <td class={`${TD} border-l-2 ${hl ? 'border-accent' : 'border-transparent'}`}>
                                 {dayLabel(d.day)}
