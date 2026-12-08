@@ -4,6 +4,7 @@ import { createCatalogSync } from './catalog/catalog-sync'
 import { refreshStale, type CacheDeps } from './cache/book-cache'
 import { refreshReadCounts } from './catalog/read-counts'
 import { createR2Source, type BookSource } from './source/r2-source'
+import { siteStats } from './stats/site-stats'
 
 export interface Services {
   db: AppDB
@@ -16,7 +17,12 @@ export interface Services {
 export function createServices(db: AppDB = defaultDb): Services {
   const config = getR2Config()
   const source = config ? createR2Source(config) : null
-  const cacheDeps: CacheDeps = { db, source }
+  // Looked up per call so a recorder installed later (setSiteStats in main.tsx) takes effect.
+  const cacheDeps: CacheDeps = {
+    db,
+    source,
+    stats: { download: (kind, book, reason) => siteStats().download(kind, book, reason) },
+  }
   const catalogSync = createCatalogSync({
     db,
     source,

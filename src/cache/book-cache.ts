@@ -2,17 +2,26 @@ import type { AppDB, Book, BookFile } from '../db/db'
 import { SourceError, type BookSource } from '../source/r2-source'
 import { requestPersistence } from '../data/backup'
 import { bumpReadCount } from '../catalog/read-counts'
+import { downloadReason, type DlReason } from '../stats/site-model'
+import type { SiteStats } from '../stats/site-stats'
 
 export type CacheErrorKind = 'offline' | 'network' | 'quota' | 'not-found'
 
 export class CacheError extends Error {
   readonly kind: CacheErrorKind
+  /** Download-analytics reason (site-analytics "Reasons (download)"), set when a download fails. */
+  reason?: DlReason
 
   constructor(kind: CacheErrorKind, message?: string) {
     super(message ?? kind)
     this.name = 'CacheError'
     this.kind = kind
   }
+}
+
+function withReason(e: CacheError, reason: DlReason): CacheError {
+  e.reason = reason
+  return e
 }
 
 export interface GetResult {
@@ -27,6 +36,8 @@ export interface CacheDeps {
   online?: () => boolean
   now?: () => number
   persist?: () => Promise<boolean>
+  /** Site-analytics sink for user-started downloads; absent means nothing is counted. */
+  stats?: Pick<SiteStats, 'download'>
 }
 
 const PERSIST_KEY = 'storage.persistRequested'
@@ -83,7 +94,7 @@ export async function storeBookFile(deps: CacheDeps, book: Book, blob: Blob): Pr
   try {
     await deps.db.bookFiles.put(row)
   } catch (e) {
-    if (isQuotaError(e)) throw new CacheError('quota')
+    if (isQuotaError(e)) throw withReason(new CacheError('quota'), 'quota')
     throw e
   }
   await requestPersistOnce(deps)
@@ -103,8 +114,9 @@ async function download(
     blob = await source.fetchBook(book, { onProgress: opts.onProgress, signal: opts.signal, count })
   } catch (e) {
     if (isAbortError(e)) throw e
-    if (e instanceof SourceError && e.kind === 'not-found') throw new CacheError('not-found')
-    throw new CacheError('network')
+    const reason = downloadReason(e, (deps.online ?? defaultOnline)())
+    if (e instanceof SourceError && e.kind === 'not-found') throw withReason(new CacheError('not-found'), reason)
+    throw withReason(new CacheError('network'), reason)
   }
   return storeBookFile(deps, book, blob)
 }
@@ -116,9 +128,18 @@ async function downloadCounted(
   book: Book,
   opts: { onProgress?: (pct: number | null) => void; signal?: AbortSignal } = {},
 ): Promise<BookFile> {
-  const stored = await download(deps, source, book, opts, true)
-  await bumpReadCount(deps.db, book.id)
-  return stored
+  const stats = deps.stats
+  stats?.download('start', book.id)
+  try {
+    const stored = await download(deps, source, book, opts, true)
+    await bumpReadCount(deps.db, book.id)
+    stats?.download('ok', book.id)
+    return stored
+  } catch (e) {
+    const reason = e instanceof CacheError && e.reason ? e.reason : downloadReason(e, (deps.online ?? defaultOnline)())
+    stats?.download('fail', book.id, reason)
+    throw e
+  }
 }
 
 export async function getBookFile(
