@@ -83,10 +83,13 @@ export function queueKey(c: Omit<SiteCount, 'n'>): string {
 /**
  * User flags (design.md, AC15–AC18). Returns the new state and the counts to add,
  * or null when nothing is to be counted (already touched today, or clock moved back).
+ * With `ctx` (P2) also counts `user.mode` and, when the version matches `VERSION_RE`, `user.ver`,
+ * after the P1 counts. Without `ctx` the counts are the P1 counts.
  */
 export function userTouch(
   s: UserState | null,
   now: number,
+  ctx?: { mode: AppMode; version: string },
 ): { state: UserState; counts: SiteCount[] } | null {
   const today = vnDay(now)
   if (s && today <= s.day) return null
@@ -100,6 +103,10 @@ export function userTouch(
   counts.push({ ...base, event: 'user.active', dim: '', n: 1 })
   if (!s || week !== s.week) counts.push({ ...base, event: 'user.week', dim: isoWeek(first), n: 1 })
   if (!s || month !== s.month) counts.push({ ...base, event: 'user.month', dim: '', n: 1 })
+  if (ctx) {
+    counts.push({ ...base, event: 'user.mode', dim: ctx.mode, n: 1 })
+    if (VERSION_RE.test(ctx.version)) counts.push({ ...base, event: 'user.ver', dim: ctx.version, n: 1 })
+  }
 
   return { state: { first, day: today, week, month }, counts }
 }
