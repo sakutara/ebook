@@ -115,7 +115,7 @@ Waves (suggested; the TL loop is the authority)
   - Depends: —
   - UI: —
   - Done when: deployer `SiteStatsBody` mirrors the Worker (hours, terms, listens; comment points at worker/src/tally.ts); `summarizeSite` adds `time.byHour` (24 entries, Σ ÷ days in range) and `time.byWeekday` (Monday first, labels T2…CN, Σ pv ÷ count of that weekday in the range, uneven ranges tested); `pv.hour` rows never double-count into totals; P1 summary tests green
-- [ ] 5.2 Device, search, inbox, series additions
+- [x] 5.2 Device, search, inbox, series additions
   - Scenarios: site-analytics.p2.device, site-analytics.p2.terms, site-analytics.p2.terms-text
   - Files: deployer/src/site-summary.ts, tests/deployer/site-summary-p2.test.ts, tests/deployer/site-summary.test.ts (TL: P1 series expectation gains the four new zero fields)
   - Test: `npx vitest run tests/deployer/site-summary.test.ts tests/deployer/site-summary-p2.test.ts`
