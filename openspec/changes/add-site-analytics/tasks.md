@@ -91,7 +91,7 @@ Waves (suggested; the TL loop is the authority):
   - Depends: 2.4
   - UI: —
   - Done when: ≤ 50 rows oldest day first, `text/plain;charset=UTF-8` body `{"v":1,"counts":[…]}`, n capped 1000; 2xx subtracts (increments made meanwhile survive); 400/413 deletes; 404/5xx/network keep with 1→30 min backoff reset on success; `navigator.locks` `'site-tally'` ifAvailable skips; single-flight; never throws
-- [ ] 2.6 Queue: beacon, start/stop
+- [x] 2.6 Queue: beacon, start/stop
   - Scenarios: site-analytics.queue.subtract (beacon path), site-analytics.queue.one-tab
   - Files: src/stats/site-queue.ts, tests/unit/site-queue-lifecycle.test.ts
   - Test: `npx vitest run tests/unit/site-queue-count.test.ts tests/unit/site-queue-flush.test.ts tests/unit/site-queue-lifecycle.test.ts`
