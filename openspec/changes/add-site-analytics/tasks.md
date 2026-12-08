@@ -205,7 +205,7 @@ Waves (suggested; the TL loop is the authority):
   - Depends: 6.2 (6.4, 6.5 merged)
   - UI: W2, W2a–W2d (states)
   - Done when: tiles, compare line, measure chips, chart + day table, funnel, failure reasons, top tables render with Vietnamese number grouping; loading/empty/error/offline states per ui.md; no animation yet
-- [ ] 6.7 Người dùng panel + Web Analytics link
+- [x] 6.7 Người dùng panel + Web Analytics link
   - Scenarios: site-analytics.users.tiles, site-analytics.users.retention, site-analytics.users.shade, site-analytics.users.link, site-analytics.dashboard.layout
   - Files: deployer/src/ui/UsersPanel.tsx, tests/deployer/users-panel.test.tsx
   - Test: `npx vitest run tests/deployer/users-panel.test.tsx tests/deployer/ui-stats.test.tsx`
