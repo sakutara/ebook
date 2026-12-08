@@ -108,7 +108,7 @@ Waves (suggested; the TL loop is the authority)
   - Done when: `requestSent()` / `reportSent()` run only when `submitRequest` / `submitReport` return `saved`; not on duplicate, too-soon, empty, missing-*; the screens' behaviour and texts unchanged; existing request/report tests green
 
 ## 5. Deployer data
-- [ ] 5.1 Types and time summary
+- [x] 5.1 Types and time summary
   - Scenarios: site-analytics.p2.by-hour, site-analytics.p2.by-weekday
   - Files: deployer/src/types.ts, deployer/src/site-summary.ts, tests/deployer/site-summary-time.test.ts, tests/deployer/site-summary.test.ts, tests/deployer/site-summary-users.test.ts, tests/deployer/site-overview.test.tsx, tests/deployer/stats-motion.test.tsx, tests/deployer/ui-stats.test.tsx, tests/e2e/deployer-stats.spec.ts (TL: fixture additions hours/terms/listens: [])
   - Test: `npx vitest run tests/deployer/site-summary.test.ts tests/deployer/site-summary-users.test.ts tests/deployer/site-summary-time.test.ts`
