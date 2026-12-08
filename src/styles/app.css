@@ -25,6 +25,16 @@
   --shadow-cover: 0 1px 2px rgb(43 33 24 / 0.18), 0 6px 14px -6px rgb(43 33 24 / 0.35);
   --shadow-float: 0 10px 30px -8px rgb(43 33 24 / 0.35);
 
+  /* Motion tokens (knowledge/ui/motion.md). Use as duration-(--dur-fast) ease-(--ease-out).
+     --ease-out/--ease-in replace Tailwind's default curves app-wide (intended). */
+  --dur-instant: 100ms;
+  --dur-fast: 150ms;
+  --dur-base: 200ms;
+  --dur-slow: 300ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+
   /* Fluid scale: 360px → 1280px viewport */
   --text-fluid-sm: clamp(0.875rem, 0.84rem + 0.15vw, 0.95rem);
   --text-fluid-base: clamp(1rem, 0.95rem + 0.25vw, 1.125rem);
