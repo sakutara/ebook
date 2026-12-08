@@ -2,6 +2,10 @@ import { useMemo, useState } from 'preact/hooks'
 import { createAdminClient, type AdminClient } from '../admin-client'
 import { defaultStore, type DeployerStore } from './store-ref'
 import { ListenSection } from './ListenSection'
+import { SiteOverview, useOnline, type OverviewState } from './SiteOverview'
+import { UsersPanel } from './UsersPanel'
+import type { SiteSummary } from '../site-summary'
+import { vnDay } from '../../../src/stats/site-model'
 
 export interface StatsTabProps {
   store?: DeployerStore
@@ -30,6 +34,13 @@ interface Range {
   from: string
   to: string
 }
+
+/** Summary and load state Tổng quan reports up: one request feeds Tổng quan and Người dùng. */
+interface Shared {
+  summary: SiteSummary | null
+  state: OverviewState
+}
+const IDLE: OverviewState = { loading: false, error: null, empty: false }
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
@@ -72,8 +83,9 @@ function rangeError(r: Range): string | null {
 }
 
 /**
- * Thống kê tab shell (W1): owns the shared range and the section switch.
- * Tổng quan holds the overview and users slots (6.6, 6.7); Nghe is `ListenSection`.
+ * Thống kê tab shell (W1): owns the shared range, the section switch and the busy state.
+ * Tổng quan is `SiteOverview` with `UsersPanel` under its tiles, fed by the one summary it
+ * loads; Nghe is `ListenSection`. Offline disables the range bar and the section switch (W2e).
  */
 export function StatsTab({ store = defaultStore, createClient = createAdminClient }: StatsTabProps) {
   const conn = store.conn.value
@@ -85,12 +97,19 @@ export function StatsTab({ store = defaultStore, createClient = createAdminClien
   /** Range the visible section loads; changed by presets and by `Xem`. */
   const [applied, setApplied] = useState<Range>(() => presetRange(WINDOW_DAYS))
   const [reloadKey, setReloadKey] = useState(0)
-  const [listenBusy, setListenBusy] = useState(false)
+  /** Either visible section has a request in flight; disables the range submit and chips. */
+  const [busy, setBusy] = useState(false)
+  const [shared, setShared] = useState<Shared>({ summary: null, state: IDLE })
+  const online = useOnline()
 
   const client = useMemo(
     () => (connected ? createClient(conn.baseUrl, conn.token) : null),
     [connected, conn.baseUrl, conn.token, createClient],
   )
+
+  function onSummary(summary: SiteSummary | null, state: OverviewState) {
+    setShared({ summary, state })
+  }
 
   function apply(r: Range) {
     setApplied(r)
@@ -110,13 +129,13 @@ export function StatsTab({ store = defaultStore, createClient = createAdminClien
 
   function onSubmit(e: Event) {
     e.preventDefault()
-    if (!connected || listenBusy || preset !== 'custom') return
+    if (!connected || busy || !online || preset !== 'custom') return
     if (rangeError(draft) !== null) return
     apply(draft)
   }
 
   function onTabKey(e: KeyboardEvent) {
-    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
+    if (!online || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return
     e.preventDefault()
     const step = e.key === 'ArrowRight' ? 1 : SECTIONS.length - 1
     const next = SECTIONS[(SECTIONS.indexOf(section) + step) % SECTIONS.length]!
@@ -142,6 +161,7 @@ export function StatsTab({ store = defaultStore, createClient = createAdminClien
                 aria-selected={on}
                 aria-controls={`stats-panel-${s}`}
                 tabIndex={on ? 0 : -1}
+                disabled={!online}
                 onClick={() => setSection(s)}
                 class={`${BUTTON} ${on ? BUTTON_ON : BUTTON_OFF}`}
               >
@@ -159,7 +179,7 @@ export function StatsTab({ store = defaultStore, createClient = createAdminClien
               key={days}
               type="button"
               aria-pressed={preset === days}
-              disabled={!connected || listenBusy}
+              disabled={!connected || busy || !online}
               onClick={() => pressPreset(days)}
               class={`${BUTTON} ${preset === days ? BUTTON_ON : BUTTON_OFF}`}
             >
@@ -169,7 +189,7 @@ export function StatsTab({ store = defaultStore, createClient = createAdminClien
           <button
             type="button"
             aria-pressed={preset === 'custom'}
-            disabled={!connected || listenBusy}
+            disabled={!connected || busy || !online}
             onClick={pressCustom}
             class={`${BUTTON} ${preset === 'custom' ? BUTTON_ON : BUTTON_OFF}`}
           >
@@ -187,7 +207,7 @@ export function StatsTab({ store = defaultStore, createClient = createAdminClien
                   class={INPUT}
                   value={draft.from}
                   max={draft.to}
-                  disabled={!connected}
+                  disabled={!connected || !online}
                   onInput={(e) => setDraft({ ...draft, from: (e.currentTarget as HTMLInputElement).value })}
                 />
               </label>
@@ -198,7 +218,7 @@ export function StatsTab({ store = defaultStore, createClient = createAdminClien
                   class={INPUT}
                   value={draft.to}
                   min={draft.from}
-                  disabled={!connected}
+                  disabled={!connected || !online}
                   onInput={(e) => setDraft({ ...draft, to: (e.currentTarget as HTMLInputElement).value })}
                 />
               </label>
@@ -206,7 +226,7 @@ export function StatsTab({ store = defaultStore, createClient = createAdminClien
             <div>
               <button
                 type="submit"
-                disabled={!connected || listenBusy || invalid !== null}
+                disabled={!connected || busy || !online || invalid !== null}
                 class={`${BUTTON} ${BUTTON_ON}`}
               >
                 Xem
@@ -227,8 +247,31 @@ export function StatsTab({ store = defaultStore, createClient = createAdminClien
 
       {section === 'overview' && (
         <div id="stats-panel-overview" role="tabpanel" aria-labelledby="stats-tab-overview" class="grid gap-4">
-          <div data-testid="overview-slot" />
-          <div data-testid="users-slot" />
+          <div data-testid="overview-slot">
+            <SiteOverview
+              client={client}
+              store={store}
+              from={applied.from}
+              to={applied.to}
+              reloadKey={reloadKey}
+              onBusyChange={setBusy}
+              onSummary={onSummary}
+              usersSlot={
+                <div data-testid="users-slot">
+                  <UsersPanel
+                    users={shared.summary?.users ?? null}
+                    cohorts={shared.summary?.cohorts ?? null}
+                    to={applied.to}
+                    today={vnDay(Date.now())}
+                    empty={shared.state.empty}
+                    loading={shared.state.loading}
+                    error={shared.state.error}
+                    online={online}
+                  />
+                </div>
+              }
+            />
+          </div>
         </div>
       )}
 
@@ -240,7 +283,7 @@ export function StatsTab({ store = defaultStore, createClient = createAdminClien
             from={applied.from}
             to={applied.to}
             reloadKey={reloadKey}
-            onBusyChange={setListenBusy}
+            onBusyChange={setBusy}
           />
         </div>
       )}

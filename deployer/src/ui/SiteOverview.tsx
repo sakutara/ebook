@@ -1,5 +1,7 @@
+import type { ComponentChildren } from 'preact'
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import { AdminError, type AdminClient } from '../admin-client'
+import { vnDay } from '../../../src/stats/site-model'
 import { summarizeSite, type SiteSummary } from '../site-summary'
 import type { SiteStatsBody } from '../types'
 import { ChangedValue, LineChart } from './LineChart'
@@ -44,6 +46,18 @@ export interface SiteOverviewProps {
   reloadKey: number
   /** Reports the in-flight state up to the shell (disables the range submit). */
   onBusyChange?: (busy: boolean) => void
+  /** Reports the loaded summary (null until a load succeeds) and the load state; the shell feeds Người dùng from it. */
+  onSummary?: (summary: SiteSummary | null, state: OverviewState) => void
+  /** Rendered under the tiles, before the traffic chart (W3 Người dùng); shown with the body. */
+  usersSlot?: ComponentChildren
+}
+
+/** Load state reported by `onSummary`. */
+export interface OverviewState {
+  loading: boolean
+  error: string | null
+  /** No row inside the range (W2c). */
+  empty: boolean
 }
 
 interface Loaded {
@@ -215,7 +229,7 @@ export function useOnline(): boolean {
  * Tổng quan section (W2): tiles, compare line, measure chart with day highlight, funnel,
  * failure reasons, top books and the day table for the shared range.
  */
-export function SiteOverview({ client, store, from, to, reloadKey, onBusyChange }: SiteOverviewProps) {
+export function SiteOverview({ client, store, from, to, reloadKey, onBusyChange, onSummary, usersSlot }: SiteOverviewProps) {
   const [loading, setLoading] = useState(false)
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -239,7 +253,7 @@ export function SiteOverview({ client, store, from, to, reloadKey, onBusyChange 
         const titles = new Map(store.catalog.value.map((b) => [b.id, b.title]))
         setLoaded({
           body,
-          summary: summarizeSite(body, titles, body.to),
+          summary: summarizeSite(body, titles, vnDay(Date.now())),
           empty: !body.days.some((r) => r.day >= body.from && r.day <= body.to),
         })
       } catch (e) {
@@ -267,6 +281,11 @@ export function SiteOverview({ client, store, from, to, reloadKey, onBusyChange 
   )
   const counts = useMemo(() => (loaded === null ? new Map<string, DayCounts>() : dayCounts(loaded.body)), [loaded])
   const compareShown = useReveal(!loading && loaded !== null && !loaded.empty)
+
+  useEffect(() => {
+    onSummary?.(loaded?.summary ?? null, { loading, error, empty: loaded?.empty ?? false })
+    // onSummary is read through the latest render; it is reported per load state change only.
+  }, [loaded, loading, error])
 
   if (client === null) return <div data-testid="overview" class="grid min-w-0 content-start gap-4" />
 
@@ -325,6 +344,8 @@ export function SiteOverview({ client, store, from, to, reloadKey, onBusyChange 
               </div>
             ))}
           </dl>
+
+          {usersSlot}
 
           {loaded?.empty && (
             <p class="text-fluid-base text-ink-muted">
