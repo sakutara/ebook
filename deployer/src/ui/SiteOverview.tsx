@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import { AdminError, type AdminClient } from '../admin-client'
+import { vnDay } from '../../../src/stats/site-model'
 import { summarizeSite, type SiteSummary } from '../site-summary'
 import type { SiteStatsBody } from '../types'
 import { ChangedValue, LineChart } from './LineChart'
@@ -252,7 +253,7 @@ export function SiteOverview({ client, store, from, to, reloadKey, onBusyChange,
         const titles = new Map(store.catalog.value.map((b) => [b.id, b.title]))
         setLoaded({
           body,
-          summary: summarizeSite(body, titles, body.to),
+          summary: summarizeSite(body, titles, vnDay(Date.now())),
           empty: !body.days.some((r) => r.day >= body.from && r.day <= body.to),
         })
       } catch (e) {
