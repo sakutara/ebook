@@ -26,7 +26,7 @@ export function DonateBanner({ config }: { config: DonateConfig | null }) {
         ref={asideRef}
         data-banner
         aria-label="Ủng hộ"
-        class="flex items-center gap-2 border-t border-line bg-surface-2 px-gutter py-1.5"
+        class="flex items-center gap-2 border-t border-line bg-surface-2/95 px-gutter py-1.5 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] backdrop-blur"
       >
         <p class="min-w-0 flex-1 text-fluid-sm">Ủng hộ token dịch truyện</p>
         <IconTextButton icon="donate" label="Ủng hộ" variant="primary" onClick={() => {

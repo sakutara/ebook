@@ -90,7 +90,10 @@ export function App({ pages, donate = null }: { pages: Pages; donate?: DonateCon
     r.name === 'settings' ? pages.settings : r.name === 'request' ? pages.request : r.name === 'policy' ? PolicyPage : pages.library
 
   return (
-    <div class="min-h-dvh lg:grid lg:grid-cols-[16rem_1fr]">
+    <div
+      style={showBanner ? ({ '--banner-h': '4rem' } as Record<string, string>) : undefined}
+      class="min-h-dvh lg:grid lg:grid-cols-[16rem_1fr]"
+    >
       <div class="hidden lg:flex lg:flex-col lg:gap-4 lg:border-r lg:border-line lg:p-gutter">
         <p class="flex items-center gap-2 px-3 py-2 font-serif text-fluid-lg font-semibold">
           <Icon name="read" class="text-accent" />
@@ -107,7 +110,7 @@ export function App({ pages, donate = null }: { pages: Pages; donate?: DonateCon
           <SyncBadge />
         </header>
 
-        <main class={`mx-auto w-full max-w-3xl flex-1 px-gutter ${showBanner ? 'pb-36' : 'pb-24'} lg:max-w-7xl lg:pb-8`}>
+        <main class={`mx-auto w-full max-w-3xl flex-1 px-gutter ${showBanner ? 'pb-36 lg:pb-20' : 'pb-24 lg:pb-8'} lg:max-w-7xl`}>
           <Page />
         </main>
 

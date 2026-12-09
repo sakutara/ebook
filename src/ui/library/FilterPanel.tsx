@@ -81,7 +81,7 @@ export function FilterPanel(p: FilterPanelProps) {
       {p.open && <div class="fixed inset-0 z-40 bg-black/50 backdrop-blur-[1px] xl:hidden" aria-hidden="true" onClick={p.onClose} />}
       <aside
         aria-label="Bộ lọc truyện"
-        class={`flex flex-col bg-surface text-ink max-xl:fixed max-xl:inset-y-0 max-xl:end-0 max-xl:z-50 max-xl:w-[min(20rem,88vw)] max-xl:border-s max-xl:border-line max-xl:pt-[env(safe-area-inset-top)] max-xl:pb-[env(safe-area-inset-bottom)] max-xl:shadow-float max-xl:transition-[transform,visibility] max-xl:duration-200 motion-reduce:transition-none xl:sticky xl:top-20 xl:max-h-[calc(100dvh-6rem)] xl:bg-transparent ${p.open ? 'max-xl:translate-x-0' : 'max-xl:invisible max-xl:translate-x-full'}`}
+        class={`flex flex-col bg-surface text-ink max-xl:fixed max-xl:inset-y-0 max-xl:end-0 max-xl:z-50 max-xl:w-[min(20rem,88vw)] max-xl:border-s max-xl:border-line max-xl:pt-[env(safe-area-inset-top)] max-xl:pb-[env(safe-area-inset-bottom)] max-xl:shadow-float max-xl:transition-[transform,visibility] max-xl:duration-200 motion-reduce:transition-none xl:sticky xl:top-20 xl:max-h-[calc(100dvh-6rem-var(--banner-h,0px))] xl:bg-transparent ${p.open ? 'max-xl:translate-x-0' : 'max-xl:invisible max-xl:translate-x-full'}`}
       >
         <div class="flex items-center justify-between gap-2 border-b border-line ps-4 pe-2 xl:hidden">
           <h2 class="py-3 font-serif text-fluid-lg font-semibold">Bộ lọc</h2>
