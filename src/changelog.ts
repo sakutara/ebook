@@ -14,6 +14,14 @@ export interface ReleaseNote {
 
 export const CHANGELOG: ReleaseNote[] = [
   {
+    version: '1.1.0',
+    items: [
+      'Chuẩn hoá 23 thể loại truyện và thêm bộ lọc theo Quốc Gia.',
+      'Thu gọn các mục bộ lọc mặc định, luôn hiện ô tìm kiếm nhanh.',
+      'Sửa banner ủng hộ tách biệt, không che phần thể loại.',
+    ],
+  },
+  {
     version: '1.0.0',
     items: [
       'Nút làm mới gọn hơn, giờ cập nhật lần cuối hiện ngay dưới nút.',

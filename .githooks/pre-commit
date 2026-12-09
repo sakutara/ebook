@@ -5,6 +5,16 @@
 branch=$(git symbolic-ref --short HEAD 2>/dev/null)
 [ "$branch" = "main" ] || exit 0
 
+# Auto-bump patch version when src/ has staged changes and package.json version was not bumped yet.
+if git diff --cached --name-only | grep -q '^src/'; then
+  cur_ver=$(node -e "console.log(JSON.parse(require('fs').readFileSync('package.json','utf8')).version)")
+  head_ver=$(git show HEAD:package.json 2>/dev/null | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{try{console.log(JSON.parse(d).version)}catch{}})" )
+  if [ -n "$head_ver" ] && [ "$cur_ver" = "$head_ver" ]; then
+    node scripts/bump-version.mjs patch
+    git add package.json
+  fi
+fi
+
 echo "pre-commit: main — building docs/ before commit..."
 if ! npm run build; then
   echo "pre-commit: build failed, commit aborted." >&2
