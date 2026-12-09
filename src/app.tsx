@@ -9,6 +9,7 @@ import { Icon, IconButton, type IconName } from './ui/icons/Icon'
 import { Toast } from './ui/Toast'
 import { DonateBanner } from './ui/donate/DonateBanner'
 import { WhatsNew } from './ui/WhatsNew'
+import { PolicyPage } from './ui/policy/PolicyPage'
 
 export interface Pages {
   library: ComponentType
@@ -21,6 +22,7 @@ const NAV: { href: string; label: string; icon: IconName; name: Route['name'] }[
   { href: '#/', label: 'Thư viện', icon: 'library', name: 'library' },
   { href: '#/request', label: 'Yêu cầu', icon: 'request', name: 'request' },
   { href: '#/settings', label: 'Cài đặt', icon: 'settings', name: 'settings' },
+  { href: '#/policy', label: 'Chính sách', icon: 'info', name: 'policy' },
 ]
 
 export function SyncBadge() {
@@ -84,7 +86,8 @@ export function App({ pages, donate = null }: { pages: Pages; donate?: DonateCon
     )
   }
 
-  const Page = r.name === 'settings' ? pages.settings : r.name === 'request' ? pages.request : pages.library
+  const Page =
+    r.name === 'settings' ? pages.settings : r.name === 'request' ? pages.request : r.name === 'policy' ? PolicyPage : pages.library
 
   return (
     <div class="min-h-dvh lg:grid lg:grid-cols-[16rem_1fr]">

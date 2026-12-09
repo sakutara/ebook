@@ -62,12 +62,13 @@ setSiteStats(siteQueue ? createSiteStats(siteQueue, undefined, readSiteUser, rea
 siteQueue?.start()
 startRouter()
 if (siteQueue) {
-  const SCREEN: Record<Route['name'], Screen> = {
+  const SCREEN: Record<Route['name'], Screen | null> = {
     library: 'library',
     read: 'read',
     book: 'book',
     settings: 'settings',
     request: 'request',
+    policy: null,
   }
   // The router listens to both hashchange and popstate, so one navigation can set the same route twice.
   let lastRoute: string | null = null
@@ -76,7 +77,8 @@ if (siteQueue) {
     const key = 'id' in r ? `${r.name}/${r.id}` : r.name
     if (key === lastRoute) return
     lastRoute = key
-    siteStats().pageView(SCREEN[r.name])
+    const screen = SCREEN[r.name]
+    if (screen) siteStats().pageView(screen)
     if (r.name === 'book') siteStats().bookViewed(r.id)
   })
   window.addEventListener('error', () => siteStats().appError())

@@ -3,7 +3,7 @@ import { makeLibrary, mockR2 } from './r2-mock'
 
 const TABS = 'Thanh điều hướng'
 const SIDE = 'Điều hướng chính'
-const NAV_LABELS = ['Thư viện', 'Yêu cầu', 'Cài đặt']
+const NAV_LABELS = ['Thư viện', 'Yêu cầu', 'Cài đặt', 'Chính sách']
 const FORM_GLOB = 'https://docs.google.com/forms/**'
 const TITLE_LABEL = 'Tên truyện'
 const AUTHOR_LABEL = 'Tác giả (tùy chọn)'

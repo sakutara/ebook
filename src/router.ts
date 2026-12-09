@@ -7,12 +7,14 @@ export type Route =
   | { name: 'book'; id: string }
   | { name: 'settings' }
   | { name: 'request' }
+  | { name: 'policy' }
 
 export function parseHash(hash: string): Route {
   const h = hash.startsWith('#') ? hash.slice(1) : hash
   if (h === '' || h === '/') return { name: 'library' }
   if (h === '/settings') return { name: 'settings' }
   if (h === '/request') return { name: 'request' }
+  if (h === '/policy') return { name: 'policy' }
   const m = /^\/read\/(.+)$/.exec(h)
   if (m) return { name: 'read', id: decodeURIComponent(m[1]) }
   const b = /^\/(?:truyen|book)\/(.+)$/.exec(h)

@@ -156,7 +156,7 @@ describe('request route', () => {
     render(<App pages={fakePages} />)
     const nav = screen.getByRole('navigation', { name: 'Thanh điều hướng' })
     const links = within(nav).getAllByRole('link')
-    expect(links.map((a) => a.textContent?.trim())).toEqual(['Thư viện', 'Yêu cầu', 'Cài đặt'])
+    expect(links.map((a) => a.textContent?.trim())).toEqual(['Thư viện', 'Yêu cầu', 'Cài đặt', 'Chính sách'])
     expect(links[1].getAttribute('href')).toBe('#/request')
     expect(links[1].getAttribute('aria-current')).toBe('page')
     expect(links[0].getAttribute('aria-current')).toBeNull()
@@ -276,5 +276,16 @@ describe('useLiveQuery', () => {
     await db.books.add(book)
     expect(await screen.findByText('Số sách: 1')).toBeTruthy()
     db.close()
+  })
+})
+
+describe('policy page', () => {
+  it('policy.route: #/policy parses and renders the policy page with nav link', () => {
+    expect(parseHash('#/policy')).toEqual({ name: 'policy' })
+    route.value = { name: 'policy' }
+    render(<App pages={fakePages} />)
+    expect(screen.getByRole('article', { name: 'Chính sách' })).toBeTruthy()
+    expect(screen.getByText('Điều 2. Cam kết miễn phí')).toBeTruthy()
+    for (const l of screen.getAllByRole('link', { name: 'Chính sách' })) expect(l.getAttribute('aria-current')).toBe('page')
   })
 })
