@@ -2,6 +2,7 @@ import type { Book, BookFile, Progress } from '../../db/db'
 import { isStale } from '../../cache/book-cache'
 import { matchesQuery } from '../../domain/title'
 import { genreKey } from '../../domain/genre'
+import { sourceLangKey, sourceLangLabel } from '../../domain/source-lang'
 import { HOT_LIMIT } from '../../domain/read-count'
 
 export interface CardModel {
@@ -19,6 +20,8 @@ export interface CardFilters {
   saved: boolean
   /** Genre key (see genreKey); '' = all. */
   genre: string
+  /** Source language key (see sourceLangKey); '' = all. */
+  sourceLang?: string
   /** normAuthor; '' = all. */
   author: string
   /** Default 'newest'. */
@@ -60,6 +63,20 @@ export function genreOptions(books: Book[], cachedIds: Set<string>): Option[] {
   }
   return [...counts.entries()]
     .map(([value, e]) => ({ value, label: e.label, count: e.count }))
+    .sort((x, y) => y.count - x.count || (x.value < y.value ? -1 : x.value > y.value ? 1 : 0))
+}
+
+/** Source language options: most books first; ties by key. Missing sourceLang is omitted. */
+export function sourceLangOptions(books: Book[], cachedIds: Set<string>): Option[] {
+  const counts = new Map<string, number>()
+  for (const book of books) {
+    if (!isListable(book, cachedIds)) continue
+    const key = sourceLangKey(book.sourceLang)
+    if (key === '') continue
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
+  return [...counts.entries()]
+    .map(([value, count]) => ({ value, label: sourceLangLabel(value), count }))
     .sort((x, y) => y.count - x.count || (x.value < y.value ? -1 : x.value > y.value ? 1 : 0))
 }
 
@@ -111,6 +128,8 @@ export function buildCards(
     progress.filter((p) => p.deleted === 0).map((p) => [p.bookId, p.fraction] as const),
   )
   const genre = genreOptions(books, cachedIds).some((o) => o.value === filters.genre) ? filters.genre : ''
+  const langFilter = filters.sourceLang ?? ''
+  const lang = sourceLangOptions(books, cachedIds).some((o) => o.value === langFilter) ? langFilter : ''
   const author = authorOptions(books, cachedIds).some((o) => o.value === filters.author) ? filters.author : ''
 
   return books
@@ -131,6 +150,7 @@ export function buildCards(
     .filter((c) => c.cached || c.book.inDrive === 1)
     .filter((c) => !filters.saved || c.cached)
     .filter((c) => genre === '' || c.book.genres.some((g) => genreKey(g) === genre))
+    .filter((c) => lang === '' || sourceLangKey(c.book.sourceLang) === lang)
     .filter((c) => author === '' || c.book.normAuthor === author)
     .filter((c) => bookMatchesQuery(c.book, filters.q))
     .sort((a, b) => compareCards(a, b, filters.sort ?? 'newest', counts?.rank))

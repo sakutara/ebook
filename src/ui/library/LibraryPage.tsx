@@ -22,8 +22,8 @@ import { BookSheet } from './BookSheet'
 import { siteStats } from '../../stats/site-stats'
 import { CoverImage } from './CoverImage'
 import { HotRow } from './HotRow'
-import { authorOptions, buildCards, countQueryMatches, genreOptions, hotCards, splitRecent, type CardModel } from './library-model'
-import { author, clearFilters, filter, genre, listPages, query, sort } from './library-state'
+import { authorOptions, buildCards, countQueryMatches, genreOptions, hotCards, sourceLangOptions, splitRecent, type CardModel } from './library-model'
+import { author, clearFilters, filter, genre, listPages, query, sort, sourceLang } from './library-state'
 import { FilterPanel } from './FilterPanel'
 import { SearchBar } from './SearchBar'
 import { createSearchWatcher } from './search-stats'
@@ -168,12 +168,13 @@ export function LibraryPage({ services, report }: LibraryPageProps) {
   const q = query.value
   const f = filter.value
   const g = genre.value
+  const sl = sourceLang.value
   const a = author.value
   const s = sort.value
   const online = syncStatus.value.online
   const status = catalogStatus.value
   // A new search, filter or order reloads every list from its first page.
-  const listKey = JSON.stringify([q, f, g, a, s])
+  const listKey = JSON.stringify([q, f, g, sl, a, s])
   // A query restored from an earlier visit is not a new search; later changes restart the settle timer.
   const queryMounted = useRef(false)
   useEffect(() => {
@@ -216,12 +217,12 @@ export function LibraryPage({ services, report }: LibraryPageProps) {
   const cards = useMemo(
     () =>
       loaded
-        ? buildCards(books ?? [], files ?? [], progress ?? [], { q, saved: f === 'saved', genre: g, author: a, sort: s }, { shown, rank })
+        ? buildCards(books ?? [], files ?? [], progress ?? [], { q, saved: f === 'saved', genre: g, sourceLang: sl, author: a, sort: s }, { shown, rank })
         : [],
-    [loaded, books, files, progress, shown, rank, q, f, g, a, s],
+    [loaded, books, files, progress, shown, rank, q, f, g, sl, a, s],
   )
   // "Truyện mới" rows only show on the plain library view; searching or filtering lists every match below.
-  const showRecentRows = q === '' && g === '' && a === '' && f === 'all'
+  const showRecentRows = q === '' && g === '' && sl === '' && a === '' && f === 'all'
   // Started but unfinished books, most recently read first.
   const continueCards = useMemo(() => {
     if (!loaded) return []
@@ -284,12 +285,14 @@ export function LibraryPage({ services, report }: LibraryPageProps) {
 
   const cachedIds = useMemo(() => new Set((files ?? []).map((x) => x.bookId)), [files])
   const genres = useMemo(() => genreOptions(books ?? [], cachedIds), [books, cachedIds])
+  const sourceLangs = useMemo(() => sourceLangOptions(books ?? [], cachedIds), [books, cachedIds])
   const authors = useMemo(() => authorOptions(books ?? [], cachedIds), [books, cachedIds])
   // A selection with no matching option counts as "all" (buildCards ignores it the same way).
   const genreValue = genres.some((o) => o.value === g) ? g : ''
+  const sourceLangValue = sourceLangs.some((o) => o.value === sl) ? sl : ''
   const authorValue = authors.some((o) => o.value === a) ? a : ''
-  const hasFilters = q !== '' || g !== '' || a !== ''
-  const activeFilters = (f === 'saved' ? 1 : 0) + (genreValue !== '' ? 1 : 0) + (authorValue !== '' ? 1 : 0)
+  const hasFilters = q !== '' || g !== '' || sl !== '' || a !== ''
+  const activeFilters = (f === 'saved' ? 1 : 0) + (genreValue !== '' ? 1 : 0) + (sourceLangValue !== '' ? 1 : 0) + (authorValue !== '' ? 1 : 0)
   const [filtersOpen, setFiltersOpen] = useState(false)
   // The search bar sticks just below the sticky app header, whatever its height.
   const [stickyTop, setStickyTop] = useState('3.5rem')
@@ -735,6 +738,8 @@ export function LibraryPage({ services, report }: LibraryPageProps) {
       <FilterPanel
         authors={authors}
         authorValue={authorValue}
+        sourceLangs={sourceLangs}
+        sourceLangValue={sourceLangValue}
         genres={genres}
         genreValue={genreValue}
         resultCount={cards.length}

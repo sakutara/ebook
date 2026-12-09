@@ -2,12 +2,14 @@ import { useEffect, useState } from 'preact/hooks'
 import { Icon, IconButton } from '../icons/Icon'
 import { matchesQuery } from '../../domain/title'
 import { useBackClose } from '../useBackClose'
-import { author, filter, genre, sort } from './library-state'
+import { author, filter, genre, sort, sourceLang } from './library-state'
 import type { Option } from './library-model'
 
 export interface FilterPanelProps {
   authors: Option[]
   authorValue: string
+  sourceLangs?: Option[]
+  sourceLangValue?: string
   genres: Option[]
   genreValue: string
   /** Books matching the current filters, shown on the drawer's confirm button. */
@@ -51,6 +53,7 @@ export function FilterPanel(p: FilterPanelProps) {
   const f = filter.value
   // Open from the start when an author is already chosen, so the choice is visible.
   const [authorOpen, setAuthorOpen] = useState(p.authorValue !== '')
+  const [langOpen, setLangOpen] = useState((p.sourceLangValue ?? '') !== '')
   const [authorQuery, setAuthorQuery] = useState('')
   // Authors matching the quick filter; the chosen author always stays listed.
   const shownAuthors = p.authors.filter((o) => o.value === p.authorValue || matchesQuery(o.value, authorQuery))
@@ -58,6 +61,9 @@ export function FilterPanel(p: FilterPanelProps) {
   // Options whose name matches the quick filter; the chosen genre always stays listed.
   const shownGenres = p.genres.filter((o) => o.value === p.genreValue || matchesQuery(o.value, genreQuery))
   const selectedAuthor = p.authors.find((o) => o.value === p.authorValue)
+  const sourceLangs = p.sourceLangs ?? []
+  const sourceLangValue = p.sourceLangValue ?? ''
+  const selectedLang = sourceLangs.find((o) => o.value === sourceLangValue)
 
   useBackClose(p.open, p.onClose)
 
@@ -198,6 +204,68 @@ export function FilterPanel(p: FilterPanelProps) {
               </div>
             )}
           </section>
+
+          {sourceLangs.length > 0 && (
+            <section class="flex flex-col gap-1">
+              <button
+                type="button"
+                aria-expanded={langOpen}
+                aria-controls="filter-source-langs"
+                onClick={() => setLangOpen((v) => !v)}
+                class="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 text-start hover:bg-surface-2"
+              >
+                <span class="eyebrow">Ngôn ngữ gốc</span>
+                <span class="flex min-w-0 items-center gap-2">
+                  {selectedLang && (
+                    <span class="truncate text-fluid-sm font-semibold text-accent">{selectedLang.label}</span>
+                  )}
+                  <span
+                    aria-hidden="true"
+                    class={`text-ink-muted transition-transform duration-150 motion-reduce:transition-none ${langOpen ? 'rotate-180' : ''}`}
+                  >
+                    ▾
+                  </span>
+                </span>
+              </button>
+              {langOpen && (
+                <div
+                  id="filter-source-langs"
+                  role="radiogroup"
+                  aria-label="Ngôn ngữ gốc"
+                  class="flex flex-col gap-0.5"
+                >
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={sourceLangValue === ''}
+                    onClick={() => {
+                      sourceLang.value = ''
+                    }}
+                    class={ROW}
+                  >
+                    <span>Mọi ngôn ngữ</span>
+                  </button>
+                  {sourceLangs.map((o) => {
+                    const on = sourceLangValue === o.value
+                    return (
+                      <button
+                        key={o.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        onClick={() => {
+                          sourceLang.value = o.value
+                        }}
+                        class={ROW}
+                      >
+                        <span class="min-w-0 truncate">{o.label}</span> <Count n={o.count} on={on} />
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+            </section>
+          )}
 
           <section class="flex flex-col gap-1">
             <h3 class="eyebrow px-3 py-1 font-sans">Thể loại</h3>

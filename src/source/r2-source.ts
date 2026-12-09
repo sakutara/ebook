@@ -32,6 +32,7 @@ export interface CatalogEntry {
   description?: string
   chapters?: number
   note?: string
+  sourceLang?: string
   epub: string
   size: number
   md5: string

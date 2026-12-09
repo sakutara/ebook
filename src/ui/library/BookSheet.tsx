@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'preact/hooks'
 import { isFacebookBrowser } from '../../domain/in-app-browser'
+import { sourceLangLabel } from '../../domain/source-lang'
 import { FacebookNotice } from '../FacebookNotice'
 import { Icon, IconButton } from '../icons/Icon'
 import { useBackClose } from '../useBackClose'
@@ -174,6 +175,9 @@ export function BookSheet(p: BookSheetProps) {
               {book.title}
             </h2>
             {book.author !== '' && <p class="truncate text-fluid-sm text-ink-muted">{book.author}</p>}
+            {book.sourceLang && sourceLangLabel(book.sourceLang) !== '' && (
+              <p class="truncate text-xs text-ink-muted">{`Ngôn ngữ gốc: ${sourceLangLabel(book.sourceLang)}`}</p>
+            )}
             <p class="mt-auto flex items-center gap-1.5 text-fluid-sm text-ink-muted">
               {cached && <Icon name="saved" class="size-4 text-accent" />}
               {status}

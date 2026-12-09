@@ -1,4 +1,5 @@
 import type { AppDB, Book } from '../db/db'
+import { sourceLangKey } from '../domain/source-lang'
 import { normalize } from '../domain/title'
 import { copyProgress, getProgress } from '../progress/progress-repo'
 import type { CatalogEntry } from '../source/r2-source'
@@ -19,6 +20,7 @@ function cleanGenres(raw: unknown): string[] {
 function toBookRow(e: CatalogEntry, syncStartedAt: number): Book {
   const title = e.title.trim()
   const author = typeof e.author === 'string' ? e.author.trim() : ''
+  const srcLang = sourceLangKey(e.sourceLang)
   return {
     id: e.id,
     name: e.epub,
@@ -30,6 +32,7 @@ function toBookRow(e: CatalogEntry, syncStartedAt: number): Book {
     description: typeof e.description === 'string' ? e.description : '',
     ...(typeof e.chapters === 'number' && e.chapters > 0 ? { chapters: Math.floor(e.chapters) } : {}),
     ...(typeof e.note === 'string' && e.note.trim() !== '' ? { note: e.note.trim() } : {}),
+    ...(srcLang !== '' ? { sourceLang: srcLang } : {}),
     size: e.size,
     modifiedTime: typeof e.updatedAt === 'string' ? Date.parse(e.updatedAt) || 0 : 0,
     md5: e.md5,
