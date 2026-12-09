@@ -11,6 +11,9 @@ const SOURCE_LANG_LABELS: Record<string, string> = {
   ru: 'Tiếng Nga',
   it: 'Tiếng Ý',
   pt: 'Tiếng Bồ Đào Nha',
+  th: 'Tiếng Thái',
+  he: 'Tiếng Do Thái',
+  cy: 'Tiếng Wales',
   vi: 'Tiếng Việt',
 }
 

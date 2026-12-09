@@ -32,7 +32,9 @@ describe('sourceLang domain & library filter', () => {
     expect(sourceLangLabel('zh')).toBe('Tiếng Trung')
     expect(sourceLangLabel('en')).toBe('Tiếng Anh')
     expect(sourceLangLabel('ja')).toBe('Tiếng Nhật')
-    expect(sourceLangLabel('th')).toBe('TH')
+    expect(sourceLangLabel('th')).toBe('Tiếng Thái')
+    expect(sourceLangLabel('sv')).toBe('Tiếng Thụy Điển')
+    expect(sourceLangLabel('xx')).toBe('XX')
   })
 
   it('sourceLangOptions counts and sorts by frequency desc, skipping missing values', () => {
