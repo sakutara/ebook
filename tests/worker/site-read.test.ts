@@ -147,6 +147,7 @@ describe('siteStore.read', () => {
       hours: [],
       terms: [],
       listens: [],
+      openFailDetails: [],
     })
   })
 
@@ -194,5 +195,23 @@ describe('siteStore.read', () => {
     expect(body.from).toBe('2025-12-08')
     expect(body.prev).toBeNull()
     expect(body.days).toEqual([{ day: '2025-12-08', event: 'pv', dim: 'library', n: 6 }])
+  })
+
+  it('open.fail.detail rows are returned in openFailDetails and excluded from days and books', async () => {
+    const db = await seeded([
+      row('2026-12-01', 'open.fail', 'alpha', 'corrupt', 2),
+      row('2026-12-01', 'open.fail.detail', 'alpha', 'parse:Error:Invalid zip', 2),
+      row('2026-12-02', 'open.fail.detail', 'alpha', 'parse:Error:Invalid zip', 3),
+      row('2026-12-02', 'open.fail.detail', 'beta', 'adapter:TypeError:boom', 1),
+    ])
+    const range = resolveSiteRange({ from: '2026-11-09', to: '2026-12-08' }, NOW)
+    if (range === 'bad') throw new Error('range should be accepted')
+    const body = await siteStore(db).read(range)
+    expect(body.days).toEqual([{ day: '2026-12-01', event: 'open.fail', dim: 'corrupt', n: 2 }])
+    expect(body.books).toEqual([{ book: 'alpha', event: 'open.fail', dim: 'corrupt', n: 2 }])
+    expect(body.openFailDetails).toEqual([
+      { book: 'alpha', detail: 'parse:Error:Invalid zip', n: 5 },
+      { book: 'beta', detail: 'adapter:TypeError:boom', n: 1 },
+    ])
   })
 })

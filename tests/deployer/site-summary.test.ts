@@ -178,26 +178,49 @@ describe('site-analytics.dashboard.failures', () => {
     expect(s.failReasons).toEqual([
       { group: 'Mất mạng', dl: 31, open: 0 },
       { group: 'Máy chủ', dl: 12, open: 0 },
+      { group: 'File lỗi / Hỏng', dl: 0, open: 0 },
+      { group: 'Trình đọc / Bộ nhớ đệm', dl: 0, open: 0 },
       { group: 'Huỷ', dl: 6, open: 0 },
       { group: 'Hết bộ nhớ', dl: 3, open: 0 },
       { group: 'Khác', dl: 4, open: 0 },
     ])
   })
 
-  it('site-analytics.dashboard.failures open column maps open reasons; download and corrupt fall into Khác', () => {
+  it('site-analytics.dashboard.failures open column separates corrupt, download, quota, and reader/cache errors', () => {
     const b = body({
       days: [
         day('2026-12-01', 'open.fail', 'offline', 2),
         day('2026-12-01', 'open.fail', 'not-found', 3),
         day('2026-12-01', 'open.fail', 'download', 4),
         day('2026-12-01', 'open.fail', 'corrupt', 5),
+        day('2026-12-01', 'open.fail', 'quota', 1),
+        day('2026-12-01', 'open.fail', 'idb', 2),
+        day('2026-12-01', 'open.fail', 'adapter', 3),
+        day('2026-12-01', 'open.fail', 'restore', 1),
         day('2026-12-01', 'open.fail', 'other', 6),
       ],
     })
     const s = summarizeSite(b, new Map(), '2026-12-08')
-    expect(s.failReasons.find((g) => g.group === 'Mất mạng')).toEqual({ group: 'Mất mạng', dl: 0, open: 2 })
+    expect(s.failReasons.find((g) => g.group === 'Mất mạng')).toEqual({ group: 'Mất mạng', dl: 0, open: 6 })
     expect(s.failReasons.find((g) => g.group === 'Máy chủ')).toEqual({ group: 'Máy chủ', dl: 0, open: 3 })
-    expect(s.failReasons.find((g) => g.group === 'Khác')).toEqual({ group: 'Khác', dl: 0, open: 15 })
+    expect(s.failReasons.find((g) => g.group === 'File lỗi / Hỏng')).toEqual({ group: 'File lỗi / Hỏng', dl: 0, open: 5 })
+    expect(s.failReasons.find((g) => g.group === 'Trình đọc / Bộ nhớ đệm')).toEqual({ group: 'Trình đọc / Bộ nhớ đệm', dl: 0, open: 6 })
+    expect(s.failReasons.find((g) => g.group === 'Hết bộ nhớ')).toEqual({ group: 'Hết bộ nhớ', dl: 0, open: 1 })
+    expect(s.failReasons.find((g) => g.group === 'Khác')).toEqual({ group: 'Khác', dl: 0, open: 6 })
+  })
+
+  it('site-analytics.dashboard.failures openFailDetails maps titles and sorts by count desc', () => {
+    const b = body({
+      openFailDetails: [
+        { book: 'b', detail: 'adapter:Error:engine down', n: 2 },
+        { book: 'a', detail: 'parse:Error:Invalid zip', n: 5 },
+      ],
+    })
+    const s = summarizeSite(b, new Map([['a', 'Alpha']]), '2026-12-08')
+    expect(s.openFailDetails).toEqual([
+      { book: 'a', title: 'Alpha', detail: 'parse:Error:Invalid zip', n: 5 },
+      { book: 'b', title: null, detail: 'adapter:Error:engine down', n: 2 },
+    ])
   })
 
   it('site-analytics.dashboard.failures topFailing sums dl and open failures per book, 10 rows, ties by slug', () => {

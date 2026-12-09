@@ -39,7 +39,7 @@ const SITE_UPSERT_PREFIX = 'INSERT INTO site_stats '
 const SITE_PRUNE_SQL = 'DELETE FROM site_stats WHERE day < ?1'
 const SITE_DAYS_SQL =
   "SELECT day, event, CASE WHEN event = 'search.zero' THEN '' ELSE dim END AS dim, SUM(n) AS n " +
-  "FROM site_stats WHERE day BETWEEN ?1 AND ?2 AND event <> 'pv.hour' " +
+  "FROM site_stats WHERE day BETWEEN ?1 AND ?2 AND event NOT IN ('pv.hour', 'open.fail.detail') " +
   "GROUP BY day, event, CASE WHEN event = 'search.zero' THEN '' ELSE dim END"
 const SITE_HOURS_SQL =
   "SELECT CAST(strftime('%w', day) AS INTEGER) AS wd, dim AS hour, SUM(n) AS n FROM site_stats " +
@@ -52,7 +52,11 @@ const LISTENS_BY_BOOK_SQL =
   'GROUP BY book_id'
 const SITE_BOOKS_SQL =
   "SELECT book_id, event, dim, SUM(n) AS n FROM site_stats WHERE day BETWEEN ?1 AND ?2 AND book_id <> '' " +
-  'GROUP BY book_id, event, dim'
+  "AND event <> 'open.fail.detail' GROUP BY book_id, event, dim"
+const SITE_OPEN_FAIL_DETAILS_SQL =
+  "SELECT book_id AS book, dim AS detail, SUM(n) AS n FROM site_stats " +
+  "WHERE day BETWEEN ?1 AND ?2 AND event = 'open.fail.detail' AND book_id <> '' AND dim <> '' " +
+  'GROUP BY book_id, dim ORDER BY n DESC, book_id, dim LIMIT 100'
 const SITE_COHORTS_SQL =
   "SELECT day, dim, SUM(n) AS n FROM site_stats WHERE day BETWEEN ?1 AND ?2 AND event = 'user.week' " +
   'GROUP BY day, dim'
@@ -243,7 +247,8 @@ export class FakeD1 implements D1Like {
 
     if (text === SITE_DAYS_SQL) {
       const [from, to] = values as [string, string]
-      const inRange = (r: SiteRecord) => r.day >= from && r.day <= to && r.event !== 'pv.hour'
+      const inRange = (r: SiteRecord) =>
+        r.day >= from && r.day <= to && r.event !== 'pv.hour' && r.event !== 'open.fail.detail'
       return groupSum(
         [...this.siteRows.values()],
         (r) => ({ day: r.day, event: r.event, dim: r.event === 'search.zero' ? '' : r.dim }),
@@ -293,12 +298,36 @@ export class FakeD1 implements D1Like {
 
     if (text === SITE_BOOKS_SQL) {
       const [from, to] = values as [string, string]
-      const inRange = (r: SiteRecord) => r.day >= from && r.day <= to && r.book_id !== ''
+      const inRange = (r: SiteRecord) =>
+        r.day >= from && r.day <= to && r.book_id !== '' && r.event !== 'open.fail.detail'
       return groupSum(
         [...this.siteRows.values()],
         (r) => ({ book_id: r.book_id, event: r.event, dim: r.dim }),
         inRange,
       )
+    }
+
+    if (text === SITE_OPEN_FAIL_DETAILS_SQL) {
+      const [from, to] = values as [string, string]
+      const inRange = (r: SiteRecord) =>
+        r.day >= from &&
+        r.day <= to &&
+        r.event === 'open.fail.detail' &&
+        r.book_id !== '' &&
+        r.dim !== ''
+      return groupSum(
+        [...this.siteRows.values()],
+        (r) => ({ book: r.book_id, detail: r.dim }),
+        inRange,
+      )
+        .sort((a, b) => {
+          const d = (b.n as number) - (a.n as number)
+          if (d !== 0) return d
+          const bk = (a.book as string).localeCompare(b.book as string)
+          if (bk !== 0) return bk
+          return (a.detail as string).localeCompare(b.detail as string)
+        })
+        .slice(0, 100)
     }
 
     if (text === SITE_COHORTS_SQL) {

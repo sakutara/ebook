@@ -2,9 +2,19 @@
 
 export type Screen = 'library' | 'book' | 'read' | 'request' | 'settings' | 'donate'
 export type DlReason = 'offline' | 'network' | 'not-found' | 'server' | 'http' | 'invalid' | 'cancelled' | 'quota' | 'other'
-export type OpenReason = 'offline' | 'download' | 'not-found' | 'corrupt' | 'other'
+export type OpenReason =
+  | 'offline'
+  | 'download'
+  | 'not-found'
+  | 'corrupt'
+  | 'quota'
+  | 'idb'
+  | 'adapter'
+  | 'restore'
+  | 'other'
+export type OpenStage = 'db' | 'get' | 'adapter' | 'parse' | 'prefs' | 'restore' | 'other'
 export type AppMode = 'standalone' | 'browser'
-export type SiteEvent = 'pv' | 'open' | 'open.fail' | 'dl.start' | 'dl.ok' | 'dl.fail'
+export type SiteEvent = 'pv' | 'open' | 'open.fail' | 'open.fail.detail' | 'dl.start' | 'dl.ok' | 'dl.fail'
   | 'app.error' | 'user.active' | 'user.new' | 'user.week' | 'user.month'
   | 'pv.hour' | 'pv.offline' | 'view' | 'user.mode' | 'user.ver'
   | 'search' | 'search.zero' | 'request' | 'report'
@@ -111,12 +121,71 @@ export function userTouch(
   return { state: { first, day: today, week, month }, counts }
 }
 
-/** Name / kind of an unknown thrown value; detected structurally to avoid importing the error classes. */
-function errOf(e: unknown): { name: string; kind: string | undefined } | null {
+/** Name / kind / message of an unknown thrown value; detected structurally to avoid importing the error classes. */
+function errOf(e: unknown): { name: string; kind: string | undefined; message: string } | null {
   if (typeof e !== 'object' || e === null) return null
   const name = (e as { name?: unknown }).name
   const kind = (e as { kind?: unknown }).kind
-  return typeof name === 'string' ? { name, kind: typeof kind === 'string' ? kind : undefined } : null
+  const message = (e as { message?: unknown }).message
+  return typeof name === 'string'
+    ? {
+        name,
+        kind: typeof kind === 'string' ? kind : undefined,
+        message: typeof message === 'string' ? message : '',
+      }
+    : null
+}
+
+const IDB_ERR_NAMES: ReadonlySet<string> = new Set([
+  'DatabaseClosedError',
+  'OpenFailedError',
+  'InvalidStateError',
+  'TransactionInactiveError',
+  'NotReadableError',
+  'DataCloneError',
+  'ReadOnlyError',
+  'VersionError',
+  'UnknownError',
+])
+
+const FAIL_DETAIL_MAX = 120
+const FAIL_DETAIL_SAFE_RE = /^[a-z0-9_.:/() -]{1,120}$/i
+const URL_IN_MSG_RE = /https?:\/\/\S+|blob:\S+|file:\/\/\S+/gi
+const EMAIL_IN_MSG_RE = /\S+@\S+/g
+const CFI_IN_MSG_RE = /epubcfi\([^)]*\)/gi
+const HEX_LONG_RE = /\b[0-9a-f]{12,}\b/gi
+const NON_SAFE_DETAIL_RE = /[^a-z0-9_.:/() -]+/gi
+
+/**
+ * Sanitises a diagnostic failure detail string (`stage:ErrorName:message`) for `open.fail.detail`.
+ * Strips URLs, emails, CFIs, long hashes, and non-ASCII/control characters so no PII or unbounded
+ * tokens can enter D1. Identical rules to `guardFailDetail` in `worker/src/tally.ts`.
+ */
+export function guardFailDetail(raw: string): string {
+  const cleaned = raw
+    .replace(URL_IN_MSG_RE, '<url>')
+    .replace(EMAIL_IN_MSG_RE, '<email>')
+    .replace(CFI_IN_MSG_RE, '<cfi>')
+    .replace(HEX_LONG_RE, '<hex>')
+    .replace(NON_SAFE_DETAIL_RE, ' ')
+    .replace(/ +/g, ' ')
+    .trim()
+    .slice(0, FAIL_DETAIL_MAX)
+    .trim()
+  return FAIL_DETAIL_SAFE_RE.test(cleaned) ? cleaned : ''
+}
+
+/** Builds a compact, privacy-safe `stage:ErrorName:message` signature for `open.fail.detail`. */
+export function formatOpenDetail(stage: OpenStage, e: unknown): string {
+  const x = errOf(e)
+  if (!x) {
+    const raw = typeof e === 'string' ? e : e == null ? 'null' : typeof e
+    return guardFailDetail(`${stage}:thrown:${raw}`) || `${stage}:thrown`
+  }
+  const tag = x.kind ? `${x.name}(${x.kind})` : x.name
+  const head = `${stage}:${tag}`
+  const msg = x.message ? `:${x.message}` : ''
+  return guardFailDetail(`${head}${msg}`) || guardFailDetail(head) || `${stage}:error`
 }
 
 const SOURCE_REASONS: ReadonlySet<string> = new Set(['not-found', 'server', 'http', 'invalid'])
@@ -136,12 +205,32 @@ export function downloadReason(e: unknown, online: boolean): DlReason {
 }
 
 /** Reason for a failed open (design.md, "Reasons (open)"). `stage` is where the open failed. */
-export function openReason(stage: 'get' | 'parse' | 'other', e: unknown): OpenReason {
-  if (stage === 'parse') return 'corrupt'
-  if (stage === 'other') return 'other'
+export function openReason(stage: OpenStage, e: unknown): OpenReason {
   const x = errOf(e)
-  if (!x || x.name !== 'CacheError') return 'other'
-  if (x.kind === 'offline') return 'offline'
-  if (x.kind === 'not-found') return 'not-found'
-  return 'download'
+  if (stage === 'parse') return 'corrupt'
+  if (stage === 'adapter') return 'adapter'
+  if (stage === 'restore') return 'restore'
+  if (stage === 'db') return x?.name === 'QuotaExceededError' ? 'quota' : 'idb'
+  if (stage === 'get') {
+    if (!x) return 'other'
+    if (x.name === 'QuotaExceededError') return 'quota'
+    if (x.name === 'CacheError') {
+      if (x.kind === 'offline') return 'offline'
+      if (x.kind === 'not-found') return 'not-found'
+      if (x.kind === 'quota') return 'quota'
+      return 'download'
+    }
+    if (x.name === 'SourceError' || x.name === 'TypeError') return 'download'
+    if (IDB_ERR_NAMES.has(x.name)) return 'idb'
+    return 'other'
+  }
+  if (stage === 'prefs') {
+    if (x && IDB_ERR_NAMES.has(x.name)) return 'idb'
+    return 'other'
+  }
+  if (!x) return 'other'
+  if (x.name === 'QuotaExceededError') return 'quota'
+  if (IDB_ERR_NAMES.has(x.name)) return 'idb'
+  if (/dynamically imported module|chunk/i.test(x.message)) return 'adapter'
+  return 'other'
 }

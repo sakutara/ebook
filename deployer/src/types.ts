@@ -92,9 +92,16 @@ export interface SiteListenRow {
   sessions: number
 }
 
+/** One `openFailDetails` row: Σ `open.fail.detail` by (book, detail) over the range (top 100). */
+export interface SiteOpenFailDetailRow {
+  book: string
+  detail: string
+  n: number
+}
+
 /**
  * `GET /admin/site-stats` body. `prev` is null when the previous span is before retainedFrom.
- * `hours`, `terms`, `listens` mirror worker/src/tally.ts `SiteStatsBody` (keep in step).
+ * `hours`, `terms`, `listens`, `openFailDetails` mirror worker/src/tally.ts `SiteStatsBody` (keep in step).
  */
 export interface SiteStatsBody {
   from: string
@@ -112,4 +119,6 @@ export interface SiteStatsBody {
   terms: SiteTermRow[]
   /** Σ listen_stats sessions by book over [from, to]. */
   listens: SiteListenRow[]
+  /** Σ open.fail.detail by (book, detail) over [from, to], top 100 by n desc. */
+  openFailDetails?: SiteOpenFailDetailRow[]
 }

@@ -588,6 +588,33 @@ export function SiteOverview({ client, store, from, to, reloadKey, onBusyChange,
                 </section>
               </div>
 
+              {s.openFailDetails.length > 0 && (
+                <section data-testid="open-fail-details" class="grid min-w-0 content-start gap-2">
+                  <h3 class="font-serif text-fluid-lg font-semibold">Chi tiết lỗi mở truyện</h3>
+                  <div class="overflow-x-auto lg:max-h-[20rem] lg:overflow-y-auto">
+                    <table class="w-full text-fluid-sm">
+                      <caption class="sr-only">Chi tiết lỗi mở truyện</caption>
+                      <thead>
+                        <tr class="border-b border-line">
+                          <th scope="col" class={TH}>Truyện</th>
+                          <th scope="col" class={TH}>Chi tiết lỗi (giai đoạn : loại : thông điệp)</th>
+                          <th scope="col" class={TH_NUM}>Lượt</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {s.openFailDetails.map((r) => (
+                          <tr key={`${r.book}|${r.detail}`} class="border-b border-line">
+                            <td class={TD}>{r.title ?? r.book}</td>
+                            <td class={`${TD} font-mono text-xs break-all`}>{r.detail}</td>
+                            <td class={TD_NUM}>{fmt(r.n)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              )}
+
               <BooksTable books={s.books} empty={false} loading={loading} error={error} online={online} />
               <div class="flex justify-end">
                 <CsvButton

@@ -102,7 +102,7 @@ describe('reader stats', () => {
     render(<ReaderPage id="b1" {...h.deps} />)
     expect(await screen.findByText('Không tải được truyện')).toBeTruthy()
     expect(h.stats.openFailed).toHaveBeenCalledTimes(1)
-    expect(h.stats.openFailed).toHaveBeenCalledWith('b1', 'corrupt')
+    expect(h.stats.openFailed).toHaveBeenCalledWith('b1', 'corrupt', 'parse:Error:bad zip')
     expect(h.stats.opened).not.toHaveBeenCalled()
   })
 
@@ -113,26 +113,26 @@ describe('reader stats', () => {
     render(<ReaderPage id="b1" {...h.deps} />)
     expect(await screen.findByText('Cần kết nối mạng để tải truyện này lần đầu')).toBeTruthy()
     expect(h.stats.openFailed).toHaveBeenCalledTimes(1)
-    expect(h.stats.openFailed).toHaveBeenCalledWith('b1', 'offline')
+    expect(h.stats.openFailed).toHaveBeenCalledWith('b1', 'offline', 'get:CacheError(offline):offline')
     expect(h.stats.download).not.toHaveBeenCalled()
     expect(h.stats.opened).not.toHaveBeenCalled()
   })
 
   it.each([
-    ['not-found', new CacheError('not-found'), 'not-found'],
-    ['network', new CacheError('network'), 'download'],
-    ['quota', new CacheError('quota'), 'download'],
-    ['plain error', new Error('boom'), 'other'],
-  ])('site-analytics.open.fail: getFile failure (%s) counts open.fail with reason %s', async (_name, err, reason) => {
+    ['not-found', new CacheError('not-found'), 'not-found', 'get:CacheError(not-found):not-found'],
+    ['network', new CacheError('network'), 'download', 'get:CacheError(network):network'],
+    ['quota', new CacheError('quota'), 'quota', 'get:CacheError(quota):quota'],
+    ['plain error', new Error('boom'), 'other', 'get:Error:boom'],
+  ])('site-analytics.open.fail: getFile failure (%s) counts open.fail with reason %s', async (_name, err, reason, detail) => {
     await db.books.put(bookRow())
     const h = harness()
     h.getFile.mockRejectedValueOnce(err)
     render(<ReaderPage id="b1" {...h.deps} />)
     await waitFor(() => expect(h.stats.openFailed).toHaveBeenCalledTimes(1))
-    expect(h.stats.openFailed).toHaveBeenCalledWith('b1', reason)
+    expect(h.stats.openFailed).toHaveBeenCalledWith('b1', reason, detail)
   })
 
-  it('site-analytics.open.fail: an unexpected failure after the file loads counts open.fail other', async () => {
+  it('site-analytics.open.fail: an unexpected failure in adapter init counts open.fail adapter with detail', async () => {
     await db.books.put(bookRow())
     const h = harness()
     const deps = {
@@ -144,7 +144,7 @@ describe('reader stats', () => {
     render(<ReaderPage id="b1" {...deps} />)
     expect(await screen.findByText('Không tải được truyện')).toBeTruthy()
     expect(h.stats.openFailed).toHaveBeenCalledTimes(1)
-    expect(h.stats.openFailed).toHaveBeenCalledWith('b1', 'other')
+    expect(h.stats.openFailed).toHaveBeenCalledWith('b1', 'adapter', 'adapter:Error:engine down')
     expect(h.stats.opened).not.toHaveBeenCalled()
   })
 
@@ -157,6 +157,6 @@ describe('reader stats', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }))
     await waitFor(() => expect(h.stats.opened).toHaveBeenCalledTimes(1))
     expect(h.stats.openFailed).toHaveBeenCalledTimes(1)
-    expect(h.stats.openFailed).toHaveBeenCalledWith('b1', 'download')
+    expect(h.stats.openFailed).toHaveBeenCalledWith('b1', 'download', 'get:CacheError(network):network')
   })
 })

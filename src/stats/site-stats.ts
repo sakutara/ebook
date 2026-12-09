@@ -4,6 +4,7 @@
 import type { SiteQueue } from './site-queue'
 import {
   BOOK_SLUG,
+  guardFailDetail,
   guardTerm,
   userTouch,
   vnDay,
@@ -20,7 +21,7 @@ import {
 export interface SiteStats {
   pageView(screen: Screen): void
   opened(book: string): void
-  openFailed(book: string, reason: OpenReason): void
+  openFailed(book: string, reason: OpenReason, detail?: string): void
   download(kind: 'start' | 'ok' | 'fail', book: string, reason?: DlReason): void
   appError(): void
   touch(): void // user flags (also called inside pageView)
@@ -157,9 +158,13 @@ export function createSiteStats(
         if (BOOK_SLUG.test(book)) void send([item('open', book, '')])
       })
     },
-    openFailed(book, reason) {
+    openFailed(book, reason, detail) {
       guard(() => {
-        if (BOOK_SLUG.test(book)) void send([item('open.fail', book, reason)])
+        if (!BOOK_SLUG.test(book)) return
+        const items: SiteCount[] = [item('open.fail', book, reason)]
+        const cleanDetail = detail ? guardFailDetail(detail) : ''
+        if (cleanDetail) items.push(item('open.fail.detail', book, cleanDetail))
+        void send(items)
       })
     },
     download(kind, book, reason) {

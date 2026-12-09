@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { downloadReason, openReason } from '../../src/stats/site-model'
+import { downloadReason, formatOpenDetail, guardFailDetail, openReason } from '../../src/stats/site-model'
 
 // Errors are detected structurally (name / kind), so these fakes mirror the real classes.
 const named = (name: string, kind?: string, message = name): Error => {
@@ -49,9 +49,17 @@ describe('site-analytics.open.corrupt / site-analytics.open.offline', () => {
     expect(openReason('get', named('CacheError', 'not-found'))).toBe('not-found')
   })
 
-  it('site-analytics.dl.reasons: other CacheError in get stage maps to download', () => {
+  it('site-analytics.dl.reasons: CacheError network maps to download and quota maps to quota', () => {
     expect(openReason('get', named('CacheError', 'network'))).toBe('download')
-    expect(openReason('get', named('CacheError', 'quota'))).toBe('download')
+    expect(openReason('get', named('CacheError', 'quota'))).toBe('quota')
+  })
+
+  it('openReason distinguishes quota, idb, adapter, and restore stages', () => {
+    expect(openReason('get', named('QuotaExceededError'))).toBe('quota')
+    expect(openReason('db', named('DatabaseClosedError'))).toBe('idb')
+    expect(openReason('get', named('InvalidStateError', undefined, 'IDBDatabase closing'))).toBe('idb')
+    expect(openReason('adapter', new Error('engine down'))).toBe('adapter')
+    expect(openReason('restore', new Error('bad cfi'))).toBe('restore')
   })
 
   it('site-analytics.open.corrupt: non-CacheError in get stage maps to other', () => {
@@ -74,5 +82,30 @@ describe('site-analytics.dl.reasons: raw TypeError (fetch/CORS failure)', () => 
   it('is network when online and offline when not', () => {
     expect(downloadReason(new TypeError('Failed to fetch'), true)).toBe('network')
     expect(downloadReason(new TypeError('Failed to fetch'), false)).toBe('offline')
+  })
+})
+
+describe('formatOpenDetail & guardFailDetail', () => {
+  it('formats stage:ErrorName:message and strips URLs, emails, CFIs, and long hashes', () => {
+    expect(formatOpenDetail('parse', new TypeError('Cannot read properties of undefined'))).toBe(
+      'parse:TypeError:Cannot read properties of undefined',
+    )
+    expect(formatOpenDetail('get', named('CacheError', 'network', 'network'))).toBe(
+      'get:CacheError(network):network',
+    )
+    const dirty = new Error(
+      'Failed https://example.com/a/b?token=123 for user@example.com at epubcfi(/6/4!/4/2) 0123456789abcdef0123',
+    )
+    const out = formatOpenDetail('restore', dirty)
+    expect(out).not.toContain('https://')
+    expect(out).not.toContain('@')
+    expect(out).not.toContain('epubcfi(')
+    expect(out).not.toContain('0123456789abcdef')
+    expect(out.startsWith('restore:Error:')).toBe(true)
+  })
+
+  it('guardFailDetail caps length at 120 and returns empty for empty input', () => {
+    expect(guardFailDetail('   ')).toBe('')
+    expect(guardFailDetail('z'.repeat(200)).length).toBe(120)
   })
 })

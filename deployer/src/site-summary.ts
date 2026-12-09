@@ -58,7 +58,14 @@ export interface SiteTotals {
   dlRate: number | null
 }
 
-export type FailGroup = 'Mất mạng' | 'Máy chủ' | 'Huỷ' | 'Hết bộ nhớ' | 'Khác'
+export type FailGroup =
+  | 'Mất mạng'
+  | 'Máy chủ'
+  | 'File lỗi / Hỏng'
+  | 'Trình đọc / Bộ nhớ đệm'
+  | 'Huỷ'
+  | 'Hết bộ nhớ'
+  | 'Khác'
 
 /**
  * Pure summary of `GET /admin/site-stats` (design contract G).
@@ -114,6 +121,8 @@ export interface SiteSummary {
   failReasons: { group: FailGroup; dl: number; open: number }[]
   /** Top 10 books by dlFail + openFail desc, ties by slug asc. */
   topFailing: { book: string; title: string | null; dlFail: number; openFail: number }[]
+  /** Top 50 detailed open.fail.detail signatures (`stage:ErrorName:message`) over [from, to]. */
+  openFailDetails: { book: string; title: string | null; detail: string; n: number }[]
   /** Top 10 by open count desc, ties by slug asc. */
   topOpen: TopRow[]
   /** Top 10 by download-start count desc, ties by slug asc. */
@@ -178,13 +187,25 @@ const DL_GROUP: Record<string, FailGroup> = {
 
 const OPEN_GROUP: Record<string, FailGroup> = {
   offline: 'Mất mạng',
+  download: 'Mất mạng',
   'not-found': 'Máy chủ',
+  corrupt: 'File lỗi / Hỏng',
+  quota: 'Hết bộ nhớ',
+  idb: 'Trình đọc / Bộ nhớ đệm',
+  adapter: 'Trình đọc / Bộ nhớ đệm',
+  restore: 'Trình đọc / Bộ nhớ đệm',
   other: 'Khác',
-  download: 'Khác',
-  corrupt: 'Khác',
 }
 
-const GROUPS: FailGroup[] = ['Mất mạng', 'Máy chủ', 'Huỷ', 'Hết bộ nhớ', 'Khác']
+const GROUPS: FailGroup[] = [
+  'Mất mạng',
+  'Máy chủ',
+  'File lỗi / Hỏng',
+  'Trình đọc / Bộ nhớ đệm',
+  'Huỷ',
+  'Hết bộ nhớ',
+  'Khác',
+]
 
 function addDays(day: string, n: number): string {
   return new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10)
@@ -432,6 +453,12 @@ export function summarizeSite(body: SiteStatsBody, titles: Map<string, string>, 
     .sort((a, b) => b.n - a.n || (a.term < b.term ? -1 : a.term > b.term ? 1 : 0))
     .map(({ term, n }) => ({ term, n }))
 
+  const openFailDetails = [...(body.openFailDetails ?? [])]
+    .filter((r) => r.n > 0)
+    .sort((a, b) => b.n - a.n || (a.book < b.book ? -1 : a.book > b.book ? 1 : a.detail < b.detail ? -1 : a.detail > b.detail ? 1 : 0))
+    .slice(0, 50)
+    .map((r) => ({ book: r.book, title: titles.get(r.book) ?? null, detail: r.detail, n: r.n }))
+
   return {
     totals,
     prevTotals,
@@ -452,6 +479,7 @@ export function summarizeSite(body: SiteStatsBody, titles: Map<string, string>, 
     funnel: [totals.pv, totals.open, totals.dlStart, totals.dlOk],
     failReasons: GROUPS.map((group) => ({ group, ...groups.get(group)! })),
     topFailing,
+    openFailDetails,
     topOpen: topN(opens, titles),
     topDownload: topN(downloads, titles),
     books: combinedBooks(body, titles),

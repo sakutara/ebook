@@ -18,7 +18,17 @@ const DAY_MS = 86_400_000
 const VN_OFFSET_MS = 7 * 3_600_000
 
 const SCREENS = new Set(['library', 'book', 'read', 'request', 'settings', 'donate'])
-const OPEN_REASONS = new Set(['offline', 'download', 'not-found', 'corrupt', 'other'])
+const OPEN_REASONS = new Set([
+  'offline',
+  'download',
+  'not-found',
+  'corrupt',
+  'quota',
+  'idb',
+  'adapter',
+  'restore',
+  'other',
+])
 const DL_REASONS = new Set([
   'offline',
   'network',
@@ -38,6 +48,7 @@ type Shape =
   | { book: 'none'; dim: 'screen' }
   | { book: 'none'; dim: 'week' }
   | { book: 'slug'; dim: 'open-reason' }
+  | { book: 'slug'; dim: 'fail-detail' }
   | { book: 'slug'; dim: 'dl-reason' }
   | { book: 'none'; dim: 'hour' }
   | { book: 'none'; dim: 'mode' }
@@ -46,6 +57,9 @@ type Shape =
 
 /** Maximum `search.zero` items with a non-empty dim per request (decision 0014). */
 const MAX_TERMS = 5
+/** Maximum `open.fail.detail` items per request. */
+const MAX_FAIL_DETAILS = 10
+const FAIL_DETAIL_SAFE_RE = /^[a-z0-9_.:/() -]{1,120}$/i
 const MODES = new Set(['standalone', 'browser'])
 const HOUR_RE = /^(0\d|1\d|2[0-3])$/
 /** App version `x.y.z`, each part 1–3 digits. */
@@ -91,6 +105,7 @@ const SHAPES = new Map<string, Shape>([
   ['report', { book: 'none', dim: 'empty' }],
   ['open', { book: 'slug', dim: 'empty' }],
   ['open.fail', { book: 'slug', dim: 'open-reason' }],
+  ['open.fail.detail', { book: 'slug', dim: 'fail-detail' }],
   ['dl.start', { book: 'slug', dim: 'empty' }],
   ['dl.ok', { book: 'slug', dim: 'empty' }],
   ['dl.fail', { book: 'slug', dim: 'dl-reason' }],
@@ -137,6 +152,8 @@ export interface SiteStatsBody {
   terms: { term: string; n: number }[]
   /** Σ listen_stats sessions by book over [from, to]. */
   listens: { book: string; sessions: number }[]
+  /** Σ open.fail.detail by (book, detail) over [from, to], top 100 by n desc. */
+  openFailDetails?: { book: string; detail: string; n: number }[]
 }
 
 export interface SiteStore {
@@ -155,11 +172,15 @@ const UPSERT_SQL =
 const PRUNE_SQL = 'DELETE FROM site_stats WHERE day < ?1'
 const DAYS_SQL =
   "SELECT day, event, CASE WHEN event = 'search.zero' THEN '' ELSE dim END AS dim, SUM(n) AS n " +
-  "FROM site_stats WHERE day BETWEEN ?1 AND ?2 AND event <> 'pv.hour' " +
+  "FROM site_stats WHERE day BETWEEN ?1 AND ?2 AND event NOT IN ('pv.hour', 'open.fail.detail') " +
   "GROUP BY day, event, CASE WHEN event = 'search.zero' THEN '' ELSE dim END"
 const BOOKS_SQL =
   "SELECT book_id, event, dim, SUM(n) AS n FROM site_stats WHERE day BETWEEN ?1 AND ?2 AND book_id <> '' " +
-  'GROUP BY book_id, event, dim'
+  "AND event <> 'open.fail.detail' GROUP BY book_id, event, dim"
+const OPEN_FAIL_DETAILS_SQL =
+  "SELECT book_id AS book, dim AS detail, SUM(n) AS n FROM site_stats " +
+  "WHERE day BETWEEN ?1 AND ?2 AND event = 'open.fail.detail' AND book_id <> '' AND dim <> '' " +
+  'GROUP BY book_id, dim ORDER BY n DESC, book_id, dim LIMIT 100'
 const COHORTS_SQL =
   "SELECT day, dim, SUM(n) AS n FROM site_stats WHERE day BETWEEN ?1 AND ?2 AND event = 'user.week' " +
   'GROUP BY day, dim'
@@ -264,6 +285,14 @@ function dimValid(shape: Shape, dim: string, day: string): boolean {
       return SCREENS.has(dim)
     case 'open-reason':
       return OPEN_REASONS.has(dim)
+    case 'fail-detail':
+      return (
+        dim.length >= 1 &&
+        dim.length <= 120 &&
+        !dim.includes('@') &&
+        !dim.includes('://') &&
+        FAIL_DETAIL_SAFE_RE.test(dim)
+      )
     case 'dl-reason':
       return DL_REASONS.has(dim)
     case 'week':
@@ -318,11 +347,19 @@ export function parseTally(
   const rows: SiteRow[] = []
   let rejected = 0
   let terms = 0
+  let failDetails = 0
   for (const item of items) {
     // Every search.zero item with a non-empty dim counts toward the cap, valid or not.
     if (isRecord(item) && item.event === 'search.zero' && item.dim !== '') {
       terms += 1
       if (terms > MAX_TERMS) {
+        rejected += 1
+        continue
+      }
+    }
+    if (isRecord(item) && item.event === 'open.fail.detail') {
+      failDetails += 1
+      if (failDetails > MAX_FAIL_DETAILS) {
         rejected += 1
         continue
       }
@@ -364,8 +401,9 @@ export function siteStore(db: D1BatchLike): SiteStore {
         db.prepare(HOURS_SQL).bind(range.from, range.to),
         db.prepare(TERMS_SQL).bind(range.from, range.to),
         db.prepare(LISTENS_SQL).bind(range.from, range.to),
+        db.prepare(OPEN_FAIL_DETAILS_SQL).bind(range.from, range.to),
       ])) as { results: Record<string, unknown>[] }[]
-      const [days, books, cohorts, first, hours, terms, listens] = results.map((r) => r.results)
+      const [days, books, cohorts, first, hours, terms, listens, openFailDetails] = results.map((r) => r.results)
       return {
         from: range.from,
         to: range.to,
@@ -398,6 +436,11 @@ export function siteStore(db: D1BatchLike): SiteStore {
         listens: (listens ?? []).map((r) => ({
           book: r.book as string,
           sessions: Number(r.sessions),
+        })),
+        openFailDetails: (openFailDetails ?? []).map((r) => ({
+          book: r.book as string,
+          detail: r.detail as string,
+          n: Number(r.n),
         })),
       }
     },
