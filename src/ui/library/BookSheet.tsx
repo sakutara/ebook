@@ -176,7 +176,7 @@ export function BookSheet(p: BookSheetProps) {
             </h2>
             {book.author !== '' && <p class="truncate text-fluid-sm text-ink-muted">{book.author}</p>}
             {book.sourceLang && sourceLangLabel(book.sourceLang) !== '' && (
-              <p class="truncate text-xs text-ink-muted">{`Ngôn ngữ gốc: ${sourceLangLabel(book.sourceLang)}`}</p>
+              <p class="truncate text-xs text-ink-muted">{`Quốc gia: ${sourceLangLabel(book.sourceLang)}`}</p>
             )}
             <p class="mt-auto flex items-center gap-1.5 text-fluid-sm text-ink-muted">
               {cached && <Icon name="saved" class="size-4 text-accent" />}

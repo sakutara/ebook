@@ -1,20 +1,20 @@
-/** ISO 639-1 source language code → Vietnamese display label. */
+/** ISO 639-1 source language code → country / origin display label. */
 const SOURCE_LANG_LABELS: Record<string, string> = {
-  zh: 'Tiếng Trung',
-  en: 'Tiếng Anh',
-  ja: 'Tiếng Nhật',
-  ko: 'Tiếng Hàn',
-  fr: 'Tiếng Pháp',
-  es: 'Tiếng Tây Ban Nha',
-  sv: 'Tiếng Thụy Điển',
-  de: 'Tiếng Đức',
-  ru: 'Tiếng Nga',
-  it: 'Tiếng Ý',
-  pt: 'Tiếng Bồ Đào Nha',
-  th: 'Tiếng Thái',
-  he: 'Tiếng Do Thái',
-  cy: 'Tiếng Wales',
-  vi: 'Tiếng Việt',
+  zh: 'Trung Quốc',
+  en: 'Anh',
+  ja: 'Nhật Bản',
+  ko: 'Hàn Quốc',
+  fr: 'Pháp',
+  es: 'Tây Ban Nha',
+  sv: 'Thụy Điển',
+  de: 'Đức',
+  ru: 'Nga',
+  it: 'Ý',
+  pt: 'Bồ Đào Nha',
+  th: 'Thái Lan',
+  he: 'Israel',
+  cy: 'Wales',
+  vi: 'Việt Nam',
 }
 
 /** Normalises a source language code to lowercase ISO 639-1 (or '' if absent/invalid). */

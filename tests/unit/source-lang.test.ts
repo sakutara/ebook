@@ -29,19 +29,19 @@ describe('sourceLang domain & library filter', () => {
     expect(sourceLangKey(' EN ')).toBe('en')
     expect(sourceLangKey('')).toBe('')
     expect(sourceLangKey(undefined)).toBe('')
-    expect(sourceLangLabel('zh')).toBe('Tiếng Trung')
-    expect(sourceLangLabel('en')).toBe('Tiếng Anh')
-    expect(sourceLangLabel('ja')).toBe('Tiếng Nhật')
-    expect(sourceLangLabel('th')).toBe('Tiếng Thái')
-    expect(sourceLangLabel('sv')).toBe('Tiếng Thụy Điển')
+    expect(sourceLangLabel('zh')).toBe('Trung Quốc')
+    expect(sourceLangLabel('en')).toBe('Anh')
+    expect(sourceLangLabel('ja')).toBe('Nhật Bản')
+    expect(sourceLangLabel('th')).toBe('Thái Lan')
+    expect(sourceLangLabel('sv')).toBe('Thụy Điển')
     expect(sourceLangLabel('xx')).toBe('XX')
   })
 
   it('sourceLangOptions counts and sorts by frequency desc, skipping missing values', () => {
     const books = [book('a', 'zh'), book('b', 'zh'), book('c', 'en'), book('d')]
     expect(sourceLangOptions(books, new Set())).toEqual([
-      { value: 'zh', label: 'Tiếng Trung', count: 2 },
-      { value: 'en', label: 'Tiếng Anh', count: 1 },
+      { value: 'zh', label: 'Trung Quốc', count: 2 },
+      { value: 'en', label: 'Anh', count: 1 },
     ])
   })
 

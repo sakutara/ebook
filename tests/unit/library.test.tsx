@@ -654,8 +654,9 @@ describe('library.filter.a11y', () => {
 
     expect(screen.getByRole('button', { name: 'Thể loại' })).toHaveAttribute('aria-expanded', 'false')
     expect(screen.getByRole('button', { name: 'Tác giả' })).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.getByRole('button', { name: 'Ngôn ngữ gốc' })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('button', { name: 'Quốc Gia' })).toHaveAttribute('aria-expanded', 'false')
     expect(screen.getByRole('searchbox', { name: 'Lọc thể loại' })).toBeTruthy()
+    expect(screen.getByRole('searchbox', { name: 'Lọc quốc gia' })).toBeTruthy()
     expect(screen.getByRole('searchbox', { name: 'Lọc tác giả' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Thể loại' }))
     const group = screen.getByRole('radiogroup', { name: 'Thể loại' })

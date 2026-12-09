@@ -58,15 +58,20 @@ export function FilterPanel(p: FilterPanelProps) {
   const [authorQuery, setAuthorQuery] = useState('')
   // Authors matching the quick filter; the chosen author always stays listed.
   const shownAuthors = p.authors.filter((o) => o.value === p.authorValue || matchesQuery(o.value, authorQuery))
+  const [langQuery, setLangQuery] = useState('')
+  const sourceLangs = p.sourceLangs ?? []
+  const sourceLangValue = p.sourceLangValue ?? ''
+  const shownLangs = sourceLangs.filter(
+    (o) => o.value === sourceLangValue || matchesQuery(`${o.label} ${o.value}`, langQuery),
+  )
   const [genreQuery, setGenreQuery] = useState('')
   // Options whose name matches the quick filter; the chosen genre always stays listed.
   const shownGenres = p.genres.filter((o) => o.value === p.genreValue || matchesQuery(o.value, genreQuery))
   const selectedAuthor = p.authors.find((o) => o.value === p.authorValue)
   const selectedGenre = p.genres.find((o) => o.value === p.genreValue)
-  const sourceLangs = p.sourceLangs ?? []
-  const sourceLangValue = p.sourceLangValue ?? ''
   const selectedLang = sourceLangs.find((o) => o.value === sourceLangValue)
   const authorsExpanded = authorOpen || authorQuery.trim() !== ''
+  const langsExpanded = langOpen || langQuery.trim() !== ''
   const genresExpanded = genreOpen || genreQuery.trim() !== ''
 
   useBackClose(p.open, p.onClose)
@@ -210,30 +215,39 @@ export function FilterPanel(p: FilterPanelProps) {
           <section class="flex flex-col gap-1">
             <button
               type="button"
-              aria-expanded={langOpen}
+              aria-expanded={langsExpanded}
               aria-controls="filter-source-langs"
               onClick={() => setLangOpen((v) => !v)}
               class="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 text-start hover:bg-surface-2"
             >
-              <span class="eyebrow">Ngôn ngữ gốc</span>
+              <span class="eyebrow">Quốc Gia</span>
               <span class="flex min-w-0 items-center gap-2">
                 {selectedLang && (
                   <span class="truncate text-fluid-sm font-semibold text-accent">{selectedLang.label}</span>
                 )}
                 <span
                   aria-hidden="true"
-                  class={`text-ink-muted transition-transform duration-150 motion-reduce:transition-none ${langOpen ? 'rotate-180' : ''}`}
+                  class={`text-ink-muted transition-transform duration-150 motion-reduce:transition-none ${langsExpanded ? 'rotate-180' : ''}`}
                 >
                   ▾
                 </span>
               </span>
             </button>
-            {langOpen && (
+            <input
+              type="search"
+              aria-label="Lọc quốc gia"
+              placeholder="Gõ để lọc quốc gia"
+              autocomplete="off"
+              value={langQuery}
+              onInput={(e) => setLangQuery((e.currentTarget as HTMLInputElement).value)}
+              class="mx-1 min-h-10 rounded-full border border-line bg-surface px-4 text-fluid-sm outline-none focus:border-accent"
+            />
+            {langsExpanded && (
               <div
                 id="filter-source-langs"
                 role="radiogroup"
-                aria-label="Ngôn ngữ gốc"
-                class="mt-1 flex flex-col gap-0.5"
+                aria-label="Quốc Gia"
+                class="mt-2 flex max-h-64 flex-col gap-0.5 overflow-y-auto overscroll-contain"
               >
                 <button
                   type="button"
@@ -244,9 +258,9 @@ export function FilterPanel(p: FilterPanelProps) {
                   }}
                   class={ROW}
                 >
-                  <span>Mọi ngôn ngữ</span>
+                  <span>Mọi quốc gia</span>
                 </button>
-                {sourceLangs.map((o) => {
+                {shownLangs.map((o) => {
                   const on = sourceLangValue === o.value
                   return (
                     <button
