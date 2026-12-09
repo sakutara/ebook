@@ -202,6 +202,7 @@ test('library.filter.genre: a genre chip filters the grid and shows its count; t
   await expect(card(page)).toBeVisible()
   await openFilters(page)
 
+  await page.getByRole('button', { name: 'Thể loại' }).click()
   const chip = page.getByRole('radio', { name: /^Tiên hiệp \d+$/ })
   const chipCount = Number((await chip.textContent())?.match(/(\d+)$/)?.[1])
   expect(chipCount).toBeGreaterThan(0)

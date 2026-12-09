@@ -558,6 +558,7 @@ describe('library.filter.genre', () => {
     render(<LibraryPage services={makeServices({ config: true, source: true }) as any} />)
     await screen.findByRole('article', { name: 'Truyện 1' })
 
+    fireEvent.click(screen.getByRole('button', { name: 'Thể loại' }))
     const group = screen.getByRole('radiogroup', { name: 'Thể loại' })
     fireEvent.click(within(group).getByRole('radio', { name: 'Tiên hiệp 3' }))
     await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(3))
@@ -603,6 +604,7 @@ describe('library.filter.clear', () => {
     await screen.findByRole('article', { name: 'Đế Bá' })
     expect(screen.queryByRole('button', { name: 'Xoá bộ lọc' })).toBeNull()
 
+    fireEvent.click(screen.getByRole('button', { name: 'Thể loại' }))
     fireEvent.click(screen.getByRole('radio', { name: 'Tiên hiệp 1' }))
     fireEvent.click(screen.getByRole('button', { name: 'Tác giả' }))
     fireEvent.click(screen.getByRole('radio', { name: 'Nhĩ Căn 1' }))
@@ -650,12 +652,17 @@ describe('library.filter.a11y', () => {
     render(<LibraryPage services={makeServices({ config: true, source: true }) as any} />)
     await screen.findByRole('article', { name: 'Truyện 1' })
 
+    expect(screen.getByRole('button', { name: 'Thể loại' })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('button', { name: 'Tác giả' })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('button', { name: 'Ngôn ngữ gốc' })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('searchbox', { name: 'Lọc thể loại' })).toBeTruthy()
+    expect(screen.getByRole('searchbox', { name: 'Lọc tác giả' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Thể loại' }))
     const group = screen.getByRole('radiogroup', { name: 'Thể loại' })
     expect(within(group).getAllByRole('radio').map((r) => r.textContent)).toEqual([
       'Tất cả thể loại',
       'Tiên hiệp 1',
     ])
-    expect(screen.getByRole('button', { name: 'Tác giả' })).toHaveAttribute('aria-expanded', 'false')
   })
 })
 
@@ -705,6 +712,7 @@ describe('library.filter.offline', () => {
     render(<LibraryPage services={makeServices({ config: true, source: true }) as any} />)
     await screen.findByRole('article', { name: 'Truyện 1' })
 
+    fireEvent.click(screen.getByRole('button', { name: 'Thể loại' }))
     fireEvent.click(screen.getByRole('radio', { name: 'Huyền huyễn 1' }))
     await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(1))
     fireEvent.click(screen.getByRole('radio', { name: 'Tất cả thể loại' }))
@@ -736,6 +744,7 @@ describe('library.layout (classes only)', () => {
 
     const aside = screen.getByRole('complementary', { name: 'Bộ lọc truyện' })
     expect(aside).toHaveClass('max-xl:fixed', 'max-xl:end-0', 'xl:sticky', 'max-xl:invisible')
+    fireEvent.click(screen.getByRole('button', { name: 'Thể loại' }))
     const group = screen.getByRole('radiogroup', { name: 'Thể loại' })
     expect(aside.contains(group)).toBe(true)
     expect(group).toHaveClass('flex-col')
@@ -793,6 +802,7 @@ describe('library.layout (classes only)', () => {
     render(<LibraryPage services={makeServices({ config: true, source: true }) as any} />)
     await screen.findByRole('article', { name: 'Truyện 1' })
 
+    fireEvent.click(screen.getByRole('button', { name: 'Thể loại' }))
     const chip = screen.getByRole('radio', { name: 'Tiên hiệp 2' })
     const badge = Array.from(chip.querySelectorAll('span')).find((el) => el.textContent === '2')
     expect(badge).toBeDefined()
@@ -1051,6 +1061,7 @@ describe('library.paging', () => {
       ...many('t', 60, 60 * DAY, { genres: ['Tiên hiệp'], author: 'Nhĩ Căn', normAuthor: 'nhi can' }),
     ])
     // Every "t" book sits beyond the first page, yet the chip counts all of them.
+    fireEvent.click(screen.getByRole('button', { name: 'Thể loại' }))
     expect(screen.getByRole('radio', { name: 'Tiên hiệp 60' })).toBeInTheDocument()
     loadMore()
     fireEvent.click(screen.getByRole('radio', { name: 'Tiên hiệp 60' }))
