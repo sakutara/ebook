@@ -134,7 +134,7 @@ export function DonateDialog(p: DonateDialogProps) {
               role="img"
               aria-label="Mã QR chuyển khoản"
               data-payload={payload}
-              class="w-[min(70vw,18rem)] rounded-xl bg-white p-3 text-black [&>svg]:size-full"
+              class="w-[min(52vw,13rem)] rounded-xl bg-white p-2.5 text-black [&>svg]:size-full"
               dangerouslySetInnerHTML={{ __html: qrSvg(payload) }}
             />
             <p class="mt-2 text-fluid-lg font-semibold">{formatVnd(amount)} ₫</p>
