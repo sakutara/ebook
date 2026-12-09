@@ -1,6 +1,7 @@
 name = "tu-truyen"
 main = "src/index.ts"
 compatibility_date = "2026-11-01"
+routes = [{ pattern = "r2.fiddle.vn", custom_domain = true }]
 
 [[r2_buckets]]
 binding = "BOOKS"
