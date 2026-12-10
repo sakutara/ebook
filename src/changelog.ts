@@ -14,6 +14,10 @@ export interface ReleaseNote {
 
 export const CHANGELOG: ReleaseNote[] = [
   {
+    version: '1.2.0',
+    items: ['Yêu cầu truyện: có thể để lại email (không bắt buộc) để được thông báo khi hoàn tất.'],
+  },
+  {
     version: '1.1.0',
     items: [
       'Chuẩn hoá 23 thể loại truyện và thêm bộ lọc theo Quốc Gia.',

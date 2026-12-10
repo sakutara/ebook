@@ -15,6 +15,7 @@ generated: { by: claude-opus-5-5, at: 2026-11-23T08:00:00Z }
 | author (optional, ≤ 100 chars) | `vong ngữ` → `Vong Ngữ` |
 | originalTitle (optional, ≤ 200 chars) | `凡人修仙传` → `凡人修仙传` (title-case leaves CJK as is) |
 | language (optional, dropdown) | one of `REQUEST_LANGUAGE_OPTIONS` (`src/domain/request-languages.ts`): Trung, Anh, Nhật, Hàn, Pháp, Đức, Nga, Tây Ban Nha, Thái, or "Ngôn ngữ khác". Stored as picked, no title-case. Vietnamese is not offered |
+| email (optional, ≤ 254 chars) | `ban@example.com`. Must look like an address, else "Email không hợp lệ". Used to tell the reader the request is done. Sent to `VITE_REQUEST_ENTRY_EMAIL` (field hidden when unset); not kept on the request row, only in the outbox until sent |
 | key | `pham nhan tu tien truyen` (title only) |
 
 `originalTitle` and `language` are stored and sent to the Form but do not affect `key` or

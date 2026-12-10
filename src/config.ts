@@ -61,6 +61,7 @@ export interface RequestFormConfig {
   entryKey?: string
   entryOriginalTitle?: string
   entryLanguage?: string
+  entryEmail?: string
 }
 
 /** Accepts an entry id written as '123' or 'entry.123'; returns the bare id. */
@@ -82,6 +83,7 @@ export function getRequestFormConfig(
   const entryKey = entryId(env.VITE_REQUEST_ENTRY_KEY)
   const entryOriginalTitle = entryId(env.VITE_REQUEST_ENTRY_ORIGINAL_TITLE)
   const entryLanguage = entryId(env.VITE_REQUEST_ENTRY_LANGUAGE)
+  const entryEmail = entryId(env.VITE_REQUEST_ENTRY_EMAIL)
   return {
     formId,
     entryTitle,
@@ -89,6 +91,7 @@ export function getRequestFormConfig(
     entryKey: entryKey === '' ? undefined : entryKey,
     entryOriginalTitle: entryOriginalTitle === '' ? undefined : entryOriginalTitle,
     entryLanguage: entryLanguage === '' ? undefined : entryLanguage,
+    entryEmail: entryEmail === '' ? undefined : entryEmail,
   }
 }
 

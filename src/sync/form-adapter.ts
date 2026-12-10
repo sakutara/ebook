@@ -9,6 +9,7 @@ interface StoryRequestPayload {
   author: string
   originalTitle?: string
   language?: string
+  email?: string
   key: string
 }
 
@@ -56,6 +57,7 @@ export function createFormAdapter(
           fields[`entry.${cfg.entryOriginalTitle}`] = payload.originalTitle
         }
         if (cfg.entryLanguage && payload.language) fields[`entry.${cfg.entryLanguage}`] = payload.language
+        if (cfg.entryEmail && payload.email) fields[`entry.${cfg.entryEmail}`] = payload.email
         try {
           await postForm(fetchFn, cfg.formId, fields)
         } catch (err) {

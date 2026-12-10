@@ -10,6 +10,7 @@ interface ImportMetaEnv {
   readonly VITE_REQUEST_ENTRY_TITLE?: string
   readonly VITE_REQUEST_ENTRY_AUTHOR?: string
   readonly VITE_REQUEST_ENTRY_KEY?: string
+  readonly VITE_REQUEST_ENTRY_EMAIL?: string
 }
 
 declare const __APP_VERSION__: string

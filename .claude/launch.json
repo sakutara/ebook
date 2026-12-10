@@ -11,6 +11,7 @@
         "VITE_REQUEST_FORM_ID=demo-form",
         "VITE_REQUEST_ENTRY_TITLE=111",
         "VITE_REQUEST_ENTRY_AUTHOR=222",
+        "VITE_REQUEST_ENTRY_EMAIL=444",
         "npx",
         "vite",
         "--port",

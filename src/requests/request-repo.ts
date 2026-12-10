@@ -9,6 +9,7 @@ export const REQUEST_THROTTLE_MS = 10_000
 export type SubmitResult =
   | { kind: 'saved'; request: StoryRequest }
   | { kind: 'empty' }
+  | { kind: 'bad-email' }
   | { kind: 'duplicate'; existing: StoryRequest }
   | { kind: 'in-library'; bookTitle: string }
   | { kind: 'too-soon'; waitSeconds: number }
@@ -18,6 +19,8 @@ export interface RequestInput {
   author: string
   originalTitle?: string
   language?: string
+  /** Optional, for the "your story is ready" notice. Only sent to the Form, not kept on the row. */
+  email?: string
 }
 
 export type CheckResult =
@@ -37,6 +40,9 @@ async function throttleWaitSeconds(db: AppDB, at: number): Promise<number | null
   return Math.max(1, Math.ceil((REQUEST_THROTTLE_MS - elapsed) / 1000))
 }
 
+/** Loose shape check: something@domain.tld, no spaces. */
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
 /**
  * Read-only validation: normalise, then refuse empty, too-soon, in-library and already-requested
  * titles, in that order. Writes nothing. submitRequest uses it before its transaction.
@@ -48,6 +54,9 @@ export async function checkRequest(
 ): Promise<CheckResult> {
   const title = normalizeRequestText(input.title)
   if (normalize(title) === '') return { kind: 'empty' }
+
+  const email = (input.email ?? '').trim()
+  if (email !== '' && !EMAIL_PATTERN.test(email)) return { kind: 'bad-email' }
 
   const waitSeconds = await throttleWaitSeconds(db, at)
   if (waitSeconds !== null) return { kind: 'too-soon', waitSeconds }
@@ -77,6 +86,7 @@ export async function submitRequest(
   const originalTitle = normalizeRequestText(input.originalTitle ?? '')
   // Picked from a fixed list (REQUEST_LANGUAGE_OPTIONS), so stored as-is, not title-cased.
   const language = (input.language ?? '').trim()
+  const email = (input.email ?? '').trim()
   const key = requestKey(title)
   return db.transaction('rw', db.storyRequests, db.outbox, async (): Promise<SubmitResult> => {
     // Re-check inside the transaction so two concurrent submits cannot both save.
@@ -101,7 +111,7 @@ export async function submitRequest(
       type: 'storyRequest.submit',
       entity: 'storyRequests',
       entityId: request.id,
-      payload: { title, author, originalTitle, language, key },
+      payload: { title, author, originalTitle, language, key, ...(email && { email }) },
     })
     return { kind: 'saved', request }
   })

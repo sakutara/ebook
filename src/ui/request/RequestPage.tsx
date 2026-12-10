@@ -44,6 +44,7 @@ export function RequestPage({ db, formConfig, flush }: RequestPageProps) {
   const [author, setAuthor] = useState('')
   const [originalTitle, setOriginalTitle] = useState('')
   const [language, setLanguage] = useState('')
+  const [email, setEmail] = useState('')
   // Honeypot: hidden from sight and assistive tech. Real users leave it empty.
   const [website, setWebsite] = useState('')
   const [confirmedNoAccent, setConfirmedNoAccent] = useState(false)
@@ -85,16 +86,21 @@ export function RequestPage({ db, formConfig, flush }: RequestPageProps) {
       setAuthor('')
       setOriginalTitle('')
       setLanguage('')
+      setEmail('')
       setWebsite('')
       setConfirmedNoAccent(false)
       setMessage(null)
       showToast('Đã gửi yêu cầu')
       return
     }
-    const input = { title, author, originalTitle, language }
+    const input = { title, author, originalTitle, language, email }
     const checked = await checkRequest(db, input)
     if (checked.kind === 'empty') {
       setMessage({ text: 'Nhập tên truyện' })
+      return
+    }
+    if (checked.kind === 'bad-email') {
+      setMessage({ text: 'Email không hợp lệ' })
       return
     }
     if (checked.kind === 'too-soon') {
@@ -128,6 +134,7 @@ export function RequestPage({ db, formConfig, flush }: RequestPageProps) {
     setAuthor('')
     setOriginalTitle('')
     setLanguage('')
+    setEmail('')
     setConfirmedNoAccent(false)
     setMessage(null)
     if (navigator.onLine) {
@@ -258,6 +265,30 @@ export function RequestPage({ db, formConfig, flush }: RequestPageProps) {
             ))}
           </select>
         </div>
+
+        {formConfig?.entryEmail !== undefined && (
+          <div class="flex flex-col gap-1">
+            <label for="request-email" class="text-fluid-sm font-semibold">
+              Email (tùy chọn)
+            </label>
+            <input
+              id="request-email"
+              type="email"
+              autoComplete="email"
+              maxLength={254}
+              aria-describedby="request-email-hint"
+              value={email}
+              class={INPUT}
+              onInput={(e) => {
+                setEmail(e.currentTarget.value)
+                setMessage(null)
+              }}
+            />
+            <p id="request-email-hint" class="text-fluid-sm text-ink/70">
+              Để lại email nếu bạn muốn được thông báo khi yêu cầu hoàn tất.
+            </p>
+          </div>
+        )}
 
         {hasPreview && (
           <p aria-live="polite" class="text-fluid-sm text-ink/70">
