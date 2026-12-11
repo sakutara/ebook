@@ -84,6 +84,18 @@ export async function tapTextArea(page: Page, fx: number): Promise<void> {
   await page.mouse.click(box.x + box.width * fx, box.y + box.height / 2)
 }
 
+/** Touch tap (touchstart + touchend) in the text area; needs a touch-capable context (mobile project). */
+export async function touchTapTextArea(page: Page, fx: number): Promise<void> {
+  const box = await page.locator('foliate-view').boundingBox()
+  if (!box) throw new Error('foliate-view has no bounding box')
+  await page.touchscreen.tap(box.x + box.width * fx, box.y + box.height / 2)
+}
+
+/** Page index inside the current section, as the paginator reports it. */
+export async function pageNo(page: Page): Promise<number> {
+  return page.evaluate(() => (document.querySelector('foliate-view') as unknown as { renderer: { page: number } }).renderer.page)
+}
+
 export function backButton(page: Page) {
   return page.getByRole('button', { name: 'Về thư viện' })
 }
@@ -175,6 +187,14 @@ export async function goToTocEntry(page: Page, label: string): Promise<void> {
 export async function pressNext(page: Page): Promise<void> {
   const before = await markerKey(page)
   await page.keyboard.press('ArrowRight')
+  await expect.poll(() => markerKey(page)).not.toBe(before)
+  await page.waitForTimeout(150)
+}
+
+/** One ArrowLeft page turn; same lock handling as pressNext. */
+export async function pressPrev(page: Page): Promise<void> {
+  const before = await markerKey(page)
+  await page.keyboard.press('ArrowLeft')
   await expect.poll(() => markerKey(page)).not.toBe(before)
   await page.waitForTimeout(150)
 }
