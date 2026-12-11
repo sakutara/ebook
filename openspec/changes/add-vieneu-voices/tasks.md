@@ -111,7 +111,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
   - UI: —
   - Done when: pure WSOLA over `Float32Array`; output length is about input length divided by rate for rates 0.7 to 1.5; rate 1 is the identity (same samples); no NaN; 48 kHz and 22.05 kHz inputs.
 
-- [ ] vn1-10a Audio out: clip progress (Q; carved out of vn1-10 so the page-follow patch stands alone)
+- [x] vn1-10a Audio out: clip progress (Q; carved out of vn1-10 so the page-follow patch stands alone)
   - Scenarios: audiobook.follow.paused (clipProgress part), audiobook.follow.split (clock part)
   - Files: `src/tts/audio-out.ts`, `tests/unit/audio-out-progress.test.ts`
   - Test: `npx vitest run tests/unit/audio-out-progress.test.ts tests/unit/tts-player.test.ts`
@@ -129,7 +129,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
   - Done when: `clipProgress()` (from vn1-10a) is `null` for piece-streamed clips; `playVoicePieces` schedules pieces back to back with a 0.3 s lead; the existing playback path applies the stretch when `rate != 1` for the buffer engine named by a flag argument (no engine change here); existing player tests still pass.
   - Model: sonnet (fake `AudioContext` timing).
 
-- [ ] vn1-11 Reader: only real moves count as the reader's page turn (Q fix 1)
+- [x] vn1-11 Reader: only real moves count as the reader's page turn (Q fix 1)
   - Scenarios: audiobook.follow.tap (unit part), audiobook.follow.page (unit part)
   - Files: `src/reader/relocate-move.ts`, `src/reader/foliate-adapter.ts`, `tests/unit/relocate-move.test.ts`, `tests/unit/foliate-adapter-byuser.test.ts`
   - Test: `npx vitest run tests/unit/relocate-move.test.ts tests/unit/foliate-adapter-byuser.test.ts`
@@ -228,7 +228,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
 
 ### Page follows the voice (reader)
 
-- [ ] vn1-22 useListen: auto-resume and mid-sentence turn (Q fix 2)
+- [x] vn1-22 useListen: auto-resume and mid-sentence turn (Q fix 2)
   - Scenarios: audiobook.follow.page, audiobook.follow.split, audiobook.follow.paused, audiobook.follow.tap (unit part)
   - Files: `src/ui/reader/useListen.ts`, `tests/unit/use-listen-follow.test.tsx`
   - Test: `npx vitest run tests/unit/use-listen-follow.test.tsx tests/unit/use-listen-stats.test.tsx`
@@ -309,7 +309,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
   - UI: W1, W2, M2a, M2b, M4 (reduced-motion variants through `page.emulateMedia({ reducedMotion: 'reduce' })`)
   - Done when: upgrade during playback shows the toast and `window.__ttsPlayed` has no skipped index and the page keeps following; a forced crash shows the fallback toast; deleting the pack continues on TinyVoca from the current sentence; a narrator change in W2 is heard from the next sentence (the fake records the voice ids); reduced-motion outcomes asserted for M2a, M2b and M4.
 
-- [ ] vn1-31 e2e: page follows the voice
+- [x] vn1-31 e2e: page follows the voice
   - Scenarios: audiobook.follow.turn, audiobook.follow.tap, audiobook.follow.page
   - Files: `tests/e2e/listen.spec.ts`, `tests/e2e/reader-helpers.ts`, `scripts/make-fixtures.mjs` (only if chapter 2 has fewer than 3 pages at 375 px)
   - Test: `npx playwright test tests/e2e/listen.spec.ts`; afterwards `git checkout -- docs`
@@ -328,7 +328,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
 
 ### Release
 
-- [ ] vn1-pf Release page-follow patch 1.2.1 (early patch release, before the Turbo work)
+- [x] vn1-pf Release page-follow patch 1.2.1 (early patch release, before the Turbo work)
   - Scenarios: —
   - Files: `package.json`, `src/changelog.ts`
   - Test: `npx vitest run tests/unit` (changelog and version tests)
