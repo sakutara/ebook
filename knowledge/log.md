@@ -108,3 +108,12 @@
 - Owner verified [0014](/decisions/0014-zero-result-search-terms.md) at the EA gate ("Duyệt"); now stable and implemented; [0013](/decisions/0013-anonymous-site-analytics-d1.md) amendment note updated.
 - design/ui aligned with what shipped: deployer series per-day dlOk/dlFail/openFail/appError/dau (5.4), `BooksTable` 20 rows + "Xem thêm" (6.7), ties by slug, every-hour labels, CSV buttons below tables, query matches count published books only.
 - Debt recorded in [As-is architecture](/product/architecture.md). Owner-pending: deploy Worker (P1 migration 0003 first if not yet) → app.
+
+## 2026-12-11 — discovery refresh (main@050bb7f, v1.2.0)
+- [As-is architecture](/product/architecture.md) refreshed for 13 commits after 75b367f: R2 Worker on custom domain `r2.fiddle.vn` (`.env.production`), policy route, Facebook notice, open-failure stages/details, `sourceLang` filter, optional request email, pre-commit patch auto-bump (`scripts/bump-version.mjs`).
+- New sections: TTS internals (engine touchpoints), service worker config, full list of cross-origin requests (no COOP/COEP possible on GitHub Pages).
+- [R2 source](/domain/r2-source.md) base URL updated. Unit 1642 / 140 files green; tsc, worker typecheck, OKF clean. Next decision id 0015.
+
+## 2026-12-11 — add-vieneu-voices feasibility + EA
+- Feasibility (`openspec/changes/add-vieneu-voices/feasibility.md`): Turbo port measured on M4 (RTF 0.11 not isolated, 0.18 plain SIMD, 0.55–0.88 on E-cores); no COOP/COEP (Google Form no-cors would duplicate under require-corp); 25 presets without age; preset samples for the owner in `.orchestra/runs/add-vieneu-voices/voice-samples/`.
+- EA: `design.md`, `ui.md`; draft decision [0015](/decisions/0015-vieneu-turbo-on-device.md) amends 0010 and 0012 (notes added there). Next decision id 0016.

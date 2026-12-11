@@ -23,6 +23,7 @@ okf_version: "0.2"
 * [0012 Anonymous listen stats in D1](decisions/0012-anonymous-listen-stats-d1.md) - Per-day listen-session aggregates in the same D1, admin-only; extends 0009
 * [0013 Anonymous site analytics in D1](decisions/0013-anonymous-site-analytics-d1.md) - Per-Vietnam-day counts + id-less user flags via POST /tally, 1-year retention, Cloudflare Web Analytics; extends 0012
 * [0014 Zero-result search terms](decisions/0014-zero-result-search-terms.md) - Guarded zero-result words + hour/mode/version dims in site_stats; amends 0013
+* [0015 VieNeu Turbo on device](decisions/0015-vieneu-turbo-on-device.md) - Turbo engine (vendored port, model on R2 tts/), TinyVoca fallback, no COOP/COEP, voice catalog + rollout; amends 0010, 0012 (draft)
 
 # Domain
 

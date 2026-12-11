@@ -80,3 +80,22 @@ A new migration later: add `worker/migrations/NNNN_<name>.sql`, then repeat step
 - `curl -s -X POST -H 'content-type: text/plain' -d '[]' $VITE_R2_BASE_URL/tally` → 400 (503 = D1 binding missing; 404 = old Worker).
 
 Never commit the token. Rotating it = step 4 of the one-time setup again.
+
+# High-quality voice pack (add-vieneu-voices, owner, before the P1 app release)
+
+Order: model files → Worker deploy (`tts/` route + `vieneu` listen engine) → app release
+(built-in catalog `rollout: beta`) → device test (AC17) → catalog `rollout: on`. Decision
+[0015](/decisions/0015-vieneu-turbo-on-device.md).
+
+1. `node scripts/tts-pack.mjs <download dir>` fetches the 8 pinned files (~272 MB), checks
+   their sizes and sha256, and prints one `wrangler r2 object put tu-truyen/tts/vieneu-v1/<file>
+   --file <path> --remote` line per file. Run those lines by hand. Agents never run them.
+2. Redeploy the Worker (above). Check: `curl -sI -H 'Range: bytes=0-99'
+   $VITE_R2_BASE_URL/tts/vieneu-v1/vieneu_prefill.onnx` → `206`, `content-range: bytes
+   0-99/1090823`, `access-control-allow-origin: *`.
+3. Release the app. On each reference phone, open `https://ebook.fiddle.vn/?hq-beta=1`. Download
+   the voice, then run the device test (`openspec/changes/add-vieneu-voices/design.md`, "Version
+   and release").
+4. If the test passes, publish the catalog with "Phát hành cho mọi người" (deployer "Giọng đọc"
+   tab). Before P2 exists, put a catalog file with `wrangler r2 object put
+   tu-truyen/tts/voice-catalog.json`.

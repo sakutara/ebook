@@ -60,3 +60,7 @@ Options weighed:
   `/listens` is the no-code mitigation if it happens.
 - Rows are never deleted by the app or the deployer; cleanup is out of scope.
 - Showing any listen number publicly, or storing anything per user/device, needs a new decision.
+
+# Amendment
+
+- 2026-12-11: [0015](/decisions/0015-vieneu-turbo-on-device.md) (draft) adds engine value `vieneu`; no schema change; Worker deploys before the app.

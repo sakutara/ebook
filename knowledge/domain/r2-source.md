@@ -67,7 +67,7 @@ appends `-2`, `-3`, …; re-uploading the *same* title overwrites (an update).
 
 # Worker HTTP API
 
-Base = `VITE_R2_BASE_URL`, e.g. `https://tu-truyen.<account>.workers.dev`.
+Base = `VITE_R2_BASE_URL`; production `https://r2.fiddle.vn` (Worker custom domain, `worker/wrangler.toml` `routes`; committed in `.env.production` since v1.1.1).
 
 | method + path | who | behaviour |
 |---|---|---|

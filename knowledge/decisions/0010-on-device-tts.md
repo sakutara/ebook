@@ -42,3 +42,7 @@ Candidates (sizes from Hugging Face; speed measured in Chrome on an Apple M4, 20
   the repo, and another model is one new engine.
 - Repo and deploy grow by about 28 MB.
 - Playback with a locked screen on iOS is unverified.
+
+# Amendment
+
+- 2026-12-11: [0015](/decisions/0015-vieneu-turbo-on-device.md) (draft) adds VieNeu v3 Turbo as the high-quality engine served from R2; TinyVoca stays as fallback.
