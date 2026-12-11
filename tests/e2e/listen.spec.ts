@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { mockR2 } from './r2-mock'
-import { BOOK_ID, TITLE, chapterOf, goToTocEntry, openFromLibrary, overlaySettled, pressNext, showChrome, waitForReady } from './reader-helpers'
+import { BOOK_ID, TITLE, chapterOf, goToTocEntry, openFromLibrary, overlaySettled, pageNo, pressNext, pressNextSoon, pressPrev, showChrome, touchTapTextArea, waitForReady } from './reader-helpers'
 
 const FILES = [{ id: BOOK_ID, title: TITLE, fixture: 'book-v1.epub' }]
 
@@ -95,12 +95,53 @@ test.describe('listen', () => {
     await page.getByRole('button', { name: 'Về chỗ đang đọc' }).click()
     await expect.poll(() => chapterOf(page)).toBe(3)
     await pressNext(page)
+    await expect(page.getByRole('button', { name: 'Về chỗ đang đọc' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Đọc từ trang này' })).toBeVisible()
+    // Turning back to the page being read: following resumes and both buttons go away.
+    await pressPrev(page)
+    await expect(page.getByRole('button', { name: 'Về chỗ đang đọc' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Đọc từ trang này' })).toHaveCount(0)
+    await pressNextSoon(page)
     await page.getByRole('button', { name: 'Đọc từ trang này' }).click()
     await expect(page.getByRole('button', { name: 'Về chỗ đang đọc' })).toHaveCount(0)
     await showChrome(page)
     await bar.getByRole('button', { name: 'Tắt nghe' }).click()
     await expect(bar).toHaveCount(0)
     expect(await spoken(page)).toBe('')
+  })
+
+  test('audiobook.follow.turn: the page number increases as the voice moves on, with no input', async ({ page, context }) => {
+    test.setTimeout(180000)
+    await mockR2(context, { books: FILES })
+    await openFromLibrary(page)
+    await download(page)
+    await goToTocEntry(page, 'Chương 2')
+    await expect.poll(() => chapterOf(page)).toBe(2)
+    const start = await pageNo(page)
+    await listen(page)
+    await expect.poll(() => pageNo(page), { timeout: 150000 }).toBeGreaterThan(start)
+    await expect(page.getByRole('button', { name: 'Về chỗ đang đọc' })).toHaveCount(0)
+  })
+
+  test('audiobook.follow.tap: touching the middle to toggle the menu keeps following', async ({ page, context }, info) => {
+    test.skip(info.project.name !== 'mobile', 'needs a touch-capable project')
+    test.setTimeout(180000)
+    await mockR2(context, { books: FILES })
+    await openFromLibrary(page)
+    await download(page)
+    await goToTocEntry(page, 'Chương 2')
+    await expect.poll(() => chapterOf(page)).toBe(2)
+    await listen(page)
+    const locate = page.getByRole('button', { name: 'Về chỗ đang đọc' })
+    for (let i = 0; i < 3; i++) {
+      const visible = await page.getByRole('slider', { name: 'Vị trí trong truyện' }).isVisible()
+      await touchTapTextArea(page, 0.5)
+      await expect(page.getByRole('slider', { name: 'Vị trí trong truyện' })).toBeVisible({ visible: !visible })
+      await expect(locate).toHaveCount(0)
+    }
+    const start = await pageNo(page)
+    await expect.poll(() => pageNo(page), { timeout: 150000 }).toBeGreaterThan(start)
+    await expect(locate).toHaveCount(0)
   })
 
   test('audiobook.manage.layout.narrow / audiobook.manage.layout.wide: panel and player fit the screen', async ({ page, context }, info) => {

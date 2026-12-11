@@ -84,6 +84,18 @@ export async function tapTextArea(page: Page, fx: number): Promise<void> {
   await page.mouse.click(box.x + box.width * fx, box.y + box.height / 2)
 }
 
+/** Touch tap (touchstart + touchend) in the text area; needs a touch-capable context (mobile project). */
+export async function touchTapTextArea(page: Page, fx: number): Promise<void> {
+  const box = await page.locator('foliate-view').boundingBox()
+  if (!box) throw new Error('foliate-view has no bounding box')
+  await page.touchscreen.tap(box.x + box.width * fx, box.y + box.height / 2)
+}
+
+/** Page index inside the current section, as the paginator reports it. */
+export async function pageNo(page: Page): Promise<number> {
+  return page.evaluate(() => (document.querySelector('foliate-view') as unknown as { renderer: { page: number } }).renderer.page)
+}
+
 export function backButton(page: Page) {
   return page.getByRole('button', { name: 'Về thư viện' })
 }
@@ -177,6 +189,29 @@ export async function pressNext(page: Page): Promise<void> {
   await page.keyboard.press('ArrowRight')
   await expect.poll(() => markerKey(page)).not.toBe(before)
   await page.waitForTimeout(150)
+}
+
+/**
+ * One page turn by key that cannot double-move: a press is repeated only while the marker is still
+ * unchanged after a short wait (foliate drops a press made inside its navigation lock, and the lock
+ * is not observable).
+ */
+async function pressUntilMoved(page: Page, key: 'ArrowLeft' | 'ArrowRight'): Promise<void> {
+  const before = await markerKey(page)
+  await expect(async () => {
+    if ((await markerKey(page)) === before) await page.keyboard.press(key)
+    await expect.poll(() => markerKey(page), { timeout: 400 }).not.toBe(before)
+  }).toPass({ timeout: 10000 })
+}
+
+/** One ArrowLeft page turn; robust against the navigation lock without a fixed sleep. */
+export async function pressPrev(page: Page): Promise<void> {
+  await pressUntilMoved(page, 'ArrowLeft')
+}
+
+/** One ArrowRight page turn straight after another turn (robust against the navigation lock). */
+export async function pressNextSoon(page: Page): Promise<void> {
+  await pressUntilMoved(page, 'ArrowRight')
 }
 
 /** Leaves the reader through its back button. */
