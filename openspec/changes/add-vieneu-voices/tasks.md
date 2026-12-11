@@ -29,7 +29,7 @@ Natural lanes: **A** engine (vn1-1, 13, 16, 23) · **B** player (vn1-3, 19, 20, 
 Critical path: vn1-3 → vn1-19 → vn1-20 → vn1-21 → vn1-24 → vn1-28 → vn1-30 → vn1-33 (8 serial tasks; the player tasks
 need Sonnet). The owner device test (AC17) comes after vn1-33 and gates `rollout: on`.
 
-The page-follow fix (vn1-11, vn1-22, vn1-31) does not depend on Turbo and could ship as an early patch release if the owner wants it before the rest.
+The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships first as patch 1.2.1 (owner, gate plan). Carve-out: `AudioOut.clipProgress` moved from vn1-10 to the new vn1-10a so vn1-22 no longer depends on the Turbo audio work; vn1-10 now depends on vn1-9 and vn1-10a.
 
 ---
 
@@ -111,13 +111,22 @@ The page-follow fix (vn1-11, vn1-22, vn1-31) does not depend on Turbo and could 
   - UI: —
   - Done when: pure WSOLA over `Float32Array`; output length is about input length divided by rate for rates 0.7 to 1.5; rate 1 is the identity (same samples); no NaN; 48 kHz and 22.05 kHz inputs.
 
-- [ ] vn1-10 Audio out: stretch, streamed pieces, clip progress (H, Q)
-  - Scenarios: audiobook.hq.speed, audiobook.follow.paused (clipProgress part)
+- [ ] vn1-10a Audio out: clip progress (Q; carved out of vn1-10 so the page-follow patch stands alone)
+  - Scenarios: audiobook.follow.paused (clipProgress part), audiobook.follow.split (clock part)
+  - Files: `src/tts/audio-out.ts`, `tests/unit/audio-out-progress.test.ts`
+  - Test: `npx vitest run tests/unit/audio-out-progress.test.ts tests/unit/tts-player.test.ts`
+  - Depends: —
+  - UI: —
+  - Done when: `AudioOut.clipProgress(): number | null` returns the share 0..1 of the current voice clip already played (voice samples only, without the trailing gap), from `ctx.currentTime` against the clip's start; it freezes while the context is suspended (pause) and resumes from there; it is `null` when no voice clip is playing (silence/wait, jingle, between clips, closed). Engine-agnostic: no stretch, no pieces. Existing player tests still pass.
+  - Model: sonnet (fake `AudioContext` timing).
+
+- [ ] vn1-10 Audio out: stretch, streamed pieces (H, Q)
+  - Scenarios: audiobook.hq.speed, audiobook.follow.paused (null for piece-streamed clips)
   - Files: `src/tts/audio-out.ts`, `tests/unit/audio-out-progress.test.ts`, `tests/unit/audio-out-pieces.test.ts`
   - Test: `npx vitest run tests/unit/audio-out-progress.test.ts tests/unit/audio-out-pieces.test.ts tests/unit/tts-player.test.ts`
-  - Depends: vn1-9
+  - Depends: vn1-9, vn1-10a
   - UI: —
-  - Done when: `clipProgress()` returns 0..1 over the clip on the audio clock, freezes while the context is suspended, and is `null` for piece-streamed clips and live engines; `playVoicePieces` schedules pieces back to back with a 0.3 s lead; the existing playback path applies the stretch when `rate != 1` for the buffer engine named by a flag argument (no engine change here); existing player tests still pass.
+  - Done when: `clipProgress()` (from vn1-10a) is `null` for piece-streamed clips; `playVoicePieces` schedules pieces back to back with a 0.3 s lead; the existing playback path applies the stretch when `rate != 1` for the buffer engine named by a flag argument (no engine change here); existing player tests still pass.
   - Model: sonnet (fake `AudioContext` timing).
 
 - [ ] vn1-11 Reader: only real moves count as the reader's page turn (Q fix 1)
@@ -223,7 +232,7 @@ The page-follow fix (vn1-11, vn1-22, vn1-31) does not depend on Turbo and could 
   - Scenarios: audiobook.follow.page, audiobook.follow.split, audiobook.follow.paused, audiobook.follow.tap (unit part)
   - Files: `src/ui/reader/useListen.ts`, `tests/unit/use-listen-follow.test.tsx`
   - Test: `npx vitest run tests/unit/use-listen-follow.test.tsx tests/unit/use-listen-stats.test.tsx`
-  - Depends: vn1-11, vn1-10
+  - Depends: vn1-11, vn1-10a
   - UI: reader row only (no new component); the existing away buttons stay and focus moves to play/pause when they disappear on auto-resume
   - Done when: a relocate with `byUser: false` keeps following; a user move away turns following off; a user move back onto the page holding the playing sentence resumes following (`setFollow(true)`); `pos` on screen gives no `goToRange`, off screen gives one; a sentence that crosses the page end turns once when `clipProgress()` passes the split (250 ms poll, one timer); no turn while paused, not following, or when `clipProgress()` is `null`.
   - Model: sonnet.
@@ -318,6 +327,14 @@ The page-follow fix (vn1-11, vn1-22, vn1-31) does not depend on Turbo and could 
   - Done when: the spec is skipped without the env var (the run reports skipped), and with it synthesises one sentence through the real vendored port and checks non-silent audio. The owner or TL runs it once locally; QA only checks that it skips.
 
 ### Release
+
+- [ ] vn1-pf Release page-follow patch 1.2.1 (early patch release, before the Turbo work)
+  - Scenarios: —
+  - Files: `package.json`, `src/changelog.ts`
+  - Test: `npx vitest run tests/unit` (changelog and version tests)
+  - Depends: vn1-11, vn1-22, vn1-31
+  - UI: —
+  - Done when: version `1.2.0` becomes `1.2.1` (`node scripts/bump-version.mjs patch`, in the worktree); `src/changelog.ts` has a new top entry "1.2.1" in Vietnamese: the page now follows the voice (a tap on the page no longer stops it, it turns mid-sentence, it comes back when the reader returns to the page being read).
 
 - [ ] vn1-33 Release P1: minor bump and changelog (P)
   - Scenarios: — (release rule, merges do not trigger the auto-bump)
