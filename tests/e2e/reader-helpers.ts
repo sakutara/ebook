@@ -191,12 +191,27 @@ export async function pressNext(page: Page): Promise<void> {
   await page.waitForTimeout(150)
 }
 
-/** One ArrowLeft page turn; same lock handling as pressNext. */
-export async function pressPrev(page: Page): Promise<void> {
+/**
+ * One page turn by key that cannot double-move: a press is repeated only while the marker is still
+ * unchanged after a short wait (foliate drops a press made inside its navigation lock, and the lock
+ * is not observable).
+ */
+async function pressUntilMoved(page: Page, key: 'ArrowLeft' | 'ArrowRight'): Promise<void> {
   const before = await markerKey(page)
-  await page.keyboard.press('ArrowLeft')
-  await expect.poll(() => markerKey(page)).not.toBe(before)
-  await page.waitForTimeout(150)
+  await expect(async () => {
+    if ((await markerKey(page)) === before) await page.keyboard.press(key)
+    await expect.poll(() => markerKey(page), { timeout: 400 }).not.toBe(before)
+  }).toPass({ timeout: 10000 })
+}
+
+/** One ArrowLeft page turn; robust against the navigation lock without a fixed sleep. */
+export async function pressPrev(page: Page): Promise<void> {
+  await pressUntilMoved(page, 'ArrowLeft')
+}
+
+/** One ArrowRight page turn straight after another turn (robust against the navigation lock). */
+export async function pressNextSoon(page: Page): Promise<void> {
+  await pressUntilMoved(page, 'ArrowRight')
 }
 
 /** Leaves the reader through its back button. */

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { mockR2 } from './r2-mock'
-import { BOOK_ID, TITLE, chapterOf, goToTocEntry, openFromLibrary, overlaySettled, pageNo, pressNext, pressPrev, showChrome, touchTapTextArea, waitForReady } from './reader-helpers'
+import { BOOK_ID, TITLE, chapterOf, goToTocEntry, openFromLibrary, overlaySettled, pageNo, pressNext, pressNextSoon, pressPrev, showChrome, touchTapTextArea, waitForReady } from './reader-helpers'
 
 const FILES = [{ id: BOOK_ID, title: TITLE, fixture: 'book-v1.epub' }]
 
@@ -101,7 +101,7 @@ test.describe('listen', () => {
     await pressPrev(page)
     await expect(page.getByRole('button', { name: 'Về chỗ đang đọc' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Đọc từ trang này' })).toHaveCount(0)
-    await pressNext(page)
+    await pressNextSoon(page)
     await page.getByRole('button', { name: 'Đọc từ trang này' }).click()
     await expect(page.getByRole('button', { name: 'Về chỗ đang đọc' })).toHaveCount(0)
     await showChrome(page)
