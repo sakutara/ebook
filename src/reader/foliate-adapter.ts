@@ -2,6 +2,7 @@ import type { ReaderAdapter } from './adapter'
 import type { RelocateInfo } from '../progress/anchor'
 import { buildTextIndex, findNearest } from './text-index'
 import { installBlobSafeTransform } from './blob-safe'
+import { isUserMove } from './relocate-move'
 
 /** foliate-js ships no type declarations; the view is only touched through this boundary type. */
 type FoliateView = any
@@ -33,9 +34,6 @@ interface LoadDetail {
 }
 
 type RelocateCallback = (info: RelocateInfo & { tocLabel?: string; tocHref?: string; byUser?: boolean; page?: number; pages?: number }) => void
-
-/** Renderer reasons that mean the reader turned the page. */
-const USER_REASONS = ['page', 'snap', 'scroll']
 
 function mapToc(items: FoliateTocItem[] | undefined): { label: string; href: string; subitems?: { label: string; href: string }[] }[] {
   return (items ?? []).map((item) => {
@@ -113,7 +111,8 @@ export async function createFoliateAdapter(
         // fraction = (page - 1) / pages and size = 1 / pages in paginated mode.
         const pages = size && size > 0 ? Math.max(1, Math.round(1 / size)) : undefined
         const page = pages ? Math.min(pages, Math.round((fraction ?? 0) * pages) + 1) : undefined
-        last = { index, fraction: fraction ?? 0, byUser: USER_REASONS.includes(reason ?? ''), page, pages }
+        const next = { index, fraction: fraction ?? 0, page }
+        last = { ...next, byUser: isUserMove(last, next, reason), pages }
       })
       renderer.setAttribute('flow', 'paginated')
       renderer.setAttribute('max-inline-size', '40rem')
