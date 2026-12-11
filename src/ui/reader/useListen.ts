@@ -82,9 +82,44 @@ export function useListen(p: {
 
   useEffect(() => session.current?.player.setPrefs(prefs), [prefs])
 
+  const statusRef = useRef<PlayerState['status']>('idle')
+  // A sentence that runs past the visible page: turn when the clip passes `split`.
+  const pendingRef = useRef<{ split: number; goTo: () => void } | null>(null)
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+
+  const clearTimer = (): void => {
+    if (timerRef.current !== null) clearInterval(timerRef.current)
+    timerRef.current = null
+  }
+
+  /** One timer, alive only while a split is pending, the voice plays and the page follows. */
+  const syncTimer = (): void => {
+    const pend = pendingRef.current
+    if (!pend || !followRef.current || statusRef.current !== 'playing' || !session.current) {
+      clearTimer()
+      return
+    }
+    if (timerRef.current !== null) return
+    timerRef.current = setInterval(() => {
+      const cur = pendingRef.current
+      const prog = session.current?.out.clipProgress()
+      if (!cur || prog === null || prog === undefined) {
+        pendingRef.current = null
+        clearTimer()
+        return
+      }
+      if (prog >= cur.split) {
+        pendingRef.current = null
+        clearTimer()
+        cur.goTo()
+      }
+    }, 250)
+  }
+
   const setFollow = (on: boolean): void => {
     followRef.current = on
     setFollowing(on)
+    syncTimer()
   }
 
   const mark = (): void => {
@@ -105,14 +140,36 @@ export function useListen(p: {
       mark()
       return
     }
+    pendingRef.current = null
     const v = a.visible()
     if (v?.index === pos.section && v.range) {
       const u = s.text.fromRendered(v.index, v.doc)[pos.index]
       if (u && v.range.isPointInRange(u.start.node, u.start.offset)) {
         mark()
+        const vr = v.range
+        if (!vr.isPointInRange(u.end.node, u.end.offset)) {
+          const whole = rangeOf(u)
+          const inside = whole.cloneRange()
+          inside.setEnd(vr.endContainer, vr.endOffset)
+          const total = whole.toString().length
+          if (total > 0) {
+            const next = vr.cloneRange()
+            next.collapse(false)
+            const c = next.startContainer
+            if (c.nodeType === 3) next.setEnd(c, Math.min(next.startOffset + 1, (c as Text).length))
+            pendingRef.current = {
+              split: inside.toString().length / total,
+              goTo: () => {
+                void a.goToRange(pos.section, () => next).catch(() => {})
+              },
+            }
+          }
+        }
+        syncTimer()
         return
       }
     }
+    syncTimer()
     void a
       .goToRange(pos.section, (doc) => {
         const u = s.text.fromRendered(pos.section, doc)[pos.index]
@@ -131,6 +188,9 @@ export function useListen(p: {
     const s = session.current
     session.current = null
     posRef.current = null
+    pendingRef.current = null
+    statusRef.current = 'idle'
+    clearTimer()
     const v = p.adapter.current?.visible?.()
     if (v) setHighlight(v.doc, null)
     if (!s) return
@@ -150,10 +210,12 @@ export function useListen(p: {
       return
     }
     setState(st)
+    statusRef.current = st.status
     if (st.pos) {
       posRef.current = st.pos
       if (st.status === 'playing') show()
-    }
+      else syncTimer()
+    } else syncTimer()
   }
 
   const startHere = (): void => {
@@ -212,7 +274,15 @@ export function useListen(p: {
   useEffect(() => {
     if (!active) return
     return p.adapter.current?.onRelocate((info) => {
-      if (info.byUser) setFollow(false)
+      if (info.byUser) {
+        const v = p.adapter.current?.visible()
+        const s = session.current
+        const pos = posRef.current
+        const u = v && s && pos && v.index === pos.section && v.range ? s.text.fromRendered(v.index, v.doc)[pos.index] : undefined
+        const on = !!u && !!v?.range && v.range.isPointInRange(u.start.node, u.start.offset)
+        setFollow(on)
+        if (on) show()
+      }
       mark()
     })
   }, [active])
