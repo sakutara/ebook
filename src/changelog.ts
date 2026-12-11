@@ -14,6 +14,14 @@ export interface ReleaseNote {
 
 export const CHANGELOG: ReleaseNote[] = [
   {
+    version: '1.2.1',
+    items: [
+      'Trang sách theo giọng đọc tốt hơn: chạm vào trang không còn làm dừng giọng đọc.',
+      'Trang tự chuyển ngay giữa câu dài khi giọng đọc đang đọc tới cuối trang.',
+      'Khi bạn quay lại trang đang được đọc, trang sẽ tự theo giọng đọc trở lại.',
+    ],
+  },
+  {
     version: '1.2.0',
     items: ['Yêu cầu truyện: có thể để lại email (không bắt buộc) để được thông báo khi hoàn tất.'],
   },
