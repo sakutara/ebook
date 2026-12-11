@@ -20,6 +20,8 @@ export interface AudioOut {
   setVolumes(p: Pick<AudioPrefs, 'voiceVolume' | 'musicVolume' | 'jingleVolume'>): void
   /** Cuts the current voice clip or jingle; music goes on. */
   stopClip(): void
+  /** Share 0..1 of the current voice clip played (gap excluded); null when no voice clip plays. */
+  clipProgress(): number | null
   pause(): void
   resume(): void
   close(): void
@@ -44,7 +46,11 @@ export function createAudioOut(db: AppDB, onInterrupted?: () => void): AudioOut 
   const holder = new Audio(silentUrl)
   holder.loop = true
 
-  let clip: { node: AudioBufferSourceNode; done: () => void } | null = null
+  let clip: {
+    node: AudioBufferSourceNode
+    done: () => void
+    voice?: { startedAt: number; seconds: number }
+  } | null = null
   let music: { id: string; stop: () => void; pause: () => void; resume: () => void } | null = null
   let musicToken = 0
   let paused = false
@@ -57,19 +63,25 @@ export function createAudioOut(db: AppDB, onInterrupted?: () => void): AudioOut 
 
   const audioSession = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
 
-  function play(buffer: AudioBuffer, to: AudioNode, maxSeconds?: number): Promise<void> {
+  function play(
+    buffer: AudioBuffer,
+    to: AudioNode,
+    maxSeconds?: number,
+    voiceSeconds?: number,
+  ): Promise<void> {
     stopClip()
     return new Promise((resolve) => {
       const node = ctx.createBufferSource()
       node.buffer = buffer
       node.connect(to)
-      const entry = {
+      const entry: NonNullable<typeof clip> = {
         node,
         done: () => {
           if (clip === entry) clip = null
           resolve()
         },
       }
+      if (voiceSeconds !== undefined) entry.voice = { startedAt: ctx.currentTime, seconds: voiceSeconds }
       clip = entry
       node.onended = entry.done
       node.start(0, 0, maxSeconds)
@@ -108,10 +120,20 @@ export function createAudioOut(db: AppDB, onInterrupted?: () => void): AudioOut 
       void holder.play().catch(() => {})
     },
     playVoice(pcm, gapSeconds) {
-      return play(bufferOf(pcm.samples, pcm.sampleRate, gapSeconds), voice)
+      return play(
+        bufferOf(pcm.samples, pcm.sampleRate, gapSeconds),
+        voice,
+        undefined,
+        pcm.samples.length / pcm.sampleRate,
+      )
     },
     wait(seconds) {
       return play(bufferOf(new Float32Array(0), 24000, seconds), voice)
+    },
+    clipProgress() {
+      const v = clip?.voice
+      if (closed || !v || v.seconds <= 0) return null
+      return Math.min(1, Math.max(0, (ctx.currentTime - v.startedAt) / v.seconds))
     },
     async playJingle(id) {
       const builtin = BUILTIN_SOUNDS.find((s) => s.id === id)
