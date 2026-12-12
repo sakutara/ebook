@@ -163,6 +163,30 @@ describe('listen-stats.recorder.triggers', () => {
     expect(raw.add.mock.calls[0][0].minutes).toBe(1)
   })
 
+  it('listen-stats.session.engine-first: an engine change queues the first engine record with its own minutes', async () => {
+    const { queue, raw } = fakeQueue()
+    const rec = createListenRecorder(queue)
+    rec.status('playing', TINY, clock)
+    advance(3 * MIN)
+    rec.status('playing', { ...TINY, engine: 'vieneu' }, clock)
+    await flushPromises()
+    expect(raw.add).toHaveBeenCalledTimes(1)
+    expect(raw.add.mock.calls[0][0]).toEqual({
+      book: 'truyen-a',
+      day: '2026-12-05',
+      engine: 'tinyvoca',
+      minutes: 3,
+      music: true,
+      jingle: false,
+    })
+    advance(2 * MIN)
+    rec.end(clock)
+    await flushPromises()
+    expect(raw.add).toHaveBeenCalledTimes(2)
+    expect(raw.add.mock.calls[1][0].engine).toBe('vieneu')
+    expect(raw.add.mock.calls[1][0].minutes).toBe(2)
+  })
+
   it('listen-stats.recorder.triggers: a book change ends the old session first', async () => {
     const { queue, raw } = fakeQueue()
     const rec = createListenRecorder(queue)

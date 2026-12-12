@@ -1,6 +1,6 @@
 import { isSlug } from '../domain/slug'
 
-export type ListenEngine = 'tinyvoca' | 'system'
+export type ListenEngine = 'tinyvoca' | 'system' | 'vieneu'
 
 export interface ListenMeta {
   book: string
@@ -25,7 +25,10 @@ export const MAX_PAUSE_MS = 10 * 60_000
 export const MAX_MINUTES = 600
 
 export interface ListenSession {
-  /** Audio is playing now. Returns the record of a session closed by a > 10 min pause, if it counted. */
+  /**
+   * Audio is playing now. Returns the record of the open session if it was closed by a > 10 min pause
+   * or by a change of engine (the new engine opens a new session), if it counted.
+   */
   playing(now: number, meta: ListenMeta): ListenRecord | null
   /** Audio not playing (paused, loading, error). Idempotent. */
   halted(now: number): void
@@ -100,6 +103,13 @@ export function createListenSession(localDay: (ms: number) => string = dayOf): L
       if (s === null) {
         cur = openAt(now, localDay, meta)
         return null
+      }
+      if (s.engine !== meta.engine) {
+        // a new engine gets its own session and its own minutes
+        accrue(s, now)
+        const rec = close(s)
+        cur = openAt(now, localDay, meta)
+        return rec
       }
       if (s.haltedAt === null) {
         // already playing: only the flags are refreshed
