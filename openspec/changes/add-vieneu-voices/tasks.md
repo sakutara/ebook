@@ -157,7 +157,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
   - Done when: with the vendored module mocked, `createVieneu` returns a `BufferEngine` with `synth`, `flush`, `rtf`, `destroy`; `vieneu:<id>` maps to the preset by catalog (unknown id uses the default narrator); worker `error`, rejected `load()`, `RangeError` and wasm out-of-memory map to `EngineFailure{kind:'crash'}`, abort to `Flushed`; `engineFor('vieneu')` creates at most one instance and `release('vieneu')` destroys it; TinyVoca behaviour is untouched.
   - Model: sonnet.
 
-- [ ] vn1-14 Fake Turbo engine and e2e mocks (E2E harness)
+- [x] vn1-14 Fake Turbo engine and e2e mocks (E2E harness)
   - Scenarios: — (supports every hq e2e)
   - Files: `src/tts/engines/vieneu-fake.ts`, `src/tts/engines/index.ts`, `playwright.config.ts`, `tests/e2e/r2-mock.ts`, `tests/unit/vieneu-fake.test.ts`
   - Test: `npx vitest run tests/unit/vieneu-fake.test.ts && npm run build`
