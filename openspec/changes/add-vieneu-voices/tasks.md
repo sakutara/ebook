@@ -103,7 +103,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
   - UI: —
   - Done when: `ListenEngine` includes `vieneu`; `playing(now, meta)` closes the open session and opens a new one when `meta.engine` changes, each record has its own minutes; existing scenarios (record, short, cap, music-any, non-slug, pause) stay green.
 
-- [ ] vn1-9 Time stretch (H)
+- [x] vn1-9 Time stretch (H)
   - Scenarios: audiobook.hq.speed (unit part)
   - Files: `src/tts/time-stretch.ts`, `tests/unit/time-stretch.test.ts`
   - Test: `npx vitest run tests/unit/time-stretch.test.ts`
