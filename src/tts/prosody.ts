@@ -1,12 +1,20 @@
 import type { AudioPrefs } from './prefs'
 import type { SpeakParams, Utterance } from './types'
+import { deviceVoiceFor } from './book-voices'
 
 const PAUSE_S: Record<Utterance['pause'], number> = { clause: 0.08, sentence: 0.28, paragraph: 0.6, scene: 1.4 }
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v))
 
-/** How to say one utterance: the reader's settings, shaded by what kind of line it is. */
-export function prosodyFor(u: Utterance, prefs: AudioPrefs): SpeakParams & { gapSeconds: number } {
+/**
+ * How to say one utterance: the voice from the resolver (`voiceFor`; defaults to the reader's settings
+ * choice), and the reader's rate, pitch and gap, shaded by what kind of line it is.
+ */
+export function prosodyFor(
+  u: Utterance,
+  prefs: AudioPrefs,
+  voice: string = deviceVoiceFor(u, prefs),
+): SpeakParams & { gapSeconds: number } {
   let rate = prefs.rate
   let pitch = prefs.pitch
   let pause = 1
@@ -34,7 +42,6 @@ export function prosodyFor(u: Utterance, prefs: AudioPrefs): SpeakParams & { gap
       }
     }
   }
-  const voice = u.dialogue && prefs.dialogueVoice ? prefs.dialogueVoice : prefs.voice
   return {
     voice,
     rate: clamp(rate, 0.7, 1.5),
