@@ -146,7 +146,7 @@ export function createPlayer(deps: PlayerDeps): Player {
       let tail: Pos | null = from
       let gen = 0
       let target = first0
-      let up: { name: string; eng: Engine } | null = null
+      let up = null as { name: string; eng: Engine } | null
       let flipped = false
       const secondsQueued = (): number => queue.reduce((n, q) => n + estimateSeconds(q.item.u.text, prefs.rate), 0)
       const wantMore = (): boolean => {
