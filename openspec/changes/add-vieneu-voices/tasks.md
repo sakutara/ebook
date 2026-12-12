@@ -284,7 +284,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
 
 - [ ] vn1-28 Listen bar chip, badge, toast motion, reader wiring (W1)
   - Scenarios: audiobook.switch.upgrade, audiobook.switch.fallback, audiobook.motion.m2a, audiobook.motion.m2b, audiobook.narrator.genre
-  - Files: `src/ui/reader/ListenBar.tsx`, `src/ui/Toast.tsx`, `src/ui/reader/ReaderPage.tsx`, `tests/unit/listen-bar-chip.test.tsx`, `tests/unit/toast-motion.test.tsx`
+  - Files: `src/ui/reader/ListenBar.tsx`, `src/ui/Toast.tsx`, `src/ui/reader/ReaderPage.tsx`, `src/ui/reader/useListen.ts` (expose `engine` and `switchSeq`/last switch reason from `onEngine`; nothing else), `tests/unit/listen-bar-chip.test.tsx`, `tests/unit/toast-motion.test.tsx`, `tests/unit/use-listen-engine.test.tsx` (new cases only), `tests/unit/app.test.tsx` (toast exit fade)
   - Test: `npx vitest run tests/unit/listen-bar-chip.test.tsx tests/unit/toast-motion.test.tsx`
   - Depends: vn1-24, vn1-27
   - UI: W1, W1a to W1d, M2a, M2b
