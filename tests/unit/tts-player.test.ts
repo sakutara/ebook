@@ -219,4 +219,123 @@ describe('tts player', () => {
     expect(u.toneIds).toHaveLength(u.phonemeIds.length)
     expect(g2p.stressFeatures(u, 1)).toHaveLength(u.phonemeIds.length * 3)
   })
+
+  describe('audiobook.switch.upgrade: look-ahead and bridge', () => {
+    const sentence = (n: number, len = 14) => `s${n}`.padEnd(len, '.')
+    function rig(count: number, opts: { loadMs?: number; synthMs?: number; failLoad?: boolean; len?: number } = {}) {
+      const book = [Array.from({ length: count }, (_, i) => utt(sentence(i, opts.len)))]
+      const calls = { tinyvoca: 0, vieneu: 0 }
+      const mk = (tag: string, name: 'tinyvoca' | 'vieneu', ms: number): BufferEngine => ({
+        kind: 'buffer',
+        synth: async (text) => {
+          calls[name]++
+          await new Promise((r) => setTimeout(r, ms))
+          return { samples: Float32Array.from(tag + text, (c) => c.charCodeAt(0)), sampleRate: 24000 }
+        },
+        flush: () => {},
+      })
+      const engines = { tinyvoca: mk('T', 'tinyvoca', 0), vieneu: mk('V', 'vieneu', opts.synthMs ?? 0) }
+      const log: string[] = []
+      const states: PlayerState[] = []
+      const events: { name: string; reason: string }[] = []
+      let release: (() => void) | null = null
+      const out = {
+        unlock: () => {},
+        playVoice: (pcm: { samples: Float32Array }) => {
+          log.push(String.fromCharCode(...pcm.samples))
+          return new Promise<void>((r) => {
+            release = () => {
+              release = null
+              r()
+            }
+          })
+        },
+        wait: async () => {},
+        playJingle: async () => {},
+        setMusic: async () => {},
+        fadeMusic: () => {},
+        setVolumes: () => {},
+        stopClip: () => release?.(),
+        pause: () => {},
+        resume: () => {},
+        close: () => {},
+      } as unknown as AudioOut
+      const player = createPlayer({
+        text: { sectionCount: () => book.length, utterances: async (i) => book[i] },
+        out,
+        prefs: { ...DEFAULT_AUDIO_PREFS, jingle: '' },
+        engineFor: async (name) => {
+          if (name === 'vieneu') {
+            await new Promise((r) => setTimeout(r, opts.loadMs ?? 0))
+            if (opts.failLoad) throw new Error('no model')
+          }
+          return engines[name as 'tinyvoca' | 'vieneu']
+        },
+        voiceFor: (_u, name) => (name === 'vieneu' ? 'vieneu:1' : 'tinyvoca:1'),
+        onEngine: (e: { name: string; reason: string }) => events.push(e),
+        onState: (s) => states.push(s),
+      } as Parameters<typeof createPlayer>[0])
+      const tick = async (ms = 8) => {
+        release?.()
+        await new Promise((r) => setTimeout(r, ms))
+      }
+      return { player, calls, log, states, events, tick }
+    }
+
+    it('audiobook.switch.upgrade: TinyVoca renders 4 sentences ahead, Turbo 20 to 60 s of estimated audio', async () => {
+      const a = rig(80)
+      a.player.start({ section: 0, index: 0 })
+      await a.tick(30)
+      expect(a.calls.tinyvoca).toBeLessThanOrEqual(6)
+      a.player.stop()
+      const b = rig(80)
+      b.player.useEngine('vieneu', 'upgrade')
+      await b.tick(30)
+      b.player.start({ section: 0, index: 0 })
+      await b.tick(60)
+      // 14 characters are about 1 s each
+      expect(b.calls.vieneu).toBeGreaterThanOrEqual(20)
+      expect(b.calls.vieneu).toBeLessThanOrEqual(61)
+      b.player.stop()
+    })
+
+    it('audiobook.switch.upgrade: the new engine takes over at a boundary, each index plays once in order, never flips back', async () => {
+      const t = rig(12, { loadMs: 25, synthMs: 6 })
+      t.player.start({ section: 0, index: 0 })
+      await t.tick(10)
+      t.player.useEngine('vieneu', 'upgrade')
+      for (let i = 0; i < 40; i++) await t.tick(10)
+      expect(t.log.map((l) => l.slice(1))).toEqual(Array.from({ length: 12 }, (_, i) => sentence(i)))
+      const tags = t.log.map((l) => l[0]).join('')
+      expect(tags).toMatch(/^T+V+$/)
+      expect(tags).toContain('V')
+      expect(t.events).toEqual([{ name: 'vieneu', reason: 'upgrade' }])
+      const played = t.states.filter((s) => s.status === 'playing' && s.pos).map((s) => s.pos?.index)
+      expect(played).toEqual(Array.from({ length: 12 }, (_, i) => i))
+    })
+
+    it('audiobook.switch.upgrade: a slow new render is waited for only when it is the one in use; old render plays meanwhile', async () => {
+      const t = rig(8, { loadMs: 5, synthMs: 40 })
+      t.player.start({ section: 0, index: 0 })
+      await t.tick(10)
+      t.player.useEngine('vieneu', 'upgrade')
+      for (let i = 0; i < 60; i++) await t.tick(10)
+      expect(t.log.map((l) => l.slice(1))).toEqual(Array.from({ length: 8 }, (_, i) => sentence(i)))
+      expect(t.log.map((l) => l[0]).join('')).toMatch(/^T+V*$/)
+      expect(t.events.length).toBeLessThanOrEqual(1)
+    })
+
+    it('audiobook.switch.upgrade: a failed pre-load is logged and playback continues with the old engine', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const t = rig(5, { loadMs: 5, failLoad: true })
+      t.player.start({ section: 0, index: 0 })
+      await t.tick(10)
+      t.player.useEngine('vieneu', 'upgrade')
+      for (let i = 0; i < 20; i++) await t.tick(10)
+      expect(t.log).toEqual(Array.from({ length: 5 }, (_, i) => 'T' + sentence(i)))
+      expect(t.events).toEqual([])
+      expect(warn).toHaveBeenCalled()
+      warn.mockRestore()
+    })
+  })
 })
