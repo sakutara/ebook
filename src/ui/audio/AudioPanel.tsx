@@ -16,6 +16,7 @@ import { useLiveQuery } from '../useLiveQuery'
 import { getHqController, onMetered } from '../../tts/hq-instance'
 import { HqVoiceCard } from './HqVoiceCard'
 import { useHqVoice } from './useHqVoice'
+import type { HqSnapshot } from '../../tts/hq-controller'
 
 const SAMPLE = 'Đêm ấy, mưa rơi rả rích trên mái ngói cũ. Thiếu niên khẽ siết chặt chuôi kiếm, rồi lặng lẽ bước ra ngoài màn mưa.'
 const JINGLE_PREVIEW_S = 8
@@ -60,9 +61,9 @@ function Slider(p: {
 }
 
 /** Voices, reading style, background music and chapter sounds. Used in the reader and in Settings. */
-function HqSection() {
+function HqSection(p: { snapshot: HqSnapshot }) {
   const c = getHqController()
-  const snapshot = useHqVoice(c)
+  const snapshot = p.snapshot
   if (snapshot.kind === 'hidden') return null
   return (
     <section aria-labelledby="audio-hq" class="flex flex-col gap-2">
@@ -85,6 +86,10 @@ export function AudioPanel(p: { db: AppDB; onPreview?: () => void }) {
   const [notice, setNotice] = useState('')
   const [previewing, setPreviewing] = useState('')
   const preview = useRef<{ out: AudioOut; store: EngineStore } | null>(null)
+  const hq = useHqVoice(getHqController())
+  // The high-quality voice is in use once its pack is ready and the speed check passed. From then
+  // the older voice's download, voice list, pitch and dialogue-voice controls would only mislead.
+  const hqInUse = hq.kind === 'ready'
   const prefsRef = useRef(prefs)
   prefsRef.current = prefs
 
@@ -268,6 +273,7 @@ export function AudioPanel(p: { db: AppDB; onPreview?: () => void }) {
 
   return (
     <div class="flex flex-col gap-5">
+      {!hqInUse && (
       <section aria-labelledby="audio-voices" class="flex flex-col gap-2">
         <h3 id="audio-voices" class={HEAD}>
           <Icon name="listen" class="size-5" /> Giọng đọc
@@ -310,7 +316,8 @@ export function AudioPanel(p: { db: AppDB; onPreview?: () => void }) {
           </div>
         )}
       </section>
-      <HqSection />
+      )}
+      <HqSection snapshot={hq} />
 
       <section aria-labelledby="audio-style" class="flex flex-col gap-1">
         <h3 id="audio-style" class={HEAD}>
@@ -325,6 +332,7 @@ export function AudioPanel(p: { db: AppDB; onPreview?: () => void }) {
           text={`${prefs.rate.toLocaleString('vi-VN', { maximumFractionDigits: 2 })}×`}
           onValue={(rate) => set({ rate })}
         />
+        {!hqInUse && (
         <Slider
           label="Cao độ"
           value={prefs.pitch}
@@ -334,6 +342,7 @@ export function AudioPanel(p: { db: AppDB; onPreview?: () => void }) {
           text={prefs.pitch.toLocaleString('vi-VN', { signDisplay: 'exceptZero' })}
           onValue={(pitch) => set({ pitch })}
         />
+        )}
         <div class={ROW}>
           <span class={LABEL}>Nhấn nhá</span>
           <button
@@ -347,6 +356,7 @@ export function AudioPanel(p: { db: AppDB; onPreview?: () => void }) {
             {prefs.expressive ? 'Bật' : 'Tắt'}
           </button>
         </div>
+        {!hqInUse && (
         <label class={ROW}>
           <span class={LABEL}>Giọng lời thoại</span>
           <select
@@ -365,6 +375,7 @@ export function AudioPanel(p: { db: AppDB; onPreview?: () => void }) {
               ))}
           </select>
         </label>
+        )}
         <Slider label="Âm lượng giọng" live value={prefs.voiceVolume} min={0} max={1} step={0.05} text={pctText(prefs.voiceVolume)} onValue={(voiceVolume) => set({ voiceVolume })} />
       </section>
 

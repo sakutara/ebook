@@ -71,4 +71,27 @@ describe('audio panel high-quality section', () => {
     expect(screen.queryByRole('heading', { name: /Giọng chất lượng cao/ })).toBeNull()
     expect(screen.getByRole('heading', { name: /Giọng đọc/ })).toBeTruthy()
   })
+
+  it('audiobook.manage.engine-ui: with the high-quality voice in use the older voice controls are hidden', () => {
+    snap = { kind: 'ready', metered: false }
+    render(<AudioPanel db={db} />)
+    expect(screen.getByRole('heading', { name: /Giọng chất lượng cao/ })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Giọng đọc' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Tải giọng đọc' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Xoá bộ giọng' })).toBeNull()
+    expect(screen.queryByRole('slider', { name: 'Cao độ' })).toBeNull()
+    expect(screen.queryByRole('combobox', { name: 'Giọng lời thoại' })).toBeNull()
+    expect(screen.getByRole('slider', { name: 'Tốc độ' })).toBeTruthy()
+  })
+
+  it('audiobook.manage.engine-ui: while the high-quality voice is not ready the older voice controls stay', () => {
+    for (const kind of ['offer', 'loading', 'checking', 'weak-after-probe'] as const) {
+      snap = (kind === 'loading' ? { kind, metered: false, done: 1, total: 2 } : { kind, metered: false }) as HqSnapshot
+      render(<AudioPanel db={db} />)
+      expect(screen.getByRole('heading', { name: 'Giọng đọc' })).toBeTruthy()
+      expect(screen.getByRole('slider', { name: 'Cao độ' })).toBeTruthy()
+      expect(screen.getByRole('combobox', { name: 'Giọng lời thoại' })).toBeTruthy()
+      cleanup()
+    }
+  })
 })
