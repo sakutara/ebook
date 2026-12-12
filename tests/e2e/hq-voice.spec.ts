@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test'
 import { mockR2, type R2MockController } from './r2-mock'
-import { BOOK_ID, TITLE, overlaySettled } from './reader-helpers'
+import { BOOK_ID, TITLE, openFromLibrary, overlaySettled, showChrome, waitForReady } from './reader-helpers'
 
 const FILES = [{ id: BOOK_ID, title: TITLE, fixture: 'book-v1.epub' }]
 
@@ -50,6 +50,54 @@ async function downloadWithCut(page: Page): Promise<void> {
   await expect(c.getByText(/Đã sẵn sàng/)).toBeVisible({ timeout: 30000 })
 }
 
+/** Makes the stored catalog look older than its freshness window (no sleeping). */
+async function ageCatalog(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          new Promise<boolean>((resolve) => {
+            const open = indexedDB.open('ebook')
+            open.onerror = () => resolve(false)
+            open.onsuccess = () => {
+              const idb = open.result
+              const get = idb.transaction('settings').objectStore('settings').get('tts.voiceCatalog')
+              get.onsuccess = () => {
+                idb.close()
+                resolve(Boolean(get.result))
+              }
+              get.onerror = () => {
+                idb.close()
+                resolve(false)
+              }
+            }
+          }),
+      ),
+    )
+    .toBe(true)
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('ebook')
+        open.onerror = () => reject(open.error)
+        open.onsuccess = () => {
+          const idb = open.result
+          const store = idb.transaction('settings', 'readwrite').objectStore('settings')
+          const get = store.get('tts.voiceCatalog')
+          get.onsuccess = () => {
+            const row = get.result as { value: { fetchedAt: number } } | undefined
+            if (!row) return reject(new Error('no stored catalog'))
+            row.value.fetchedAt = 0
+            store.put(row).onsuccess = () => {
+              idb.close()
+              resolve()
+            }
+          }
+        }
+      }),
+  )
+}
+
 test.describe('hq voice', () => {
   test.setTimeout(90000)
 
@@ -69,8 +117,11 @@ test.describe('hq voice', () => {
     await expect(card(page).getByRole('button', { name: 'Xoá' })).toBeVisible()
   })
 
-  test('audiobook.hq.offline: a ready pack is still ready after a reload with no network', async ({ page, context }) => {
+  test('audiobook.hq.offline: with the pack ready and no network, Turbo reads the book', async ({ page, context }) => {
     await setup(context)
+    await openFromLibrary(page)
+    await waitForReady(page)
+    await page.evaluate(() => navigator.serviceWorker.ready)
     await openSettings(page, true)
     await downloadWithCut(page)
     await context.setOffline(true)
@@ -78,6 +129,18 @@ test.describe('hq voice', () => {
     await page.getByRole('link', { name: 'Cài đặt' }).filter({ visible: true }).click()
     await expect(card(page).getByText(/Đã sẵn sàng/)).toBeVisible()
     await expect(card(page).getByRole('button', { name: 'Tải ngay' })).toHaveCount(0)
+
+    await page.goto('/')
+    await openFromLibrary(page)
+    await waitForReady(page)
+    await showChrome(page)
+    await page.getByRole('button', { name: 'Nghe từ trang này' }).click()
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { __fakeVieneu?: { voices: string[] } }).__fakeVieneu?.voices.length ?? 0), { timeout: 30000 })
+      .toBeGreaterThan(0)
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { __ttsPlayed?: number[] }).__ttsPlayed?.length ?? 0), { timeout: 30000 })
+      .toBeGreaterThan(1)
   })
 
   test('audiobook.hq.delete: removing the pack asks first, then the offer comes back', async ({ page, context }) => {
@@ -113,6 +176,24 @@ test.describe('hq voice', () => {
     await openSettings(page)
     await expect(card(page)).toHaveCount(0)
     await openSettings(page, true)
+    await expect(card(page).getByRole('button', { name: 'Tải ngay' })).toBeVisible()
+  })
+
+  test('audiobook.rollout.on: an R2 catalog with rollout on shows the offer without the beta link', async ({ page, context }) => {
+    await setup(context, catalog('on'))
+    await openSettings(page)
+    await expect(card(page).getByRole('button', { name: 'Tải ngay' })).toBeVisible()
+  })
+
+  test('audiobook.catalog.refresh: a changed catalog is picked up after the freshness window', async ({ page, context }) => {
+    const r2 = await setup(context, catalog('beta'))
+    await openSettings(page)
+    await expect(page.getByText('Giọng đọc').first()).toBeVisible()
+    await expect(card(page)).toHaveCount(0)
+    r2.setVoiceCatalog(catalog('on'))
+    await ageCatalog(page)
+    await page.reload()
+    await page.getByRole('link', { name: 'Cài đặt' }).filter({ visible: true }).click()
     await expect(card(page).getByRole('button', { name: 'Tải ngay' })).toBeVisible()
   })
 
