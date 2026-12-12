@@ -199,7 +199,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
 
 ### Player (sequential chain, one dev at a time; all Sonnet)
 
-- [ ] vn1-19 Player: voice changes never restart the sentence; emit contract
+- [x] vn1-19 Player: voice changes never restart the sentence; emit contract
   - Scenarios: audiobook.voice.change, audiobook.voice.change.paused, audiobook.follow.page (emit contract)
   - Files: `src/tts/player.ts`, `tests/unit/tts-player.test.ts`
   - Test: `npx vitest run tests/unit/tts-player.test.ts tests/unit/tts-prosody.test.ts`
