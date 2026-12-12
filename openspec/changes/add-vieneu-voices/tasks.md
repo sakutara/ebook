@@ -189,7 +189,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
   - UI: —
   - Done when: `chooseEngine` truth table is covered: `vieneu` only if (rollout on or beta) and `hq` and pack ready and gate ok and probe pass and not disabled this session; otherwise the fallback engine of `prefs.voice`.
 
-- [ ] vn1-18 Per-book narrator voices (G, P1 part)
+- [x] vn1-18 Per-book narrator voices (G, P1 part)
   - Scenarios: audiobook.narrator.genre, audiobook.narrator.choice, audiobook.narrator.reset, audiobook.narrator.default, audiobook.switch.tiny-choices, audiobook.book.offline, audiobook.book.resync, audiobook.catalog.removed
   - Files: `src/tts/book-voices.ts`, `src/tts/prosody.ts`, `tests/unit/book-voices.test.ts`, `tests/unit/tts-prosody.test.ts`
   - Test: `npx vitest run tests/unit/book-voices.test.ts tests/unit/tts-prosody.test.ts`
