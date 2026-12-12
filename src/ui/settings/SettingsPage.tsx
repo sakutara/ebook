@@ -9,6 +9,7 @@ import { AudioPanel } from '../audio/AudioPanel'
 import { removeSavedCopies } from '../cache-actions'
 import { useBackClose } from '../useBackClose'
 import { openWhatsNew } from '../WhatsNew'
+import { formatBytes, formatMb } from '../../util/format-bytes'
 
 export interface SettingsProps {
   db: AppDB
@@ -30,13 +31,6 @@ interface StorageInfo {
 }
 
 const EMPTY_STATS = { count: 0, bytes: 0 }
-
-const MB_BYTES = 1048576
-const MB_FORMAT: Intl.NumberFormatOptions = { minimumFractionDigits: 1, maximumFractionDigits: 1 }
-
-function formatMb(bytes: number): string {
-  return (bytes / MB_BYTES).toLocaleString('vi-VN', MB_FORMAT)
-}
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
@@ -121,13 +115,6 @@ const SORTS: { value: SortKey; label: string }[] = [
 
 /** Read past this fraction counts as finished ("Xoá truyện đã đọc xong"). */
 const FINISHED = 0.99
-
-/** Human size with a unit that fits: "820 KB", "8,5 MB", "35,4 GB". */
-function formatBytes(bytes: number): string {
-  if (bytes < MB_BYTES) return `${Math.max(0, Math.round(bytes / 1024)).toLocaleString('vi-VN')} KB`
-  if (bytes < 1024 * MB_BYTES) return `${formatMb(bytes)} MB`
-  return `${(bytes / (1024 * MB_BYTES)).toLocaleString('vi-VN', MB_FORMAT)} GB`
-}
 
 async function progressById(db: AppDB): Promise<Map<string, number>> {
   const rows = await db.progress.toArray()
