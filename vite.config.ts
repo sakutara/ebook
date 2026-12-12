@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { defineConfig, type Plugin } from 'vite'
 import preact from '@preact/preset-vite'
 import tailwindcss from '@tailwindcss/vite'
-import { VitePWA } from 'vite-plugin-pwa'
+import { VitePWA, type VitePWAOptions } from 'vite-plugin-pwa'
 
 // Type-only: this config is compiled without the WebWorker lib. Erased at build; the runtimeCaching
 // function below is serialised into the service worker, where `self` is the worker global.
@@ -33,6 +33,42 @@ function cfBeaconPlugin(): Plugin {
     },
   }
 }
+
+// Service worker (Workbox) options, exported so tests/unit/vite-config-tts.test.ts can check them.
+// The vendored g2p wasm (3.4 MB, src/tts/engines/vendor/vieneu-tts-web/dist) is kept out of the
+// precache and cached at runtime in `tts-engine` (CacheFirst): design.md L, risk 7.
+export const workboxOptions = {
+  navigateFallback: 'index.html',
+  maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+  globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2,json}'],
+  globIgnores: ['**/*.wasm'],
+  // Add runtimeCaching entries only for remote resources named in design.md.
+  runtimeCaching: [
+    {
+      // Workbox serialises this function into the SW: it must not reference outer variables.
+      urlPattern: ({ url }) =>
+        /^\/books\/[a-z0-9-]+\/cover\.jpg$/.test(url.pathname) && url.origin !== self.location.origin,
+      handler: 'CacheFirst',
+      options: {
+        cacheName: 'covers',
+        expiration: { maxEntries: 3000, maxAgeSeconds: 31536000 },
+        cacheableResponse: { statuses: [0, 200] },
+      },
+    },
+    {
+      // Vendored sea_g2p wasm, emitted as assets/sea_g2p_bg-<hash>.wasm (name matched, base path free).
+      // Same-origin only; the hash in the name makes each build's file a distinct entry.
+      urlPattern: ({ url }) =>
+        url.origin === self.location.origin && /\/sea_g2p_bg-[^/]+\.wasm$/.test(url.pathname),
+      handler: 'CacheFirst',
+      options: {
+        cacheName: 'tts-engine',
+        expiration: { maxEntries: 4, maxAgeSeconds: 31536000 },
+        cacheableResponse: { statuses: [200] },
+      },
+    },
+  ],
+} satisfies NonNullable<VitePWAOptions['workbox']>
 
 export default defineConfig({
   base,
@@ -71,25 +107,7 @@ export default defineConfig({
           { src: 'maskable-icon-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
-      workbox: {
-        navigateFallback: 'index.html',
-        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
-        globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2,json}'],
-        // Add runtimeCaching entries only for remote resources named in design.md.
-        runtimeCaching: [
-          {
-            // Workbox serialises this function into the SW: it must not reference outer variables.
-            urlPattern: ({ url }) =>
-              /^\/books\/[a-z0-9-]+\/cover\.jpg$/.test(url.pathname) && url.origin !== self.location.origin,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'covers',
-              expiration: { maxEntries: 3000, maxAgeSeconds: 31536000 },
-              cacheableResponse: { statuses: [0, 200] },
-            },
-          },
-        ],
-      },
+      workbox: workboxOptions,
     }),
   ],
   test: {
