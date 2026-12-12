@@ -1,4 +1,5 @@
 import type { AudioOut } from './audio-out'
+import { deviceVoiceFor } from './book-voices'
 import { prosodyFor } from './prosody'
 import { engineOf, type AudioPrefs } from './prefs'
 import type { BookText, Engine, Pcm, Utterance } from './types'
@@ -24,6 +25,8 @@ export interface PlayerDeps {
   engineFor(engine: string): Promise<Engine>
   out: AudioOut
   prefs: AudioPrefs
+  /** The voice for one utterance on an engine; default is the reader's settings. */
+  voiceFor?(u: Utterance, engine: string): string
   onState(s: PlayerState): void
 }
 
@@ -37,6 +40,8 @@ export interface Player {
   /** Moves by chapters; back goes to this chapter's start first. */
   skipChapter(delta: 1 | -1): void
   setPrefs(p: AudioPrefs): void
+  /** Voice settings or catalog changed: drops and re-renders queued items not yet playing. */
+  voicesChanged(): void
   stop(): void
 }
 
@@ -49,6 +54,14 @@ interface Item {
   u: Utterance
 }
 
+interface Queued {
+  item: Item
+  engine: string
+  voice: string
+  eng: Engine
+  pcm: Promise<Pcm> | null
+}
+
 export function createPlayer(deps: PlayerDeps): Player {
   const { text, out } = deps
   let prefs = deps.prefs
@@ -56,6 +69,10 @@ export function createPlayer(deps: PlayerDeps): Player {
   let engine: Engine | null = null
   /** Paused in the middle of a clip that the audio clock still holds. */
   let suspended = false
+  /** Drops and re-renders the queue of the running pass, if any. */
+  let requeue: (() => void) | null = null
+  const voiceOf = (u: Utterance, name: string): string =>
+    deps.voiceFor ? deps.voiceFor(u, name) : deviceVoiceFor(u, prefs)
   let state: PlayerState = { status: 'idle', pos: null, utterance: null }
 
   const set = (s: Partial<PlayerState>): void => {
@@ -88,6 +105,7 @@ export function createPlayer(deps: PlayerDeps): Player {
   function halt(): void {
     token++
     suspended = false
+    requeue = null
     engine?.flush()
     out.stopClip()
   }
@@ -97,21 +115,36 @@ export function createPlayer(deps: PlayerDeps): Player {
     const live = (): boolean => my === token
     set({ status: 'loading' })
     try {
-      const eng = await deps.engineFor(engineOf(prefs.voice))
+      const first0 = engineOf(prefs.voice)
+      const eng = await deps.engineFor(first0)
       if (!live()) return
       engine = eng
-      const queue: { item: Item; pcm: Promise<Pcm> | null }[] = []
+      const engines = new Map<string, Engine>([[first0, eng]])
+      const queue: Queued[] = []
       let tail: Pos | null = from
+      let gen = 0
       const fill = async (): Promise<void> => {
+        const mine = gen
         while (tail && queue.length <= (eng.kind === 'buffer' ? AHEAD : 0)) {
           const item: Item | null = await itemAt(tail)
-          if (!live()) return
-          tail = item && after(item.pos)
-          if (!item) return
-          const pcm = eng.kind === 'buffer' ? eng.synth(item.u.text, prosodyFor(item.u, prefs)) : null
+          if (!live() || mine !== gen) return
+          if (!item) {
+            tail = null
+            return
+          }
+          const voice = voiceOf(item.u, engineOf(prefs.voice))
+          const name = engineOf(voice)
+          let e = engines.get(name)
+          if (!e) {
+            e = await deps.engineFor(name)
+            if (!live() || mine !== gen) return
+            engines.set(name, e)
+          }
+          tail = after(item.pos)
+          const pcm = e.kind === 'buffer' ? e.synth(item.u.text, prosodyFor(item.u, prefs, voice)) : null
           // Rejections are handled when the clip's turn comes; never "unhandled" before that.
           pcm?.catch(() => {})
-          queue.push({ item, pcm })
+          queue.push({ item, engine: name, voice, eng: e, pcm })
         }
       }
       out.setVolumes(prefs)
@@ -120,6 +153,13 @@ export function createPlayer(deps: PlayerDeps): Player {
       let first = true
       let failures = 0
       let filling = fill()
+      requeue = () => {
+        gen++
+        if (queue.length > 0) tail = queue[0].item.pos
+        queue.length = 0
+        filling = filling.then(fill)
+        filling.catch(() => {})
+      }
       for (;;) {
         if (queue.length === 0) await filling
         if (!live()) return
@@ -129,7 +169,9 @@ export function createPlayer(deps: PlayerDeps): Player {
         filling = filling.then(fill)
         filling.catch(() => {})
         const { pos, u } = next.item
-        const p = prosodyFor(u, prefs)
+        const { voice, eng: cur } = next
+        engine = cur
+        const p = prosodyFor(u, prefs, voice)
         if (u.chapterStart && !first && prefs.jingle !== '') {
           out.fadeMusic(false)
           await out.wait(0.6)
@@ -147,8 +189,8 @@ export function createPlayer(deps: PlayerDeps): Player {
           }
           set({ status: suspended ? 'paused' : 'playing', pos, utterance: u })
           if (pcm) await out.playVoice(pcm, p.gapSeconds)
-          else if (eng.kind === 'live') {
-            await eng.speak(u.text, { ...p, volume: prefs.voiceVolume })
+          else if (cur.kind === 'live') {
+            await cur.speak(u.text, { ...p, volume: prefs.voiceVolume })
             if (live()) await out.wait(p.gapSeconds)
           }
           failures = 0
@@ -159,6 +201,7 @@ export function createPlayer(deps: PlayerDeps): Player {
         }
         if (!live()) return
       }
+      requeue = null
       out.fadeMusic(false)
       set({ status: 'idle', utterance: null })
     } catch (e) {
@@ -236,6 +279,9 @@ export function createPlayer(deps: PlayerDeps): Player {
         }
       })
     },
+    voicesChanged() {
+      requeue?.()
+    },
     setPrefs(next) {
       const old = prefs
       prefs = next
@@ -244,9 +290,8 @@ export function createPlayer(deps: PlayerDeps): Player {
       if (old.music !== next.music) void out.setMusic(next.music)
       const voiceChanged = (['voice', 'dialogueVoice', 'rate', 'pitch', 'expressive'] as const).some((k) => old[k] !== next[k])
       if (!voiceChanged) return
-      halt()
-      // While paused, the new voice is heard from the same sentence on resume.
-      if (state.status !== 'paused' && state.pos) void run(state.pos)
+      // The sentence being spoken is never restarted: queued ones are re-rendered.
+      requeue?.()
     },
     stop() {
       halt()
