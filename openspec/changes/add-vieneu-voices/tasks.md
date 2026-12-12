@@ -54,7 +54,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
   - Done when: the manifest has the 8 files with R2 key `tts/vieneu-v1/<name>`, size and sha256 (total 271 806 804 bytes); the script fetches the pinned files, checks size and sha256, and prints the `wrangler r2 object put` lines; it never runs wrangler. The real sha256 values are filled by the owner or TL once (script run needs network); the unit test checks the sizes sum and the shape.
   - Note: needs network once to compute sha256. The TL runs `node scripts/tts-pack.mjs --write-manifest` in the main checkout and hands the result to the dev, or the dev leaves them as `TODO-OWNER` and the TL fills them before merge.
 
-- [ ] vn1-3 Shared types and prefs
+- [x] vn1-3 Shared types and prefs
   - Scenarios: audiobook.switch.tiny-choices (prefs part)
   - Files: `src/tts/types.ts` (`EngineName`, `Voice.engine`, `Utterance.speaker?` is P3), `src/tts/hq-types.ts` (`PackState`, `Gate`, `EngineInputs`, `VieneuFileName`), `src/tts/prefs.ts` (`hq: boolean`, default true, `cleanAudioPrefs`), `tests/unit/tts-prefs.test.ts`
   - Test: `npx vitest run tests/unit/tts-prefs.test.ts && npx tsc -b`
