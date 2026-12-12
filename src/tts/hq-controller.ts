@@ -172,7 +172,11 @@ export function createHqDeps(o: {
     r2Base: o.r2Base,
     appVersion: o.appVersion,
     metered: o.metered,
-    rollout: async () => (await o.catalog.current()).rollout,
+    rollout: async () => {
+      // Pick up a newer catalog first (10-minute freshness; offline or 404 keeps the stored one), but never wait long.
+      await Promise.race([o.catalog.refresh().catch(() => {}), new Promise<void>((r) => setTimeout(r, 3000))])
+      return (await o.catalog.current()).rollout
+    },
     isBeta: () => isBetaDevice(db),
     gate: () => staticGate(),
     tinyRtf: async () => {

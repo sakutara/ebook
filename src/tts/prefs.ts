@@ -33,7 +33,11 @@ export const DEFAULT_AUDIO_PREFS: AudioPrefs = {
 
 const KEY = 'audio.prefs'
 
-export const engineOf = (voice: string): string => voice.slice(0, voice.indexOf(':'))
+/** `tinyvoca:1` and `system:x` name their engine; a bare catalog id (`thien-minh`) is a Turbo voice. */
+export const engineOf = (voice: string): string => {
+  const i = voice.indexOf(':')
+  return i < 0 ? 'vieneu' : voice.slice(0, i)
+}
 
 export function cleanAudioPrefs(raw: unknown): AudioPrefs {
   const p = (raw ?? {}) as Partial<AudioPrefs>
