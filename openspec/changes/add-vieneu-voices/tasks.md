@@ -139,7 +139,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
 
 ### Engine, pack, probe, selection
 
-- [ ] vn1-12 Pack downloader (C)
+- [x] vn1-12 Pack downloader (C)
   - Scenarios: audiobook.hq.download, audiobook.hq.download.integrity, audiobook.hq.offline (state part), audiobook.hq.delete (data part)
   - Files: `src/tts/vieneu-pack.ts`, `tests/unit/vieneu-pack.test.ts`
   - Test: `npx vitest run tests/unit/vieneu-pack.test.ts`
