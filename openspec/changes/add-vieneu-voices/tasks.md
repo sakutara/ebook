@@ -165,7 +165,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
   - UI: —
   - Done when: with `VITE_TTS_FAKE_VIENEU=1`, `engineFor('vieneu')` returns a fake that renders tones proportional to text length with latency and failure set through `window.__fakeVieneu` and records voice ids; the flag is inlined false and dead-code-removed in a production build (the build contains no fake); `mockR2` serves small dummy `tts/vieneu-v1/*` files with Range support and a test-only manifest (sizes, sha256) selected by the same flag; `playwright.config.ts` sets the flag. Build output restored afterwards (`git checkout -- docs`).
 
-- [ ] vn1-15 Build: runtime cache for the vendored wasm (L)
+- [x] vn1-15 Build: runtime cache for the vendored wasm (L)
   - Scenarios: audiobook.hq.offline (runtime part)
   - Files: `vite.config.ts`, `tests/unit/vite-config-tts.test.ts`
   - Test: `npx vitest run tests/unit/vite-config-tts.test.ts && npm run build && node -e "const s=require('fs').readFileSync('docs/sw.js','utf8');if(!s.includes('tts-engine'))process.exit(1)"; git checkout -- docs`
