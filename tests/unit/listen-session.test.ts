@@ -101,12 +101,48 @@ describe('listen-stats.session.music-any', () => {
 })
 
 describe('listen-stats.session.engine-first', () => {
-  it('listen-stats.session.engine-first: the record keeps the engine of the first played moment', () => {
+  it('listen-stats.session.engine-first: an engine change closes the session; the first record keeps its engine and minutes, the next opens vieneu', () => {
+    const s = createListenSession(localDay)
+    s.playing(T0, TINY)
+    expect(s.playing(T0 + 3 * MIN, { ...TINY, engine: 'vieneu' })).toEqual({
+      book: 'truyen-a',
+      day: DAY,
+      engine: 'tinyvoca',
+      minutes: 3,
+      music: true,
+      jingle: false,
+    })
+    expect(s.end(T0 + 5 * MIN)).toEqual({
+      book: 'truyen-a',
+      day: DAY,
+      engine: 'vieneu',
+      minutes: 2,
+      music: true,
+      jingle: false,
+    })
+  })
+
+  it('listen-stats.session.engine-first: a change during a short pause closes the halted session at the halt', () => {
     const s = createListenSession(localDay)
     s.playing(T0, TINY)
     s.halted(T0 + 40 * SEC)
-    s.playing(T0 + 41 * SEC, { ...TINY, engine: 'system' })
-    expect(s.end(T0 + 81 * SEC)?.engine).toBe('tinyvoca')
+    expect(s.playing(T0 + 41 * SEC, { ...TINY, engine: 'system' })?.engine).toBe('tinyvoca')
+    expect(s.end(T0 + 81 * SEC)?.engine).toBe('system')
+  })
+})
+
+describe('listen-stats.session.engine-vieneu', () => {
+  it('listen-stats.session.engine-vieneu: 2 min with the high-quality voice gives one record with engine vieneu', () => {
+    const s = createListenSession(localDay)
+    expect(s.playing(T0, { ...TINY, engine: 'vieneu' })).toBeNull()
+    expect(s.end(T0 + 2 * MIN)).toEqual({
+      book: 'truyen-a',
+      day: DAY,
+      engine: 'vieneu',
+      minutes: 2,
+      music: true,
+      jingle: false,
+    })
   })
 })
 
