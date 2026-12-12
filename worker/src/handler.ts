@@ -53,7 +53,11 @@ export interface EdgeCache {
 
 type ByteRange = { start: number; end: number } | 'unsatisfiable'
 
-const CORS_PUBLIC = { 'Access-Control-Allow-Origin': '*' }
+const CORS_PUBLIC = {
+  'Access-Control-Allow-Origin': '*',
+  // The app reads Content-Range (pack downloader) and ETag (catalog) across origins.
+  'Access-Control-Expose-Headers': 'Content-Length, Content-Range, Accept-Ranges, ETag',
+}
 const PUBLIC_METHODS = 'GET, HEAD, OPTIONS'
 
 export async function handle(

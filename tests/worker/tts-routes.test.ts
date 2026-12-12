@@ -30,6 +30,19 @@ describe('worker tts routes', () => {
     expect(await res.text()).toBe('{"schema":1}')
   })
 
+  it('worker.tts.range: a 206 exposes Content-Range and Accept-Ranges to the cross-origin app', async () => {
+    const { bucket, send } = setup()
+    await bucket.put(MODEL, bytes(100))
+
+    const res = await send(`/${MODEL}`, { headers: { Range: 'bytes=0-9' } })
+
+    expect(res.status).toBe(206)
+    const expose = res.headers.get('Access-Control-Expose-Headers') ?? ''
+    expect(expose).toContain('Content-Range')
+    expect(expose).toContain('Accept-Ranges')
+    expect(expose).toContain('ETag')
+  })
+
   it('worker.tts.public: missing tts/ key answers 404 with CORS', async () => {
     const { send } = setup()
 
