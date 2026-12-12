@@ -30,7 +30,7 @@ export interface Catalog {
 export interface ListenRow {
   day: string
   book: string
-  engine: 'tinyvoca' | 'system'
+  engine: 'tinyvoca' | 'system' | 'vieneu'
   music: 0 | 1
   jingle: 0 | 1
   sessions: number

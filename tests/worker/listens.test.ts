@@ -59,6 +59,15 @@ describe('parseListens', () => {
     expect(out !== 'bad' && out.rows).toHaveLength(50)
   })
 
+  it('worker.listens.vieneu: engines vieneu, tinyvoca and system are accepted and kept by engine, other is rejected', () => {
+    const out = parseListens(
+      body([session({ engine: 'vieneu' }), session({ engine: 'tinyvoca' }), session({ engine: 'system' }), session({ engine: 'other' })]),
+      NOW,
+    )
+    expect(out.rows.map((r) => r.engine)).toEqual(['vieneu', 'tinyvoca', 'system'])
+    expect(out.rejected).toBe(1)
+  })
+
   it('worker.listens.validation: each invalid item is rejected', () => {
     const bad: Record<string, unknown>[] = [
       { book: 'Dam Ky' },
