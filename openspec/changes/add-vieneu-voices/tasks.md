@@ -217,7 +217,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
   - Done when: look-ahead is `AHEAD = 4` sentences for TinyVoca and 20 to 60 s of estimated audio for Turbo; `useEngine(name, 'upgrade')` pre-loads while the old engine keeps playing, renders not-yet-playing items with the new engine, plays the new render at the first boundary where it has resolved and never flips back; every index plays once in order with fake engines and delays; `onEngine({name, reason})` fires once; a failed pre-load is logged and playback continues; `pos` is emitted once per index across the bridge.
   - Model: sonnet.
 
-- [ ] vn1-21 Player: fallback, user switch, streamed first piece
+- [x] vn1-21 Player: fallback, user switch, streamed first piece
   - Scenarios: audiobook.switch.fallback, audiobook.switch.underrun, audiobook.switch.user, audiobook.switch.no-fallback
   - Files: `src/tts/player.ts`, `tests/unit/tts-player.test.ts`
   - Test: `npx vitest run tests/unit/tts-player.test.ts tests/unit/audio-out-pieces.test.ts`
