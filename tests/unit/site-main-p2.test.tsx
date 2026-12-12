@@ -24,7 +24,8 @@ vi.mock('../../src/sync/sync-engine', () => ({
   createSyncEngine: () => ({ start: () => {}, flush: () => Promise.resolve() }),
 }))
 vi.mock('../../src/stats/listen-queue', () => ({ createListenQueue: () => ({ start: () => {} }) }))
-vi.mock('../../src/ui/reader/useListen', () => ({ setListenQueue: () => {} }))
+vi.mock('../../src/ui/reader/useListen', () => ({ setListenQueue: () => {}, setHqController: () => {} }))
+vi.mock('../../src/tts/hq-instance', () => ({ getHqController: () => ({}) }))
 vi.mock('../../src/pwa', () => ({ initPWA: () => {} }))
 vi.mock('../../src/services', () => ({
   getServices: () => ({ db: null, cacheDeps: {}, catalogSync: { start: () => Promise.resolve() } }),

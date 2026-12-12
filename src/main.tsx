@@ -12,7 +12,8 @@ import { createSiteQueue } from './stats/site-queue'
 import { createSiteStats, setSiteStats, siteStats, type CtxReader, type UserReader } from './stats/site-stats'
 import { type AppMode, type Screen, type UserState } from './stats/site-model'
 import { APP_VERSION } from './changelog'
-import { setListenQueue } from './ui/reader/useListen'
+import { setHqController, setListenQueue } from './ui/reader/useListen'
+import { getHqController } from './tts/hq-instance'
 import { initPWA } from './pwa'
 import { route, startRouter, type Route } from './router'
 import { effect } from '@preact/signals'
@@ -27,6 +28,7 @@ import { captureBetaFlag } from './tts/hq-beta'
 
 initPWA()
 void captureBetaFlag(db)
+setHqController(getHqController())
 const engine = createSyncEngine(
   db,
   createRoutingAdapter(

@@ -1,0 +1,74 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, render, screen } from '@testing-library/preact'
+import { AppDB } from '../../src/db/db'
+import type { HqController, HqSnapshot } from '../../src/tts/hq-controller'
+
+let snap: HqSnapshot = { kind: 'offer', metered: false }
+const ctl = {
+  subscribe: () => () => {},
+  getSnapshot: () => snap,
+  init: vi.fn(async () => {}),
+  accept: vi.fn(),
+  cancel: vi.fn(),
+  later: vi.fn(),
+  retry: vi.fn(async () => {}),
+  remove: vi.fn(async () => {}),
+  destroy: vi.fn(),
+} satisfies HqController
+
+vi.mock('../../src/tts/hq-instance', () => ({ getHqController: () => ctl, onMetered: () => false }))
+
+import { AudioPanel } from '../../src/ui/audio/AudioPanel'
+import { AudioSheet } from '../../src/ui/reader/AudioSheet'
+
+let db: AppDB
+beforeEach(() => {
+  db = new AppDB(`audiohq-${crypto.randomUUID()}`)
+  snap = { kind: 'offer', metered: false }
+})
+afterEach(() => {
+  cleanup()
+  db.close()
+})
+
+describe('audio panel high-quality section', () => {
+  it('audiobook.hq.offer: Settings panel shows the section with the card', () => {
+    render(<AudioPanel db={db} />)
+    expect(screen.getByRole('heading', { name: /Giọng chất lượng cao/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Tải/ })).toBeTruthy()
+    expect(screen.getByText(/272 MB/)).toBeTruthy()
+    expect(screen.getByText(/Wi-Fi/)).toBeTruthy()
+    expect(ctl.init).toHaveBeenCalled()
+  })
+
+  it('audiobook.manage.layout.narrow: the reader sheet shows the same section', () => {
+    render(<AudioSheet db={db} onPreview={() => {}} onClose={() => {}} />)
+    const h = screen.getByRole('heading', { name: /Giọng chất lượng cao/ })
+    const host = screen.getByRole('dialog', { name: 'Nghe truyện' })
+    expect(host.contains(h)).toBe(true)
+    expect(host.className).toMatch(/fixed inset-x-0 bottom-0/)
+    expect(host.className).toMatch(/rounded-t-3xl/)
+    expect(host.className).toMatch(/max-h-\[80dvh\]/)
+    const scroller = h.closest('.overflow-y-auto')
+    expect(scroller).toBeTruthy()
+    expect(host.contains(scroller)).toBe(true)
+    expect(screen.getByText(/272 MB/)).toBeTruthy()
+  })
+
+  it('audiobook.manage.layout.wide: floating card host has lg variants', () => {
+    render(<AudioSheet db={db} onPreview={() => {}} onClose={() => {}} />)
+    const host = screen.getByRole('dialog', { name: 'Nghe truyện' })
+    expect(host.className).toMatch(/lg:right-4/)
+    expect(host.className).toMatch(/lg:w-96/)
+    expect(host.className).toMatch(/lg:rounded-3xl/)
+    expect(host.className).not.toMatch(/overflow-x/)
+    expect(host.contains(screen.getByRole('heading', { name: /Giọng chất lượng cao/ }))).toBe(true)
+  })
+
+  it('audiobook.manage.layout.wide: section is hidden when the rollout says so', () => {
+    snap = { kind: 'hidden', metered: false }
+    render(<AudioPanel db={db} />)
+    expect(screen.queryByRole('heading', { name: /Giọng chất lượng cao/ })).toBeNull()
+    expect(screen.getByRole('heading', { name: /Giọng đọc/ })).toBeTruthy()
+  })
+})
