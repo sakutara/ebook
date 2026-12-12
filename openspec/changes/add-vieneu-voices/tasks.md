@@ -293,7 +293,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
 
 ### E2E
 
-- [ ] vn1-29 e2e: offer, download, resume, offline, rollout, catalog default
+- [x] vn1-29 e2e: offer, download, resume, offline, rollout, catalog default
   - Scenarios: audiobook.hq.offer, audiobook.hq.download, audiobook.hq.offline, audiobook.hq.delete, audiobook.hq.layout.narrow, audiobook.hq.layout.wide, audiobook.rollout.beta, audiobook.rollout.flag, audiobook.rollout.on, audiobook.catalog.builtin, audiobook.catalog.refresh
   - Files: `tests/e2e/hq-voice.spec.ts`
   - Test: `npx playwright test tests/e2e/hq-voice.spec.ts`; afterwards `git checkout -- docs`
