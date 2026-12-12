@@ -181,7 +181,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
   - UI: —
   - Done when: `staticGate` matrix (SIMD, module workers, `deviceMemory` < 3 fails, iOS without `deviceMemory` passes); `predictedSlow(tinyRtf)` at 0.5; `probe(engine)` (warm-up plus two calibration sentences, pass at RTF <= 0.8) writes `tts.vieneu.probe`; re-probe when the minor version changes or on "Thử lại"; unknown TinyVoca RTF shows the offer.
 
-- [ ] vn1-17 Engine choice (E, pure)
+- [x] vn1-17 Engine choice (E, pure)
   - Scenarios: audiobook.rollout.beta, audiobook.rollout.on, audiobook.switch.fallback (session disable)
   - Files: `src/tts/engine-choice.ts`, `tests/unit/engine-choice.test.ts`
   - Test: `npx vitest run tests/unit/engine-choice.test.ts`
