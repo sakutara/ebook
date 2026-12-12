@@ -45,7 +45,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
   - UI: —
   - Done when: the vendored module imports under vitest (exports `VieneuTTS`, `MODEL_FILES`, preset list, `supportIssue`), `tsc -b` is green, the README pins the commit, and no file of the folder is edited by hand. The dev copies from a pinned clone of the upstream repo (the TL provides the clone path; devs do not need network). No new npm dependency.
 
-- [ ] vn1-2 Model manifest and owner script (O)
+- [x] vn1-2 Model manifest and owner script (O)
   - Scenarios: — (supports audiobook.hq.download.integrity)
   - Files: `scripts/tts-pack.mjs`, `src/tts/vieneu-manifest.ts`, `tests/unit/vieneu-manifest.test.ts`
   - Test: `npx vitest run tests/unit/vieneu-manifest.test.ts && node scripts/tts-pack.mjs --help`
