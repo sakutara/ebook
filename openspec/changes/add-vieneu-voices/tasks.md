@@ -274,7 +274,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
   - UI: W3 embedded in the panel (Settings and reader sheet)
   - Done when: the section renders `HqVoiceCard` in both hosts; hidden when the rollout says so; the existing TinyVoca download and preview paths are unchanged.
 
-- [ ] vn1-27 Book voice sheet, narrator part (W2)
+- [x] vn1-27 Book voice sheet, narrator part (W2)
   - Scenarios: audiobook.narrator.genre, audiobook.narrator.choice, audiobook.narrator.reset, audiobook.preview.play, audiobook.switch.tiny-choices, audiobook.voicesheet.layout.narrow, audiobook.voicesheet.layout.wide, audiobook.motion.m4
   - Files: `src/ui/reader/BookVoiceSheet.tsx`, `tests/unit/book-voice-sheet.test.tsx`
   - Test: `npx vitest run tests/unit/book-voice-sheet.test.tsx`
