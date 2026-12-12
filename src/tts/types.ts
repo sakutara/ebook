@@ -1,3 +1,6 @@
+/** Which synthesis engine voices a Voice. */
+export type EngineName = 'vieneu' | 'tinyvoca' | 'system'
+
 /** A piece of speech that belongs together: a sentence, or part of a long one. */
 export interface Utterance {
   text: string
@@ -33,7 +36,7 @@ export interface Voice {
   id: string
   name: string
   description: string
-  engine: 'tinyvoca' | 'system'
+  engine: EngineName
 }
 
 /** Renders speech to samples, which we can queue ahead and mix with music. */

@@ -7,6 +7,8 @@ export interface AudioPrefs {
   rate: number
   pitch: number
   expressive: boolean
+  /** High-quality (VieNeu) voice wanted on this device. Default on. */
+  hq: boolean
   /** Track id, or '' for none. */
   music: string
   jingle: string
@@ -21,6 +23,7 @@ export const DEFAULT_AUDIO_PREFS: AudioPrefs = {
   rate: 1,
   pitch: 0,
   expressive: true,
+  hq: true,
   music: '',
   jingle: 'builtin:chuong',
   voiceVolume: 1,
@@ -46,6 +49,7 @@ export function cleanAudioPrefs(raw: unknown): AudioPrefs {
     rate: num(p.rate, 0.7, 1.5, d.rate),
     pitch: num(p.pitch, -3, 3, d.pitch),
     expressive: typeof p.expressive === 'boolean' ? p.expressive : d.expressive,
+    hq: typeof p.hq === 'boolean' ? p.hq : d.hq,
     music: str(p.music, d.music),
     jingle: str(p.jingle, d.jingle),
     voiceVolume: num(p.voiceVolume, 0, 1, d.voiceVolume),
