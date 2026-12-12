@@ -208,7 +208,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
   - Done when: `PlayerDeps.voiceFor(u, engine)` replaces the prefs voice choice (default dep keeps today's result); every queue item stores `{engine, voice, pcm}`; `setPrefs` no longer calls `halt()` for voice, dialogueVoice, rate, pitch, expressive (any engine) and calls the new `voicesChanged()` which drops and re-renders items not yet playing; the existing test "audiobook.voice.change" is rewritten per design E4 (a1 once, then a2 with the new voice; the paused-speed half expects the resumed clip); `playing` with `pos` is emitted once per item when its audio starts, never for renders, look-ahead or re-renders.
   - Model: sonnet.
 
-- [ ] vn1-20 Player: seconds-based look-ahead and upgrade bridge
+- [x] vn1-20 Player: seconds-based look-ahead and upgrade bridge
   - Scenarios: audiobook.switch.upgrade
   - Files: `src/tts/player.ts`, `tests/unit/tts-player.test.ts`
   - Test: `npx vitest run tests/unit/tts-player.test.ts`
