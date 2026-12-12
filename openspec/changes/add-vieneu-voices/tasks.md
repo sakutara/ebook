@@ -336,7 +336,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
   - UI: —
   - Done when: version `1.2.0` becomes `1.2.1` (`node scripts/bump-version.mjs patch`, in the worktree); `src/changelog.ts` has a new top entry "1.2.1" in Vietnamese: the page now follows the voice (a tap on the page no longer stops it, it turns mid-sentence, it comes back when the reader returns to the page being read).
 
-- [ ] vn1-33 Release P1: minor bump and changelog (P)
+- [x] vn1-33 Release P1: minor bump and changelog (P)
   - Scenarios: — (release rule, merges do not trigger the auto-bump)
   - Files: `package.json`, `src/changelog.ts`, `tests/unit/changelog-p1.test.ts`
   - Test: `npx vitest run tests/unit/changelog-p1.test.ts && npm test`
