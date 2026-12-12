@@ -318,7 +318,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
   - Done when: `audiobook.follow.turn` (3+ page chapter, no input, page number increases); `audiobook.follow.tap` (mobile project, `page.touchscreen.tap` helper next to `tapTextArea`: toggling the menu by touch keeps following and "Về chỗ đang đọc" never shows); `audiobook.follow.page` extended (pressing back to the playing page makes both buttons disappear). The dev first measures the page count of the chapter in `book-v1.epub` (40 paragraphs, probably enough) and extends the fixture only if needed; the new tap test is shown to fail on the code before vn1-11 (note the commit used in the PR).
   - Model: sonnet.
 
-- [ ] vn1-32 e2e: real model, local only (not in the merge gate)
+- [x] vn1-32 e2e: real model, local only (not in the merge gate)
   - Scenarios: audiobook.hq.offline (real engine smoke)
   - Files: `tests/e2e/hq-voice-real.spec.ts`
   - Test: `npx playwright test tests/e2e/hq-voice-real.spec.ts` (skipped unless `VIENEU_PACK_DIR` points at a local copy of the 8 files)
