@@ -4,6 +4,7 @@ import { createPlayer, type PlayerState } from '../../src/tts/player'
 import { cleanAudioPrefs, DEFAULT_AUDIO_PREFS, type AudioPrefs } from '../../src/tts/prefs'
 import { prosodyFor } from '../../src/tts/prosody'
 import type { BufferEngine, SpeakParams, Utterance } from '../../src/tts/types'
+import { EngineFailure } from '../../src/tts/engines/vieneu'
 import g2p from '../../src/tts/engines/vendor/tinyvoca-g2p.js'
 
 const node = document.createTextNode('x')
@@ -250,6 +251,10 @@ describe('tts player', () => {
             }
           })
         },
+        playVoicePieces: () => ({
+          push: () => {},
+          finish: () => new Promise<void>((r) => void (release = () => ((release = null), r()))),
+        }),
         wait: async () => {},
         playJingle: async () => {},
         setMusic: async () => {},
@@ -336,6 +341,240 @@ describe('tts player', () => {
       expect(t.events).toEqual([])
       expect(warn).toHaveBeenCalled()
       warn.mockRestore()
+    })
+  })
+
+  describe('audiobook.switch: fallback, user switch, streamed first piece', () => {
+    type Cfg = {
+      count?: number
+      /** per-index synth behaviour for the Turbo engine */
+      turbo?: (i: number, text: string) => Promise<void> | void
+      loadFallback?: boolean
+    }
+    function rig(cfg: Cfg = {}) {
+      const count = cfg.count ?? 6
+      const book = [Array.from({ length: count }, (_, i) => utt(`s${i}`.padEnd(14, '.')))]
+      const idx = (text: string) => Number(text.slice(1).replace(/\./g, ''))
+      const log: string[] = []
+      const opts: unknown[] = []
+      const synthOpts: Record<string, unknown> = {}
+      const states: PlayerState[] = []
+      const events: { name: string; reason: string }[] = []
+      const released: string[] = []
+      const notes = { needVoice: 0, slow: 0 }
+      let releaseClip: (() => void) | null = null
+      const hold = () =>
+        new Promise<void>((r) => {
+          releaseClip = () => {
+            releaseClip = null
+            r()
+          }
+        })
+      let streams = 0
+      const out = {
+        unlock: () => {},
+        playVoice: (pcm: { samples: Float32Array }, _gap: number, o?: unknown) => {
+          opts.push(o)
+          log.push(String.fromCharCode(...pcm.samples))
+          return hold()
+        },
+        playVoicePieces: (o?: unknown) => {
+          streams++
+          opts.push(o)
+          return {
+            push: (pcm: { samples: Float32Array }) => void log.push('P' + String.fromCharCode(...pcm.samples)),
+            finish: () => hold(),
+          }
+        },
+        wait: async () => {},
+        playJingle: async () => {},
+        setMusic: async () => {},
+        fadeMusic: () => {},
+        setVolumes: () => {},
+        stopClip: () => releaseClip?.(),
+        pause: () => {},
+        resume: () => {},
+        close: () => {},
+      } as unknown as AudioOut
+      const pcmOf = (tag: string, text: string) => ({ samples: Float32Array.from(tag + text, (c) => c.charCodeAt(0)), sampleRate: 24000 })
+      const turbo = {
+        kind: 'buffer',
+        synth: async (text: string, _p: unknown, o?: { onPiece?: (p: unknown) => void }) => {
+          synthOpts[text] = o
+          await cfg.turbo?.(idx(text), text)
+          return pcmOf('V', text)
+        },
+        flush: () => {},
+      } as unknown as BufferEngine
+      const tiny = { kind: 'buffer', synth: async (text: string) => pcmOf('T', text), flush: () => {} } as unknown as BufferEngine
+      const player = createPlayer({
+        text: { sectionCount: () => book.length, utterances: async (i) => book[i] },
+        out,
+        prefs: { ...DEFAULT_AUDIO_PREFS, jingle: '' },
+        engineFor: async (name: string) => {
+          if (name === 'tinyvoca' && cfg.loadFallback === false) throw new Error('pack missing')
+          return name === 'vieneu' ? turbo : tiny
+        },
+        voiceFor: (_u: Utterance, name: string) => (name === 'vieneu' ? 'vieneu:1' : 'tinyvoca:1'),
+        onEngine: (e: { name: string; reason: string }) => events.push(e),
+        release: (name: string) => released.push(name),
+        onNeedVoice: () => void notes.needVoice++,
+        onSlow: () => void notes.slow++,
+        onState: (s: PlayerState) => states.push(s),
+      } as unknown as Parameters<typeof createPlayer>[0])
+      const tick = async (ms = 8) => {
+        releaseClip?.()
+        await new Promise((r) => setTimeout(r, ms))
+      }
+      const begin = async () => {
+        player.useEngine('vieneu', 'upgrade')
+        for (let i = 0; i < 10; i++) await Promise.resolve()
+        player.start({ section: 0, index: 0 })
+      }
+      return { release: () => releaseClip?.(), player, log, opts, synthOpts, states, events, released, notes, tick, begin, streams: () => streams }
+    }
+    const tags = (log: string[]) => log.map((l) => l.replace(/^P/, '').slice(0, 1) + l.replace(/^P/, '').slice(1, 3))
+
+    it('audiobook.switch.fallback: a Turbo crash re-renders that item with the fallback, then plays on', async () => {
+      const t = rig({
+        turbo: (i) => {
+          if (i === 2) throw new EngineFailure('out of memory')
+        },
+      })
+      await t.begin()
+      for (let i = 0; i < 12; i++) await t.tick()
+      expect(tags(t.log)).toEqual(['Vs0', 'Vs1', 'Ts2', 'Ts3', 'Ts4', 'Ts5'])
+      expect(t.released).toEqual(['vieneu'])
+      expect(t.events.at(-1)).toEqual({ name: 'tinyvoca', reason: 'fallback' })
+      expect(t.notes.slow).toBe(0)
+      expect(t.player.disabledThisSession()).toBe(true)
+      t.player.stop()
+      expect(t.player.disabledThisSession()).toBe(false)
+    })
+
+    it('audiobook.switch.fallback: two failed sentences in a row fall back; one failure is skipped', async () => {
+      const t = rig({
+        turbo: (i) => {
+          if (i === 1 || i === 2) throw new Error('bad sentence')
+        },
+      })
+      await t.begin()
+      for (let i = 0; i < 12; i++) await t.tick()
+      expect(tags(t.log)).toEqual(['Vs0', 'Ts2', 'Ts3', 'Ts4', 'Ts5'])
+      expect(t.released).toEqual(['vieneu'])
+      expect(t.events.at(-1)?.reason).toBe('fallback')
+    })
+
+    it('audiobook.switch.underrun: two waits over 1.5 s within 60 s fall back and record slow', async () => {
+      vi.useFakeTimers()
+      try {
+        const delay = [0, 2000, 9000, 0, 0, 0]
+        const t = rig({ turbo: (i) => new Promise<void>((r) => setTimeout(r, delay[i])) })
+        const adv = async (ms: number) => {
+          await vi.advanceTimersByTimeAsync(ms)
+        }
+        await t.begin()
+        await adv(10)
+        for (let i = 0; i < 40; i++) {
+          t.release()
+          await adv(500)
+        }
+        expect(tags(t.log)).toEqual(['Vs0', 'Vs1', 'Ts2', 'Ts3', 'Ts4', 'Ts5'])
+        expect(t.notes.slow).toBe(1)
+        expect(t.released).toEqual(['vieneu'])
+        expect(t.events.at(-1)?.reason).toBe('fallback')
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('audiobook.switch.underrun: a single slow wait does not fall back', async () => {
+      vi.useFakeTimers()
+      try {
+        const delay = [0, 2000, 0, 0, 0, 0]
+        const t = rig({ turbo: (i) => new Promise<void>((r) => setTimeout(r, delay[i])) })
+        await t.begin()
+        await vi.advanceTimersByTimeAsync(10)
+        for (let i = 0; i < 30; i++) {
+          t.release()
+          await vi.advanceTimersByTimeAsync(500)
+        }
+        expect(tags(t.log)).toEqual(['Vs0', 'Vs1', 'Vs2', 'Vs3', 'Vs4', 'Vs5'])
+        expect(t.released).toEqual([])
+        expect(t.notes.slow).toBe(0)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('audiobook.switch.no-fallback: a fallback that cannot start pauses at that item and asks for a voice', async () => {
+      const t = rig({
+        loadFallback: false,
+        turbo: (i) => {
+          if (i === 2) throw new EngineFailure('crash')
+        },
+      })
+      await t.begin()
+      for (let i = 0; i < 12; i++) await t.tick()
+      expect(tags(t.log)).toEqual(['Vs0', 'Vs1'])
+      expect(t.notes.needVoice).toBe(1)
+      expect(t.released).toEqual(['vieneu'])
+      const last = t.states.at(-1) as PlayerState
+      expect(last.status).toBe('paused')
+      expect(last.pos).toEqual({ section: 0, index: 2 })
+    })
+
+    it('audiobook.switch.user: switching to the fallback restarts the current sentence at once with the same pos', async () => {
+      const t = rig()
+      await t.begin()
+      await t.tick(10)
+      await t.tick()
+      await t.tick()
+      expect(t.states.at(-1)?.pos?.index).toBe(2)
+      const before = t.states.filter((s) => s.status === 'playing' && s.pos?.index === 2).length
+      t.player.useEngine('tinyvoca', 'user')
+      await new Promise((r) => setTimeout(r, 15))
+      expect(tags(t.log).slice(0, 4)).toEqual(['Vs0', 'Vs1', 'Vs2', 'Ts2'])
+      const after = t.states.filter((s) => s.status === 'playing' && s.pos?.index === 2).length
+      expect(after).toBe(before + 1)
+      expect(t.events.at(-1)).toEqual({ name: 'tinyvoca', reason: 'user' })
+      for (let i = 0; i < 6; i++) await t.tick()
+      expect(tags(t.log).slice(3)).toEqual(['Ts2', 'Ts3', 'Ts4', 'Ts5'])
+    })
+
+    it('audiobook.switch.first-piece: the first Turbo item streams pieces; later items are whole renders; a jump streams again', async () => {
+      const t = rig()
+      await t.begin()
+      await t.tick(10)
+      expect(t.streams()).toBe(1)
+      expect(typeof (t.synthOpts['s0'.padEnd(14, '.')] as { onPiece?: unknown })?.onPiece).toBe('function')
+      expect((t.synthOpts['s1'.padEnd(14, '.')] as { onPiece?: unknown } | undefined)?.onPiece).toBeUndefined()
+      await t.tick(10)
+      expect(t.opts[0]).toMatchObject({ stretch: true })
+      expect(t.opts[1]).toMatchObject({ stretch: true })
+      t.player.skip(1)
+      await new Promise((r) => setTimeout(r, 15))
+      expect(t.streams()).toBe(2)
+    })
+
+    it('audiobook.switch.single-engine: three failed sentences on one engine still end in the error state', async () => {
+      const t = rig({ loadFallback: true })
+      // no Turbo: the default (TinyVoca) engine throws on every sentence
+      const book = [Array.from({ length: 5 }, (_, i) => utt(`q${i}`))]
+      const states: PlayerState[] = []
+      const bad = { kind: 'buffer', synth: async () => Promise.reject(new Error('boom')), flush: () => {} } as unknown as BufferEngine
+      const out = { unlock() {}, playVoice: async () => {}, wait: async () => {}, playJingle: async () => {}, setMusic: async () => {}, fadeMusic() {}, setVolumes() {}, stopClip() {}, pause() {}, resume() {}, close() {} } as unknown as AudioOut
+      const p = createPlayer({
+        text: { sectionCount: () => 1, utterances: async () => book[0] },
+        out,
+        prefs: { ...DEFAULT_AUDIO_PREFS, jingle: '' },
+        engineFor: async () => bad,
+        onState: (s) => states.push(s),
+      })
+      p.start({ section: 0, index: 0 })
+      await new Promise((r) => setTimeout(r, 20))
+      expect(states.at(-1)?.status).toBe('error')
+      t.player.stop()
     })
   })
 })
