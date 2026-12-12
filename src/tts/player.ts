@@ -27,6 +27,8 @@ export interface PlayerDeps {
   prefs: AudioPrefs
   /** The voice for one utterance on an engine; default is the reader's settings. */
   voiceFor?(u: Utterance, engine: string): string
+  /** The engine now speaking changed (once per switch). */
+  onEngine?(e: { name: string; reason: 'start' | 'upgrade' | 'fallback' | 'user' }): void
   onState(s: PlayerState): void
 }
 
@@ -42,12 +44,24 @@ export interface Player {
   setPrefs(p: AudioPrefs): void
   /** Voice settings or catalog changed: drops and re-renders queued items not yet playing. */
   voicesChanged(): void
+  /** Changes engine at a sentence boundary. Only 'upgrade' is handled here. */
+  useEngine(name: string, reason: 'upgrade' | 'fallback' | 'user'): void
   stop(): void
 }
 
 /** Sentences rendered ahead of the one being spoken. */
 const AHEAD = 4
 const MAX_FAILURES = 3
+/**
+ * Turbo look-ahead is counted in seconds of estimated audio: keep at least TURBO_MIN_S
+ * queued (rides over short background throttles) and never more than TURBO_MAX_S (battery cap).
+ * The estimate is text length over a typical Vietnamese reading rate (about 14 characters
+ * per second at speed 1); it is an estimate only.
+ */
+const TURBO_MIN_S = 20
+const TURBO_MAX_S = 60
+const CHARS_PER_SECOND = 14
+export const estimateSeconds = (text: string, rate: number): number => text.length / CHARS_PER_SECOND / Math.max(0.1, rate)
 
 interface Item {
   pos: Pos
@@ -60,6 +74,9 @@ interface Queued {
   voice: string
   eng: Engine
   pcm: Promise<Pcm> | null
+  /** Render by the engine being upgraded to, for an item rendered before it was ready. */
+  alt?: Queued
+  done?: boolean
 }
 
 export function createPlayer(deps: PlayerDeps): Player {
@@ -71,6 +88,10 @@ export function createPlayer(deps: PlayerDeps): Player {
   let suspended = false
   /** Drops and re-renders the queue of the running pass, if any. */
   let requeue: (() => void) | null = null
+  /** Set once an upgrade engine has loaded; later runs start on it. Never goes back. */
+  let upgraded: { name: string; eng: Engine } | null = null
+  /** Hands a loaded engine to the running pass, if any. */
+  let bridge: ((name: string, e: Engine) => void) | null = null
   const voiceOf = (u: Utterance, name: string): string =>
     deps.voiceFor ? deps.voiceFor(u, name) : deviceVoiceFor(u, prefs)
   let state: PlayerState = { status: 'idle', pos: null, utterance: null }
@@ -106,6 +127,7 @@ export function createPlayer(deps: PlayerDeps): Player {
     token++
     suspended = false
     requeue = null
+    bridge = null
     engine?.flush()
     out.stopClip()
   }
@@ -115,24 +137,35 @@ export function createPlayer(deps: PlayerDeps): Player {
     const live = (): boolean => my === token
     set({ status: 'loading' })
     try {
-      const first0 = engineOf(prefs.voice)
-      const eng = await deps.engineFor(first0)
+      const first0 = upgraded ? upgraded.name : engineOf(prefs.voice)
+      const eng = upgraded ? upgraded.eng : await deps.engineFor(first0)
       if (!live()) return
       engine = eng
       const engines = new Map<string, Engine>([[first0, eng]])
       const queue: Queued[] = []
       let tail: Pos | null = from
       let gen = 0
+      let target = first0
+      let up: { name: string; eng: Engine } | null = null
+      let flipped = false
+      const secondsQueued = (): number => queue.reduce((n, q) => n + estimateSeconds(q.item.u.text, prefs.rate), 0)
+      const wantMore = (): boolean => {
+        const kind = (engines.get(target) ?? eng).kind
+        if (kind !== 'buffer') return queue.length <= 0
+        if (target !== 'vieneu') return queue.length <= AHEAD
+        const s = secondsQueued()
+        return s < TURBO_MIN_S && s < TURBO_MAX_S
+      }
       const fill = async (): Promise<void> => {
         const mine = gen
-        while (tail && queue.length <= (eng.kind === 'buffer' ? AHEAD : 0)) {
+        while (tail && wantMore()) {
           const item: Item | null = await itemAt(tail)
           if (!live() || mine !== gen) return
           if (!item) {
             tail = null
             return
           }
-          const voice = voiceOf(item.u, engineOf(prefs.voice))
+          const voice = voiceOf(item.u, target)
           const name = engineOf(voice)
           let e = engines.get(name)
           if (!e) {
@@ -146,6 +179,20 @@ export function createPlayer(deps: PlayerDeps): Player {
           pcm?.catch(() => {})
           queue.push({ item, engine: name, voice, eng: e, pcm })
         }
+      }
+      const renderNew = (q: Queued, e: Engine): Queued => {
+        const voice = voiceOf(q.item.u, up?.name ?? target)
+        const pcm = e.kind === 'buffer' ? e.synth(q.item.u.text, prosodyFor(q.item.u, prefs, voice)) : null
+        const alt: Queued = { item: q.item, engine: engineOf(voice), voice, eng: e, pcm }
+        pcm?.then(() => void (alt.done = true), () => {})
+        return alt
+      }
+      bridge = (name, e) => {
+        if (e.kind !== 'buffer' || up || name === target) return
+        engines.set(name, e)
+        up = { name, eng: e }
+        target = name
+        for (const q of queue) q.alt = renderNew(q, e)
       }
       out.setVolumes(prefs)
       void out.setMusic(prefs.music)
@@ -163,8 +210,20 @@ export function createPlayer(deps: PlayerDeps): Player {
       for (;;) {
         if (queue.length === 0) await filling
         if (!live()) return
-        const next = queue.shift()
+        let next = queue.shift()
         if (!next) break
+        if (up && next.engine !== up.name) {
+          // Bridge: the new render plays from the first boundary where it has resolved, then always.
+          const alt = next.alt ?? renderNew(next, up.eng)
+          if (flipped || alt.done) {
+            if (!flipped) {
+              flipped = true
+              if (engine && engine !== up.eng) engine.flush()
+              deps.onEngine?.({ name: up.name, reason: 'upgrade' })
+            }
+            next = alt
+          }
+        }
         // Fills run one after another, so utterances are queued in order.
         filling = filling.then(fill)
         filling.catch(() => {})
@@ -282,6 +341,19 @@ export function createPlayer(deps: PlayerDeps): Player {
     voicesChanged() {
       requeue?.()
     },
+    useEngine(name, reason) {
+      if (reason !== 'upgrade') return
+      if (upgraded?.name === name) return
+      deps.engineFor(name).then(
+        (e) => {
+          if (upgraded) return
+          upgraded = { name, eng: e }
+          if (bridge) bridge(name, e)
+          else deps.onEngine?.({ name, reason: 'upgrade' })
+        },
+        (e) => console.warn('upgrade pre-load failed; keeping the current voice', e),
+      )
+    },
     setPrefs(next) {
       const old = prefs
       prefs = next
@@ -295,6 +367,7 @@ export function createPlayer(deps: PlayerDeps): Player {
     },
     stop() {
       halt()
+      upgraded = null
       set({ status: 'idle', utterance: null, pos: null })
     },
   }
