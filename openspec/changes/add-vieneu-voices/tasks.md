@@ -239,7 +239,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
 
 ### Hooks, controller, wiring
 
-- [ ] vn1-23 HQ controller: download, probe, state for the UI
+- [x] vn1-23 HQ controller: download, probe, state for the UI
   - Scenarios: audiobook.hq.offer, audiobook.hq.download, audiobook.hq.weak, audiobook.rollout.beta, audiobook.rollout.on
   - Files: `src/tts/hq-controller.ts`, `src/ui/audio/useHqVoice.ts`, `tests/unit/hq-controller.test.ts`
   - Test: `npx vitest run tests/unit/hq-controller.test.ts`
