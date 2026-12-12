@@ -282,7 +282,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
   - UI: W2, W2a, W2c, W2d, W2e, M4
   - Done when: narrator select with "mặc định: <genre>" option; TinyVoca variant lists the 3 voices, writes `prefs.voice`, hides character rows, shows the note; preview toggle with `aria-pressed` and "Đang tạo…" then "Đang nghe thử", one at a time, chapter pauses; HQ switch `role="switch"` writes `prefs.hq`; "Về mặc định" with toast; focus order and Esc as in ui.md; icon fade uses `--dur-instant`, none under reduced motion. Character rows are added by vn3-6.
 
-- [ ] vn1-28 Listen bar chip, badge, toast motion, reader wiring (W1)
+- [x] vn1-28 Listen bar chip, badge, toast motion, reader wiring (W1)
   - Scenarios: audiobook.switch.upgrade, audiobook.switch.fallback, audiobook.motion.m2a, audiobook.motion.m2b, audiobook.narrator.genre
   - Files: `src/ui/reader/ListenBar.tsx`, `src/ui/Toast.tsx`, `src/ui/reader/ReaderPage.tsx`, `src/ui/reader/useListen.ts` (expose `engine` and `switchSeq`/last switch reason from `onEngine`; nothing else), `tests/unit/listen-bar-chip.test.tsx`, `tests/unit/toast-motion.test.tsx`, `tests/unit/use-listen-engine.test.tsx` (new cases only), `tests/unit/app.test.tsx` (toast exit fade)
   - Test: `npx vitest run tests/unit/listen-bar-chip.test.tsx tests/unit/toast-motion.test.tsx`
