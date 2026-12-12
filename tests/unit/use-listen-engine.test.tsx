@@ -243,4 +243,28 @@ describe('use-listen engine wiring', () => {
     emit('playing', 0)
     expect((window as unknown as { __ttsPlayed?: number[] }).__ttsPlayed).toBeUndefined()
   })
+
+  it('audiobook.switch.upgrade: engine, switch counter and reason follow onEngine; start and user switches are not announced', async () => {
+    await start()
+    expect(latest!.engine).toBeNull()
+    expect(latest!.switchSeq).toBe(0)
+    act(() => deps.onEngine!({ name: 'tinyvoca', reason: 'start' }))
+    expect(latest!.engine).toBe('tinyvoca')
+    expect(latest!.switchSeq).toBe(0)
+    act(() => deps.onEngine!({ name: 'vieneu', reason: 'upgrade' }))
+    expect(latest!.engine).toBe('vieneu')
+    expect(latest!.switchSeq).toBe(1)
+    expect(latest!.switchReason).toBe('upgrade')
+    act(() => deps.onEngine!({ name: 'vieneu', reason: 'user' }))
+    expect(latest!.switchSeq).toBe(1)
+  })
+
+  it('audiobook.switch.fallback: a fallback bumps the counter again with the reason fallback', async () => {
+    await start()
+    act(() => deps.onEngine!({ name: 'vieneu', reason: 'upgrade' }))
+    act(() => deps.onEngine!({ name: 'tinyvoca', reason: 'fallback' }))
+    expect(latest!.engine).toBe('tinyvoca')
+    expect(latest!.switchSeq).toBe(2)
+    expect(latest!.switchReason).toBe('fallback')
+  })
 })

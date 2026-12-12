@@ -1,8 +1,68 @@
+import { useEffect, useState } from 'preact/hooks'
 import { IconButton } from '../icons/Icon'
 import type { Listen } from './useListen'
 
+export interface VoiceChip {
+  name: string
+  /** The genre default narrator (adds "· mặc định"). */
+  isDefault: boolean
+  onOpen: () => void
+}
+
+const RING_HOLD_MS = 1200
+
+/** Voice chip, engine badge and the switch ring (ui.md W1, M2b). */
+function Chip(p: { voice: VoiceChip; badge?: 'hq' | 'fallback' | null; switchSeq?: number }) {
+  const [ring, setRing] = useState(false)
+  useEffect(() => {
+    if (!p.switchSeq) return
+    setRing(true)
+    const id = setTimeout(() => setRing(false), RING_HOLD_MS)
+    return () => clearTimeout(id)
+  }, [p.switchSeq])
+  const { voice: v } = p
+  return (
+    <div class="flex items-center justify-center gap-2">
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-label={`Giọng đọc: ${v.name}${v.isDefault ? ', mặc định theo thể loại' : ''}`}
+        onClick={v.onOpen}
+        class="relative inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-current/10 px-4 text-fluid-sm hover:bg-current/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      >
+        <span aria-hidden="true">
+          {v.name}
+          {v.isDefault ? ' · mặc định' : ''}
+        </span>
+        <span
+          data-ring
+          aria-hidden="true"
+          class={`pointer-events-none absolute inset-0 rounded-full ring-2 ring-accent motion-reduce:hidden transition-opacity ${
+            ring ? 'opacity-100 duration-(--dur-fast) ease-(--ease-out)' : 'opacity-0 duration-(--dur-base) ease-(--ease-in)'
+          }`}
+        />
+      </button>
+      {p.badge === 'hq' && (
+        <span aria-label="Giọng chất lượng cao" class="text-fluid-sm font-semibold">
+          HQ
+        </span>
+      )}
+      {p.badge === 'fallback' && <span class="text-fluid-sm opacity-75">Dự phòng</span>}
+    </div>
+  )
+}
+
 /** Player controls. `compact` is the pill that stays while the reader's other controls are hidden. */
-export function ListenBar(p: { listen: Listen; compact?: boolean; onSettings: () => void }) {
+export function ListenBar(p: {
+  listen: Listen
+  compact?: boolean
+  onSettings: () => void
+  voice?: VoiceChip
+  /** 'hq' while Turbo plays, 'fallback' after a failure, null/absent on a plain TinyVoca session. */
+  engineBadge?: 'hq' | 'fallback' | null
+  /** Counts engine switches; each change restarts the chip ring. */
+  switchSeq?: number
+}) {
   const { listen: l } = p
   const { status, message } = l.state
   const going = status === 'playing' || status === 'loading'
@@ -45,6 +105,7 @@ export function ListenBar(p: { listen: Listen; compact?: boolean; onSettings: ()
         <IconButton icon="close" label="Tắt nghe" onClick={l.stop} />
         {away}
       </div>
+      {p.voice && <Chip voice={p.voice} badge={p.engineBadge} switchSeq={p.switchSeq} />}
       <p role="status" aria-live="polite" class="text-center text-fluid-sm opacity-75 empty:hidden">
         {status === 'loading' ? 'Đang chuẩn bị giọng đọc…' : status === 'error' ? `Không đọc được: ${message ?? ''}` : ''}
       </p>
