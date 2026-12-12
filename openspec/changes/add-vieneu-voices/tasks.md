@@ -247,7 +247,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
   - UI: —
   - Done when: one subscribable store exposes `offer | loading | paused | checking | ready | weak | weak-after-probe | hidden (rollout beta, device not in beta)`; "Để sau" hides for this session; after the last file it runs the probe once; `weak-after-probe` keeps the pack and exposes delete and retry; metered detection reuses the existing helper through an argument (not a copy).
 
-- [ ] vn1-24 useListen: engine inputs, upgrade, playing engine
+- [x] vn1-24 useListen: engine inputs, upgrade, playing engine
   - Scenarios: audiobook.switch.upgrade, audiobook.switch.fallback, audiobook.switch.user, audiobook.switch.no-fallback, audiobook.hq.offline
   - Files: `src/ui/reader/useListen.ts`, `tests/unit/use-listen-engine.test.tsx`
   - Test: `npx vitest run tests/unit/use-listen-engine.test.tsx tests/unit/use-listen-follow.test.tsx tests/unit/use-listen-stats.test.tsx`
