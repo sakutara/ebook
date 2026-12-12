@@ -86,7 +86,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
   - UI: —
   - Done when: `isPublicKey` includes `tts/`; `rangeable(key)` covers `.epub` and `tts/vieneu-*/**` (206/416); `tts/vieneu-v<n>/**` is immutable one year, `tts/voice-catalog.json` is `max-age=300` with ETag; `contentTypeFor` handles `.onnx`/`.wasm`/`.json`/`.bin`; admin PUT to a `tts/vieneu-*` key is rejected; all existing worker tests stay green.
 
-- [ ] vn1-7 Stats: Worker and deployer accept and show `vieneu` (J)
+- [x] vn1-7 Stats: Worker and deployer accept and show `vieneu` (J)
   - Scenarios: worker.listens.vieneu, listen-stats.summary.vieneu
   - Files: `worker/src/listens.ts`, `deployer/src/types.ts`, `deployer/src/listen-summary.ts`, `deployer/src/ui/ListenSection.tsx`, `tests/worker/listens.test.ts`, `tests/deployer/listen-summary.test.ts`
   - Test: `npm run worker:typecheck && npx vitest run tests/worker/listens.test.ts tests/deployer/listen-summary.test.ts`
