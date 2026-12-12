@@ -4,6 +4,7 @@ import { AppDB } from '../../src/db/db'
 import { useListen, setHqController, type Listen } from '../../src/ui/reader/useListen'
 import { createListenRecorder, type ListenRecorder } from '../../src/stats/listen-recorder'
 import { saveAudioPrefs, DEFAULT_AUDIO_PREFS } from '../../src/tts/prefs'
+import { setBookNarrator } from '../../src/tts/book-voices'
 import type { PlayerState } from '../../src/tts/player'
 import type { ReaderAdapter } from '../../src/reader/adapter'
 import type { PackState } from '../../src/tts/hq-types'
@@ -135,6 +136,20 @@ describe('use-listen engine wiring', () => {
     // The store gets the pack from the cache, no download.
     const opts = vi.mocked(engines.createEngineStore).mock.calls[0][0]!
     await expect(opts.vieneu!()).resolves.toMatchObject({ files: { backbone: 'https://r2.test/b' }, cacheName: 'vieneu-pack-v1' })
+  })
+
+  it('audiobook.voice.change: a narrator written in the voice sheet is used from the next sentence of the running session', async () => {
+    packNow = { s: 'ready' }
+    await start()
+    const u = { text: 'Xin chào.', kind: 'narration' } as never
+    const before = deps.voiceFor!(u, 'vieneu')
+    await setBookNarrator(db, 'sach-mau', 'quynh-anh')
+    await act(async () => {
+      await latest!.voicesChanged()
+    })
+    expect(fakePlayer.voicesChanged).toHaveBeenCalledTimes(1)
+    expect(deps.voiceFor!(u, 'vieneu')).toMatch(/quynh-anh/)
+    expect(before).not.toMatch(/quynh-anh/)
   })
 
   it('audiobook.hq.offline: packReady() is checked only when the chosen engine is tinyvoca', async () => {

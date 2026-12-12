@@ -666,6 +666,7 @@ export function ReaderPage(p: { id: string } & ReaderDeps) {
           engine={listen.engine ?? 'tinyvoca'}
           preview={preview}
           pauseChapter={listen.pause}
+          onChange={() => void listen.voicesChanged()}
           onClose={() => setSheet(null)}
         />
       )}

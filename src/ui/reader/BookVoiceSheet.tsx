@@ -39,6 +39,8 @@ export interface BookVoiceSheetProps {
   preview: VoicePreview
   pauseChapter?: () => void
   onClose: () => void
+  /** Called after the book's narrator was written or reset (the running session re-reads it). */
+  onChange?: () => void
 }
 
 type PreviewState = 'idle' | 'rendering' | 'playing'
@@ -153,7 +155,7 @@ export function BookVoiceSheet(p: BookVoiceSheetProps) {
 
   function onNarrator(value: string) {
     if (turbo) {
-      void (value === '' ? resetBookNarrator(db, slug) : setBookNarrator(db, slug, value))
+      void (value === '' ? resetBookNarrator(db, slug) : setBookNarrator(db, slug, value)).then(() => p.onChange?.())
     } else {
       void saveAudioPrefs(db, { ...prefs, voice: value })
     }
@@ -161,6 +163,7 @@ export function BookVoiceSheet(p: BookVoiceSheetProps) {
 
   async function reset() {
     await resetBookNarrator(db, slug)
+    p.onChange?.()
     showToast('Đã đặt lại giọng mặc định')
   }
 

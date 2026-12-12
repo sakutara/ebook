@@ -47,6 +47,8 @@ export interface Listen {
   following: boolean
   /** Starts (or moves) reading to the page on screen. Call from a user gesture. */
   startHere(): void
+  /** The book narrator changed in the voice sheet: re-read it; applies from the next sentence. */
+  voicesChanged(): Promise<void>
   toggle(): void
   pause(): void
   skip(delta: number): void
@@ -484,6 +486,13 @@ export function useListen(p: {
     switchReason: sw.reason,
     following,
     startHere,
+    /** The book's narrator changed (voice sheet): re-read it so the next sentence uses it. */
+    voicesChanged: async () => {
+      const s = session.current
+      if (!s) return
+      s.voices.book = await loadBookVoices(db, p.bookId).catch(() => EMPTY_BOOK)
+      if (session.current === s) s.player.voicesChanged()
+    },
     toggle: () => session.current?.player.toggle(),
     pause: () => session.current?.player.pause(),
     skip: (d) => {
