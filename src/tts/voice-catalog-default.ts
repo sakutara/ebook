@@ -2,8 +2,8 @@ import type { VoiceCatalog, VoiceEntry } from './voice-catalog'
 
 /**
  * Built-in catalog, used when R2 has no valid copy (design F). Ids are the ascii slugs of the
- * 25 vendored preset names. `rollout: 'beta'`: Turbo is offered only with ?hq-beta=1 until the
- * owner publishes a catalog with `rollout: 'on'`.
+ * 25 vendored preset names. `rollout: 'on'`: Turbo is offered to every reader (owner decision,
+ * 2026-12-12, before the real-device test). Set back to 'beta' to hide it again without a new R2 catalog.
  */
 const VOICES: VoiceEntry[] = [
   // narrators, male young
@@ -45,7 +45,7 @@ export const BUILTIN_VOICE_CATALOG: VoiceCatalog = {
   version: 1,
   updatedAt: '2026-12-12T00:00:00Z',
   model: 'vieneu-v3-turbo',
-  rollout: 'beta',
+  rollout: 'on',
   voices: VOICES,
   narrators: {
     default: 'thien-minh',

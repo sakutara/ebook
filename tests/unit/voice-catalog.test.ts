@@ -195,7 +195,7 @@ describe('vn1-4 built-in voice catalog', () => {
     expect(result).not.toBeNull()
     expect(result).toEqual(plain)
     expect(BUILTIN_VOICE_CATALOG.source).toBe('builtin')
-    expect(BUILTIN_VOICE_CATALOG.rollout).toBe('beta')
+    expect(BUILTIN_VOICE_CATALOG.rollout).toBe('on')
   })
 
   it('audiobook.catalog.builtin: the built-in has the 25 vendored presets, each id the slug of its preset name', () => {
