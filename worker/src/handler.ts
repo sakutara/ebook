@@ -228,7 +228,7 @@ async function shareGet(req: Request, url: URL, slug: string, env: Env): Promise
 }
 
 function isPublicKey(key: string): boolean {
-  return key === 'catalog.json' || key === 'counts.json' || key.startsWith('books/')
+  return key === 'catalog.json' || key === 'counts.json' || key.startsWith('books/') || key.startsWith('tts/')
 }
 
 async function publicGet(
@@ -317,6 +317,7 @@ async function serveObject(req: Request, url: URL, key: string, bucket: Bucket):
   if (!head) return textResponse(404, 'Not found', CORS_PUBLIC)
 
   const isEpub = key.endsWith('.epub')
+  const ranged = rangeable(key)
   const headers: Record<string, string> = {
     ...CORS_PUBLIC,
     ETag: head.httpEtag,
@@ -332,7 +333,7 @@ async function serveObject(req: Request, url: URL, key: string, bucket: Bucket):
   let status = 200
   let offset = 0
   let length = head.size
-  if (isEpub) {
+  if (ranged) {
     headers['Accept-Ranges'] = 'bytes'
     const range = parseRange(req.headers.get('Range'), head.size)
     if (range === 'unsatisfiable') {
@@ -402,15 +403,24 @@ async function downloadName(bucket: Bucket, key: string): Promise<string> {
   return fileName
 }
 
+/** Objects that answer `Range` requests: EPUBs and the VieNeu files under `tts/vieneu-*\/`. */
+function rangeable(key: string): boolean {
+  return key.endsWith('.epub') || /^tts\/vieneu-[^/]+\/.+/.test(key)
+}
+
 function contentTypeFor(key: string): string {
   if (key.endsWith('.json')) return 'application/json; charset=utf-8'
   if (key.endsWith('.jpg')) return 'image/jpeg'
   if (key.endsWith('.epub')) return 'application/epub+zip'
+  if (key.endsWith('.wasm')) return 'application/wasm'
+  if (key.endsWith('.onnx') || key.endsWith('.bin')) return 'application/octet-stream'
   return 'application/octet-stream'
 }
 
 function cacheControlFor(key: string, url: URL): string {
   if (key === 'catalog.json') return 'public, max-age=60'
+  if (key === 'tts/voice-catalog.json') return 'public, max-age=300'
+  if (/^tts\/vieneu-v\d+\//.test(key)) return 'public, max-age=31536000, immutable'
   if (url.searchParams.has('v')) return 'public, max-age=31536000, immutable'
   return 'public, max-age=300'
 }
