@@ -6,11 +6,23 @@ import type { ListenQueue } from '../../stats/listen-queue'
 import type { ListenMeta } from '../../tts/listen-session'
 import { createAudioOut, type AudioOut } from '../../tts/audio-out'
 import { createBookText, type ReaderBookText } from '../../tts/book-text'
+import { getR2Config } from '../../config'
+import { chooseEngine } from '../../tts/engine-choice'
 import { createEngineStore, type EngineStore } from '../../tts/engines'
+import { isBetaDevice } from '../../tts/hq-beta'
+import type { HqController } from '../../tts/hq-controller'
+import type { EngineInputs, PackState } from '../../tts/hq-types'
+import { loadBookVoices, voiceFor, type BookVoicesV1 } from '../../tts/book-voices'
 import { setHighlight } from '../../tts/highlight'
 import { createPlayer, type Player, type PlayerState, type Pos } from '../../tts/player'
 import { DEFAULT_AUDIO_PREFS, engineOf, loadAudioPrefs } from '../../tts/prefs'
 import { indexAtRange, rangeOf } from '../../tts/segment'
+import type { EngineName } from '../../tts/types'
+import { loadProbe, saveProbe, staticGate } from '../../tts/vieneu-probe'
+import { packState, vieneuUrls, VIENEU_CACHE } from '../../tts/vieneu-pack'
+import { BUILTIN_VOICE_CATALOG } from '../../tts/voice-catalog-default'
+import { createVoiceCatalogRepo } from '../../tts/voice-catalog-repo'
+import type { VoiceCatalog } from '../../tts/voice-catalog'
 import { packReady } from '../../tts/voice-pack'
 import { useLiveQuery } from '../useLiveQuery'
 
@@ -19,6 +31,8 @@ interface Session {
   out: AudioOut
   store: EngineStore
   text: ReaderBookText
+  /** Catalog and per-book data `voiceFor` reads; loaded once at the start of the session. */
+  voices: { cat: VoiceCatalog; book: BookVoicesV1; genres: string[] }
 }
 
 export interface Listen {
@@ -48,6 +62,52 @@ export function setListenQueue(q: ListenQueue | null): void {
   listenQueue = q
 }
 
+/** Set once by main.tsx; the controller that runs the high-quality voice download and probe. */
+let hqController: HqController | null = null
+
+export function setHqController(c: HqController | null): void {
+  hqController = c
+}
+
+const EMPTY_BOOK: BookVoicesV1 = { v: 1, characters: {}, userSet: [] }
+
+async function catalogOf(db: AppDB, r2Base: string | null): Promise<VoiceCatalog> {
+  try {
+    const presets = new Set<string>()
+    try {
+      const v = await import('../../tts/engines/vendor/vieneu-tts-web/dist/index.js')
+      for (const x of await v.listVoices()) presets.add(x.name)
+    } catch {
+      // No preset list: the stored catalog cannot be checked, the built-in one is used.
+    }
+    return await createVoiceCatalogRepo({ db, baseUrl: r2Base, presets }).current()
+  } catch {
+    return BUILTIN_VOICE_CATALOG
+  }
+}
+
+/** Everything `chooseEngine` needs, read from the device. Never throws. */
+async function readInputs(db: AppDB, voice: string, hq: boolean, r2Base: string | null, cat: VoiceCatalog): Promise<EngineInputs> {
+  const safe = async <T,>(f: () => Promise<T> | T, d: T): Promise<T> => {
+    try {
+      return await f()
+    } catch {
+      return d
+    }
+  }
+  const fallback = engineOf(voice) === 'system' ? 'system' : 'tinyvoca'
+  return {
+    rollout: cat.rollout ?? 'on',
+    beta: await safe(() => isBetaDevice(db), false),
+    hq,
+    pack: await safe<PackState>(() => packState({}, r2Base ?? ''), { s: 'absent' }),
+    gate: await safe(() => staticGate(), { ok: false as const, why: 'unsupported' as const }),
+    probe: (await safe(() => loadProbe(db), null))?.result ?? null,
+    disabledThisSession: false,
+    fallback,
+  }
+}
+
 export function useListen(p: {
   db: AppDB
   adapter: { current: ReaderAdapter | null }
@@ -70,11 +130,14 @@ export function useListen(p: {
   prefsRef.current = prefs
   // One recorder per hook instance; it never throws and never touches the reader.
   const [recorder] = useState<ListenRecorder>(() => createListenRecorder(listenQueue))
+  /** The engine that is speaking now (from the player's `onEngine`); null before it said. */
+  const playingRef = useRef<EngineName | null>(null)
+  const lastPlayed = useRef<string | null>(null)
   const metaOf = (): ListenMeta => {
     const a = prefsRef.current
     return {
       book: p.bookId,
-      engine: engineOf(a.voice) === 'system' ? 'system' : 'tinyvoca',
+      engine: playingRef.current ?? (engineOf(a.voice) === 'system' ? 'system' : 'tinyvoca'),
       music: a.music !== '',
       jingle: a.jingle !== '',
     }
@@ -187,6 +250,8 @@ export function useListen(p: {
     recorder.end()
     const s = session.current
     session.current = null
+    playingRef.current = null
+    lastPlayed.current = null
     posRef.current = null
     pendingRef.current = null
     statusRef.current = 'idle'
@@ -211,6 +276,14 @@ export function useListen(p: {
     }
     setState(st)
     statusRef.current = st.status
+    if (import.meta.env.VITE_TTS_FAKE_VIENEU === '1' && st.status === 'playing' && st.pos) {
+      const key = `${st.pos.section}:${st.pos.index}`
+      if (lastPlayed.current !== key) {
+        lastPlayed.current = key
+        const w = window as unknown as { __ttsPlayed?: number[] }
+        ;(w.__ttsPlayed ??= []).push(st.pos.index)
+      }
+    }
     if (st.pos) {
       posRef.current = st.pos
       if (st.status === 'playing') show()
@@ -237,22 +310,89 @@ export function useListen(p: {
     const out = createAudioOut(db, () => session.current?.player.pause())
     out.unlock()
     void (async () => {
-      const ok = engineOf(prefsRef.current.voice) !== 'tinyvoca' || (await packReady())
+      const r2Base = getR2Config()?.baseUrl ?? null
+      const cat = await catalogOf(db, r2Base)
+      const book = await loadBookVoices(db, p.bookId).catch(() => EMPTY_BOOK)
+      const genres = (await db.books.get(p.bookId).catch(() => undefined))?.genres ?? []
+      const a0 = prefsRef.current
+      const chosen = chooseEngine(await readInputs(db, a0.voice, a0.hq, r2Base, cat))
+      // The built-in voice pack matters only when that is the voice that will speak.
+      const ok = chosen !== 'tinyvoca' || (await packReady())
       if (!ok || p.adapter.current !== a) {
         out.close()
         if (!ok) p.onNeedVoice()
         return
       }
-      const store = createEngineStore()
+      const store = createEngineStore({
+        vieneu: async () => {
+          if (!r2Base) throw new Error('Chưa có địa chỉ gói giọng chất lượng cao')
+          const nav = navigator as Navigator & { deviceMemory?: number }
+          const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
+          return {
+            files: vieneuUrls(r2Base),
+            cacheName: VIENEU_CACHE,
+            prefillWorker: !coarse || (nav.deviceMemory ?? 0) >= 6,
+            catalog: () => cat,
+          }
+        },
+      })
       const text = createBookText(a)
-      const player = createPlayer({ text, out, prefs: prefsRef.current, engineFor: (e) => store.engineFor(e), onState })
-      session.current = { player, out, store, text }
+      const voices = { cat, book, genres }
+      const player = createPlayer({
+        text,
+        out,
+        prefs: prefsRef.current,
+        engineFor: (e) => store.engineFor(e),
+        voiceFor: (u, e) => voiceFor(u, { engine: e as EngineName, prefs: prefsRef.current, ...voices }),
+        onEngine: (e) => {
+          playingRef.current = e.name as EngineName
+        },
+        release: (e) => store.release(e as EngineName),
+        onNeedVoice: () => p.onNeedVoice(),
+        onSlow: () => {
+          void (async () => {
+            const old = await loadProbe(db).catch(() => null)
+            await saveProbe(db, {
+              rtf: old?.rtf ?? 0,
+              firstAudioMs: old?.firstAudioMs ?? 0,
+              appVersion: old?.appVersion ?? __APP_VERSION__,
+              at: Date.now(),
+              result: 'slow',
+            })
+          })().catch(() => {})
+        },
+        onState,
+      })
+      session.current = { player, out, store, text, voices }
       setActive(true)
+      if (chosen === 'vieneu') player.useEngine('vieneu', 'user')
       player.start(pageStart(text))
     })().finally(() => {
       starting.current = false
     })
   }
+
+  /** Compares the engine the inputs now choose with the one speaking, and moves the player. */
+  const reconcile = (): Promise<void> => reconcileNow().catch(() => {})
+  const reconcileNow = async (): Promise<void> => {
+    const s = session.current
+    if (!s) return
+    const a = prefsRef.current
+    const r2Base = getR2Config()?.baseUrl ?? null
+    const inputs = await readInputs(db, a.voice, a.hq, r2Base, s.voices.cat)
+    if (session.current !== s) return
+    const want = chooseEngine({ ...inputs, disabledThisSession: s.player.disabledThisSession() })
+    const now = playingRef.current
+    if (want === 'vieneu' && now !== 'vieneu') s.player.useEngine('vieneu', 'upgrade')
+    else if (want !== 'vieneu' && now === 'vieneu') s.player.useEngine(want, 'user')
+  }
+
+  // The pack turned ready or was deleted, or the reader flipped "Giọng chất lượng cao".
+  useEffect(() => {
+    if (!active) return
+    void reconcile()
+    return hqController?.subscribe(() => void reconcile())
+  }, [active, prefs.hq, prefs.voice])
 
   // Leaving the book ends the session.
   useEffect(() => stop, [p.bookId])
