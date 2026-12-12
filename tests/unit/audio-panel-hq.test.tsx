@@ -36,12 +36,33 @@ describe('audio panel high-quality section', () => {
     render(<AudioPanel db={db} />)
     expect(screen.getByRole('heading', { name: /Giọng chất lượng cao/ })).toBeTruthy()
     expect(screen.getByRole('button', { name: /Tải/ })).toBeTruthy()
+    expect(screen.getByText(/272 MB/)).toBeTruthy()
+    expect(screen.getByText(/Wi-Fi/)).toBeTruthy()
     expect(ctl.init).toHaveBeenCalled()
   })
 
   it('audiobook.manage.layout.narrow: the reader sheet shows the same section', () => {
     render(<AudioSheet db={db} onPreview={() => {}} onClose={() => {}} />)
-    expect(screen.getByRole('heading', { name: /Giọng chất lượng cao/ })).toBeTruthy()
+    const h = screen.getByRole('heading', { name: /Giọng chất lượng cao/ })
+    const host = screen.getByRole('dialog', { name: 'Nghe truyện' })
+    expect(host.contains(h)).toBe(true)
+    expect(host.className).toMatch(/fixed inset-x-0 bottom-0/)
+    expect(host.className).toMatch(/rounded-t-3xl/)
+    expect(host.className).toMatch(/max-h-\[80dvh\]/)
+    const scroller = h.closest('.overflow-y-auto')
+    expect(scroller).toBeTruthy()
+    expect(host.contains(scroller)).toBe(true)
+    expect(screen.getByText(/272 MB/)).toBeTruthy()
+  })
+
+  it('audiobook.manage.layout.wide: floating card host has lg variants', () => {
+    render(<AudioSheet db={db} onPreview={() => {}} onClose={() => {}} />)
+    const host = screen.getByRole('dialog', { name: 'Nghe truyện' })
+    expect(host.className).toMatch(/lg:right-4/)
+    expect(host.className).toMatch(/lg:w-96/)
+    expect(host.className).toMatch(/lg:rounded-3xl/)
+    expect(host.className).not.toMatch(/overflow-x/)
+    expect(host.contains(screen.getByRole('heading', { name: /Giọng chất lượng cao/ }))).toBe(true)
   })
 
   it('audiobook.manage.layout.wide: section is hidden when the rollout says so', () => {
