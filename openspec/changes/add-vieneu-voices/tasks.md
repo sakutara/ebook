@@ -37,7 +37,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
 
 ### Foundations
 
-- [ ] vn1-1 Vendor the pinned port (A)
+- [x] vn1-1 Vendor the pinned port (A)
   - Scenarios: — (supports audiobook.hq.*)
   - Files: `src/tts/engines/vendor/vieneu-tts-web/**` (built `dist/` JS, `sea_g2p_bg.wasm`, `LICENSE`, `NOTICE`, `README.md` with repo, tag v0.5.0, commit c085c1d, date, refresh steps), `tests/unit/vieneu-vendor.test.ts`
   - Test: `npx vitest run tests/unit/vieneu-vendor.test.ts && npx tsc -b`
