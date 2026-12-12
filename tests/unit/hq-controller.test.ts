@@ -188,3 +188,36 @@ describe('audiobook.rollout.on', () => {
     expect(t.c.getSnapshot()).toBe(t.c.getSnapshot())
   })
 })
+
+describe('audiobook.rollout.on: the controller reads a fresh catalog', () => {
+  it('audiobook.rollout.on: createHqDeps.rollout refreshes the catalog before reading it', async () => {
+    const { createHqDeps } = await import('../../src/tts/hq-controller')
+    const order: string[] = []
+    const deps = createHqDeps({
+      db: {} as never,
+      engines: {} as never,
+      catalog: {
+        refresh: async () => void order.push('refresh'),
+        current: async () => (order.push('current'), { rollout: 'on' } as never),
+      },
+      r2Base: 'https://r2.test',
+      appVersion: '1.3.0',
+      metered: () => false,
+    })
+    expect(await deps.rollout()).toBe('on')
+    expect(order).toEqual(['refresh', 'current'])
+  })
+
+  it('audiobook.rollout.on: a catalog refresh that fails still answers from the stored catalog', async () => {
+    const { createHqDeps } = await import('../../src/tts/hq-controller')
+    const deps = createHqDeps({
+      db: {} as never,
+      engines: {} as never,
+      catalog: { refresh: async () => Promise.reject(new Error('offline')), current: async () => ({ rollout: 'beta' }) as never },
+      r2Base: 'https://r2.test',
+      appVersion: '1.3.0',
+      metered: () => false,
+    })
+    expect(await deps.rollout()).toBe('beta')
+  })
+})

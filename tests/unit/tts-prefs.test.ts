@@ -51,3 +51,13 @@ describe('audiobook.switch.tiny-choices (prefs part)', () => {
     expectTypeOf<EngineInputs['hq']>().toEqualTypeOf<boolean>()
   })
 })
+
+describe('audiobook.switch.tiny-choices: engineOf', () => {
+  it('audiobook.switch.tiny-choices: a bare catalog id is a Turbo voice, prefixed ids keep their engine', async () => {
+    const { engineOf } = await import('../../src/tts/prefs')
+    expect(engineOf('thien-minh')).toBe('vieneu')
+    expect(engineOf('vieneu:thien-minh')).toBe('vieneu')
+    expect(engineOf('tinyvoca:1')).toBe('tinyvoca')
+    expect(engineOf('system:Linh')).toBe('system')
+  })
+})
