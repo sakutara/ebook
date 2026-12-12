@@ -78,7 +78,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
   - UI: —
   - Done when: GET with `If-None-Match`, 200 stored, 304 refreshes `fetchedAt`, 404/offline/invalid keep the stored copy else the built-in, 10-minute freshness; `?hq-beta=1` is stored in `settings['tts.beta']` and removed from the URL once at start; a catalog arriving fires a change callback.
 
-- [ ] vn1-6 Worker: `tts/` public read with Range and cache (K)
+- [x] vn1-6 Worker: `tts/` public read with Range and cache (K)
   - Scenarios: worker.tts.public, worker.tts.range, worker.tts.cache, worker.tts.model-not-admin
   - Files: `worker/src/handler.ts`, `tests/worker/tts-routes.test.ts`
   - Test: `npm run worker:typecheck && npx vitest run tests/worker`
