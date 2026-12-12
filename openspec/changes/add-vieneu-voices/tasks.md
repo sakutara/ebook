@@ -120,7 +120,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
   - Done when: `AudioOut.clipProgress(): number | null` returns the share 0..1 of the current voice clip already played (voice samples only, without the trailing gap), from `ctx.currentTime` against the clip's start; it freezes while the context is suspended (pause) and resumes from there; it is `null` when no voice clip is playing (silence/wait, jingle, between clips, closed). Engine-agnostic: no stretch, no pieces. Existing player tests still pass.
   - Model: sonnet (fake `AudioContext` timing).
 
-- [ ] vn1-10 Audio out: stretch, streamed pieces (H, Q)
+- [x] vn1-10 Audio out: stretch, streamed pieces (H, Q)
   - Scenarios: audiobook.hq.speed, audiobook.follow.paused (null for piece-streamed clips)
   - Files: `src/tts/audio-out.ts`, `tests/unit/audio-out-progress.test.ts`, `tests/unit/audio-out-pieces.test.ts`
   - Test: `npx vitest run tests/unit/audio-out-progress.test.ts tests/unit/audio-out-pieces.test.ts tests/unit/tts-player.test.ts`
