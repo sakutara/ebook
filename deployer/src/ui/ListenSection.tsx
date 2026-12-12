@@ -120,7 +120,7 @@ export function ListenSection({ client, store, from, to, reloadKey, onBusyChange
 
           {showResults && s && (
             <p class="text-fluid-sm text-ink-muted">
-              {`Engine: TinyVoca ${pct(s.totals.engines.tinyvoca / s.totals.sessions)} · Hệ thống ${pct(s.totals.engines.system / s.totals.sessions)}`}
+              {`Engine: TinyVoca ${pct(s.totals.engines.tinyvoca / s.totals.sessions)} · Hệ thống ${pct(s.totals.engines.system / s.totals.sessions)}${s.totals.engines.vieneu > 0 ? ` · VieNeu ${pct(s.totals.engines.vieneu / s.totals.sessions)}` : ''}`}
             </p>
           )}
 

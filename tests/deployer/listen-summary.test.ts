@@ -18,7 +18,7 @@ describe('listen-stats.summary', () => {
     expect(s.totals.minutes).toBe(20)
     expect(s.totals.musicRatio).toBeCloseTo(5 / 6)
     expect(s.totals.jingleRatio).toBeCloseTo(3 / 6)
-    expect(s.totals.engines).toEqual({ tinyvoca: 3, system: 3 })
+    expect(s.totals.engines).toEqual({ tinyvoca: 3, system: 3, vieneu: 0 })
   })
 
   it('listen-stats.summary.per-day zero-fills the whole requested range, also outside the first and last row day', () => {
@@ -71,6 +71,15 @@ describe('listen-stats.summary', () => {
     expect(summarize(rows, new Map()).topBooks.map((b) => b.book)).toEqual(['b', 'a', 'c'])
   })
 
+  it('listen-stats.summary.vieneu counts engine vieneu sessions in the engine split', () => {
+    const rows: ListenRow[] = [
+      row({ day: '2026-12-01', book: 'a', engine: 'vieneu', music: 0, jingle: 0, sessions: 4, minutes: 8 }),
+      row({ day: '2026-12-01', book: 'b', engine: 'tinyvoca', music: 0, jingle: 0, sessions: 1, minutes: 2 }),
+    ]
+    const s = summarize(rows, new Map())
+    expect(s.totals.engines).toEqual({ tinyvoca: 1, system: 0, vieneu: 4 })
+  })
+
   it('listen-stats.summary.empty yields zero totals, ratios and engines, and no days or books', () => {
     const s = summarize([], new Map())
     expect(s.totals).toEqual({
@@ -78,7 +87,7 @@ describe('listen-stats.summary', () => {
       minutes: 0,
       musicRatio: 0,
       jingleRatio: 0,
-      engines: { tinyvoca: 0, system: 0 },
+      engines: { tinyvoca: 0, system: 0, vieneu: 0 },
     })
     expect(s.perDay).toEqual([])
     expect(s.topBooks).toEqual([])

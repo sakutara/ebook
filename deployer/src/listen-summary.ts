@@ -9,7 +9,7 @@ export interface ListenSummary {
     musicRatio: number
     /** Share of sessions with a jingle on; 0 when there are no sessions. */
     jingleRatio: number
-    engines: Record<'tinyvoca' | 'system', number>
+    engines: Record<'tinyvoca' | 'system' | 'vieneu', number>
   }
   /** Every day of the range (or first..last row day when no range), zero-filled. */
   perDay: { day: string; sessions: number; minutes: number }[]
@@ -31,7 +31,7 @@ export function summarize(rows: ListenRow[], titles: Map<string, string>, range?
   let minutes = 0
   let musicSessions = 0
   let jingleSessions = 0
-  const engines: Record<'tinyvoca' | 'system', number> = { tinyvoca: 0, system: 0 }
+  const engines: Record<'tinyvoca' | 'system' | 'vieneu', number> = { tinyvoca: 0, system: 0, vieneu: 0 }
   const byDay = new Map<string, { sessions: number; minutes: number }>()
   const byBook = new Map<string, { sessions: number; minutes: number }>()
 

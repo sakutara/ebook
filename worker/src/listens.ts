@@ -23,7 +23,7 @@ export interface D1BatchLike extends D1Like {
 export interface ListenRow {
   day: string
   book: string
-  engine: 'tinyvoca' | 'system'
+  engine: 'tinyvoca' | 'system' | 'vieneu'
   music: 0 | 1
   jingle: 0 | 1
   sessions: number
@@ -70,7 +70,7 @@ function toRow(item: unknown, nowMs: number): ListenRow | null {
   const { book, day, engine, minutes, music, jingle } = item
   if (typeof book !== 'string' || book.length > MAX_BOOK_LENGTH || !BOOK_RE.test(book)) return null
   if (typeof day !== 'string' || !inDayWindow(day, nowMs)) return null
-  if (engine !== 'tinyvoca' && engine !== 'system') return null
+  if (engine !== 'tinyvoca' && engine !== 'system' && engine !== 'vieneu') return null
   if (typeof minutes !== 'number' || !Number.isInteger(minutes) || minutes < 1 || minutes > MAX_MINUTES) {
     return null
   }
@@ -143,7 +143,7 @@ export function listenStore(db: D1BatchLike): ListenStore {
         .all<{
           day: string
           book_id: string
-          engine: 'tinyvoca' | 'system'
+          engine: 'tinyvoca' | 'system' | 'vieneu'
           music: 0 | 1
           jingle: 0 | 1
           sessions: number
