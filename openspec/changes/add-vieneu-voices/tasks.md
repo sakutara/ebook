@@ -173,7 +173,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
   - UI: —
   - Done when: Workbox has a `tts-engine` runtime cache (CacheFirst) for the vendored `sea_g2p_bg.wasm`; the 3.4 MB wasm is NOT in the precache list; every precached file stays at most 3 MB; the precache size growth is reported in the PR (design risk 7, about 1.3 MB JS plus 0.3 MB voices).
 
-- [ ] vn1-16 Probe and device gate (D)
+- [x] vn1-16 Probe and device gate (D)
   - Scenarios: audiobook.hq.weak
   - Files: `src/tts/vieneu-probe.ts`, `tests/unit/vieneu-probe.test.ts`
   - Test: `npx vitest run tests/unit/vieneu-probe.test.ts`
