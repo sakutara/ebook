@@ -148,7 +148,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
   - Done when (fake fetch and Cache): 8 MiB chunks, 2 in flight, only 206 with a matching `Content-Range`; a cut after chunk k resumes at k (`.offline` and `.resync` variants as test names); backoff 1 s, 4 s, 16 s then `paused/error`; offline gives `paused/offline`; no-space check (`quota - usage >= remaining x 1.3 + 50 MB`); sha mismatch drops that file's chunks; assembly puts exactly `size` bytes under the port URL in `vieneu-pack-v1`; completion calls `persist()`, warms the wasm runtime cache and writes `tts.vieneu.pack`; `packState()` is cheap; `deleteVieneu()` clears both caches, the marker and the `tts-engine` entry and leaves TinyVoca's pack alone.
   - Model: sonnet.
 
-- [ ] vn1-13 Turbo engine adapter (B)
+- [x] vn1-13 Turbo engine adapter (B)
   - Scenarios: audiobook.switch.fallback (error mapping), audiobook.hq.offline (engine part)
   - Files: `src/tts/engines/vieneu.ts`, `src/tts/engines/index.ts`, `tests/unit/vieneu-engine.test.ts`
   - Test: `npx vitest run tests/unit/vieneu-engine.test.ts tests/unit/tts-player.test.ts`
