@@ -23,8 +23,10 @@ import { showToast } from './ui/toast-store'
 import { goBack } from './router'
 import { LibraryPage } from './ui/library/LibraryPage'
 import { SettingsPage } from './ui/settings/SettingsPage'
+import { captureBetaFlag } from './tts/hq-beta'
 
 initPWA()
+void captureBetaFlag(db)
 const engine = createSyncEngine(
   db,
   createRoutingAdapter(
