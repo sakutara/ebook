@@ -13,6 +13,9 @@ import { deletePack, downloadPack, PACK_BYTES, packReady } from '../../tts/voice
 import { Icon, IconButton, IconTextButton } from '../icons/Icon'
 import { ProgressBar } from '../ProgressBar'
 import { useLiveQuery } from '../useLiveQuery'
+import { getHqController, onMetered } from '../../tts/hq-instance'
+import { HqVoiceCard } from './HqVoiceCard'
+import { useHqVoice } from './useHqVoice'
 
 const SAMPLE = 'Đêm ấy, mưa rơi rả rích trên mái ngói cũ. Thiếu niên khẽ siết chặt chuôi kiếm, rồi lặng lẽ bước ra ngoài màn mưa.'
 const JINGLE_PREVIEW_S = 8
@@ -57,10 +60,18 @@ function Slider(p: {
 }
 
 /** Voices, reading style, background music and chapter sounds. Used in the reader and in Settings. */
-/** True on mobile data or when the device asks to save data (Network Information API, where supported). */
-function onMetered(): boolean {
-  const c = (navigator as Navigator & { connection?: { type?: string; saveData?: boolean } }).connection
-  return !!c && (c.type === 'cellular' || c.saveData === true)
+function HqSection() {
+  const c = getHqController()
+  const snapshot = useHqVoice(c)
+  if (snapshot.kind === 'hidden') return null
+  return (
+    <section aria-labelledby="audio-hq" class="flex flex-col gap-2">
+      <h3 id="audio-hq" class={HEAD}>
+        <Icon name="listen" class="size-5" /> Giọng chất lượng cao
+      </h3>
+      <HqVoiceCard snapshot={snapshot} actions={c} />
+    </section>
+  )
 }
 
 export function AudioPanel(p: { db: AppDB; onPreview?: () => void }) {
@@ -299,6 +310,7 @@ export function AudioPanel(p: { db: AppDB; onPreview?: () => void }) {
           </div>
         )}
       </section>
+      <HqSection />
 
       <section aria-labelledby="audio-style" class="flex flex-col gap-1">
         <h3 id="audio-style" class={HEAD}>
