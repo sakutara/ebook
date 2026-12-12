@@ -301,7 +301,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
   - UI: W3 on both projects (mobile 375 and desktop 1280)
   - Done when: offer then download with a cut mid-way then resume then ready; offline replay on Turbo; delete the pack; beta hides the offer unless `?hq-beta=1`; no catalog on R2 uses the built-in; an `on` catalog shows the offer. Includes `.layout.narrow` and `.layout.wide` in test names. All green on both projects with no retries.
 
-- [ ] vn1-30 e2e: engine switching and per-book narrator
+- [x] vn1-30 e2e: engine switching and per-book narrator
   - Scenarios: audiobook.switch.upgrade, audiobook.switch.fallback, audiobook.switch.user, audiobook.narrator.choice, audiobook.narrator.genre, audiobook.voice.change, audiobook.voicesheet.layout.narrow, audiobook.voicesheet.layout.wide, audiobook.motion.m2a, audiobook.motion.m2b, audiobook.motion.m4
   - Files: `tests/e2e/hq-voice-switch.spec.ts`
   - Test: `npx playwright test tests/e2e/hq-voice-switch.spec.ts`; afterwards `git checkout -- docs`
