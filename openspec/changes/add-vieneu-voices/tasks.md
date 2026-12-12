@@ -258,7 +258,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
 
 ### UI
 
-- [ ] vn1-25 HQ voice card (W3)
+- [x] vn1-25 HQ voice card (W3)
   - Scenarios: audiobook.hq.offer, audiobook.hq.download, audiobook.hq.download.integrity, audiobook.hq.weak, audiobook.hq.delete, audiobook.hq.layout.narrow, audiobook.hq.layout.wide, audiobook.motion.m1
   - Files: `src/ui/audio/HqVoiceCard.tsx`, `src/util/format-bytes.ts`, `src/ui/settings/SettingsPage.tsx`, `tests/unit/hq-voice-card.test.tsx`, `tests/unit/format-bytes.test.ts`
   - Test: `npx vitest run tests/unit/hq-voice-card.test.tsx tests/unit/format-bytes.test.ts tests/unit/settings.test.tsx`
