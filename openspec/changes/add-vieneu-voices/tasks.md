@@ -62,7 +62,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
   - UI: —
   - Done when: `EngineName = 'vieneu' | 'tinyvoca' | 'system'`; old stored prefs without `hq` load with `hq: true`; the voice regex still only accepts `tinyvoca:[0-2]` and `system:.+`; the whole app still typechecks.
 
-- [ ] vn1-4 Voice catalog core (F)
+- [x] vn1-4 Voice catalog core (F)
   - Scenarios: audiobook.catalog.drop, audiobook.catalog.removed, audiobook.narrator.genre, audiobook.narrator.default, audiobook.catalog.builtin (default part)
   - Files: `src/tts/voice-catalog.ts`, `src/tts/voice-catalog-default.ts`, `tests/unit/voice-catalog.test.ts`
   - Test: `npx vitest run tests/unit/voice-catalog.test.ts`
