@@ -14,6 +14,15 @@ export interface ReleaseNote {
 
 export const CHANGELOG: ReleaseNote[] = [
   {
+    version: '1.3.0',
+    items: [
+      'Trang sách tự theo giọng đọc khi bạn nghe, kể cả khi quay lại trang đang đọc.',
+      'Thêm giọng đọc chất lượng cao (beta, tùy chọn): tải về một lần, sau đó nghe được cả khi không có mạng.',
+      'Mỗi truyện có thể chọn một người đọc riêng trong danh sách giọng đọc.',
+      'Đổi giọng đọc hoặc tốc độ sẽ có hiệu lực từ câu tiếp theo, không đọc lại câu đang đọc.',
+    ],
+  },
+  {
     version: '1.2.1',
     items: [
       'Trang sách theo giọng đọc tốt hơn: chạm vào trang không còn làm dừng giọng đọc.',
