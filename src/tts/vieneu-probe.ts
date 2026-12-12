@@ -91,6 +91,7 @@ export interface ProbeOutcome {
 export async function probe(
   engine: VieneuEngine,
   clock: () => number = () => performance.now(),
+  save?: { store: ProbeStore; appVersion: string; now?: () => number },
 ): Promise<ProbeOutcome> {
   const voice = `vieneu:${BUILTIN_VOICE_CATALOG.narrators.default}`
   const p: SpeakParams = { voice, rate: 1, pitch: 0, pause: 1 }
@@ -114,7 +115,11 @@ export async function probe(
   }
 
   const rtf = audioSec > 0 ? computeMs / 1000 / audioSec : Infinity
-  return { rtf, firstAudioMs, result: rtf <= TURBO_RTF_MAX ? 'pass' : 'slow' }
+  const outcome: ProbeOutcome = { rtf, firstAudioMs, result: rtf <= TURBO_RTF_MAX ? 'pass' : 'slow' }
+  if (save) {
+    await saveProbe(save.store, { ...outcome, at: (save.now ?? Date.now)(), appVersion: save.appVersion })
+  }
+  return outcome
 }
 
 export async function saveProbe(store: ProbeStore, rec: ProbeRecord): Promise<void> {

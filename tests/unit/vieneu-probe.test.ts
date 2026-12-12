@@ -104,6 +104,19 @@ describe('audiobook.hq.weak: definitive probe', () => {
     expect(r.firstAudioMs).toBeCloseTo(250, 5)
   })
 
+  it('audiobook.hq.weak: probe writes tts.vieneu.probe when given a store', async () => {
+    const { engine, clock } = fakeEngine([0, 500, 500])
+    const store = memStore()
+    const r = await probe(engine, clock, { store, appVersion: '1.3.0', now: () => 77 })
+    expect(store.rows.get('tts.vieneu.probe')?.value).toEqual({
+      rtf: r.rtf,
+      firstAudioMs: r.firstAudioMs,
+      result: 'pass',
+      at: 77,
+      appVersion: '1.3.0',
+    })
+  })
+
   it('audiobook.hq.weak: RTF exactly at TURBO_RTF_MAX passes', async () => {
     const { engine, clock } = fakeEngine([0, 800, 800])
     const r = await probe(engine, clock)
