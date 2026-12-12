@@ -137,21 +137,46 @@ describe('tts player', () => {
     expect(t.said().at(-1)).toBe('c1')
   })
 
-  it('audiobook.voice.change: a new voice or speed is heard from the current sentence', async () => {
+  it('audiobook.voice.change: a new voice applies from the next sentence, the current one is never restarted', async () => {
     const t = setup()
     t.player.start({ section: 0, index: 1 })
     await t.settle()
+    expect(t.said()).toEqual(['a1'])
     t.player.setPrefs({ ...DEFAULT_AUDIO_PREFS, voice: 'tinyvoca:2' })
     await t.settle()
-    expect(t.said()).toEqual(['a1', 'a1'])
+    expect(t.said()).toEqual(['a1'])
+    await t.end()
+    expect(t.said()).toEqual(['a1', 'a2'])
     expect(t.params.at(-1)?.voice).toBe('tinyvoca:2')
+    expect(t.params.some((p) => p.voice === 'tinyvoca:2')).toBe(true)
+  })
+
+  it('audiobook.voice.change.paused: a speed change while paused resumes the same clip', async () => {
+    const t = setup()
+    t.player.start({ section: 0, index: 1 })
+    await t.settle()
     t.player.toggle()
     t.player.setPrefs({ ...DEFAULT_AUDIO_PREFS, rate: 1.3 })
     await t.settle()
-    expect(t.said()).toHaveLength(2)
+    expect(t.said()).toEqual(['a1'])
     t.player.toggle()
     await t.settle()
-    expect(t.said()).toHaveLength(3)
+    expect(t.said()).toEqual(['a1'])
+    await t.end()
+    expect(t.said()).toEqual(['a1', 'a2'])
+    expect(t.params.at(-1)?.rate).toBeCloseTo(1.3)
+  })
+
+  it('audiobook.follow.page: playing with pos is emitted once per item, never for renders or re-renders', async () => {
+    const t = setup({ jingle: '' })
+    t.player.start({ section: 0, index: 1 })
+    await t.settle()
+    expect(t.states.filter((s) => s.status === 'playing').map((s) => s.pos?.index)).toEqual([1])
+    t.player.setPrefs({ ...DEFAULT_AUDIO_PREFS, jingle: '', voice: 'tinyvoca:0' })
+    await t.settle()
+    expect(t.states.filter((s) => s.status === 'playing')).toHaveLength(1)
+    await t.end()
+    expect(t.states.filter((s) => s.status === 'playing').map((s) => s.pos?.index)).toEqual([1, 2])
   })
 
   it('audiobook.play.failure: one bad sentence is skipped, a broken voice is reported', async () => {
