@@ -1,6 +1,7 @@
 import type { Engine, EngineName } from '../types'
 import { createSystemEngine } from './system'
 import { createTinyVoca, type TinyVoca } from './tinyvoca'
+import { createFakeVieneu } from './vieneu-fake'
 import { createVieneu, type VieneuEngine, type VieneuInit } from './vieneu'
 
 export interface EngineStore {
@@ -25,6 +26,7 @@ export function createEngineStore(opts: EngineStoreOptions = {}): EngineStore {
   const system = createSystemEngine()
 
   const startTurbo = (): Promise<VieneuEngine> => {
+    if (import.meta.env.VITE_TTS_FAKE_VIENEU === '1') return Promise.resolve(createFakeVieneu())
     if (!opts.vieneu) return Promise.reject(new Error('Chưa có gói giọng chất lượng cao'))
     return opts
       .vieneu()

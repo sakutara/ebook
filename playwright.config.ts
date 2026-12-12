@@ -1,5 +1,8 @@
 import { defineConfig, devices } from '@playwright/test'
 
+// Same flag for the app build (webServer env) and for r2-mock.ts (test workers inherit this).
+process.env.VITE_TTS_FAKE_VIENEU = '1'
+
 const base = process.env.BASE_PATH ?? '/'
 
 export default defineConfig({
@@ -14,6 +17,7 @@ export default defineConfig({
       reuseExistingServer: false,
       env: {
         VITE_R2_BASE_URL: 'https://r2.test',
+        VITE_TTS_FAKE_VIENEU: '1',
         VITE_DONATE_BANK: 'VCB',
         VITE_DONATE_ACCOUNT_NO: '0123456789',
         VITE_DONATE_ACCOUNT_NAME: 'NGUYEN VAN A',

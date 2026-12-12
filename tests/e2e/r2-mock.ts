@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { fakeManifest, FAKE_PACK_BODY_PAD, VIENEU_R2_PREFIX } from '../../src/tts/vieneu-manifest'
 import type { BrowserContext, Request, Route } from '@playwright/test'
 
 /** A book as the R2 bucket would describe it (metadata.json + objects). */
@@ -58,6 +59,10 @@ export interface R2MockController {
   setCounts(counts: MockCounts | null | 'unavailable'): void
   /** Replaces the `/tally` behaviour from now on (see `MockTally`). */
   setTally(mode: MockTally): void
+  /**
+   * Replaces `tts/voice-catalog.json` from now on: an object is served as JSON, `null` (default) answers 404.
+   */
+  setVoiceCatalog(catalog: unknown | null): void
   /** Every URL that reached the R2 mock, in order. */
   readonly requests: string[]
   /** Every POST /tally body recorded while the tally mock was on, in order. */
@@ -72,6 +77,16 @@ const R2_ORIGIN = 'https://r2.test'
 const EPUB_MIME = 'application/epub+zip'
 const CORS_HEADERS = { 'Access-Control-Allow-Origin': '*' }
 const DEFAULT_UPDATED_AT = '2026-11-01T00:00:00.000Z'
+
+/** Same flag the app build reads: the tiny Turbo pack is served and its manifest is the app's. */
+const FAKE_VIENEU = process.env.VITE_TTS_FAKE_VIENEU === '1'
+
+/** Body of a dummy pack file whose manifest key is `key`; its size and sha256 are in FAKE_MANIFEST. */
+function packBody(key: string): Buffer | null {
+  const FAKE_MANIFEST = fakeManifest()
+  const name = Object.keys(FAKE_MANIFEST).find((n) => FAKE_MANIFEST[n as keyof typeof FAKE_MANIFEST].key === key)
+  return name ? Buffer.from(`fake-vieneu:${name}:${'x'.repeat(FAKE_PACK_BODY_PAD)}`) : null
+}
 
 const fixtureCache = new Map<string, Buffer>()
 let coverCache: Buffer | undefined
@@ -176,6 +191,7 @@ export async function mockR2(context: BrowserContext, options: R2MockOptions = {
   let books: MockBook[] | null = options.books ?? null
   let counts: MockCounts | null | 'unavailable' = options.counts ?? null
   let tally: MockTally = options.tally ?? 'off'
+  let voiceCatalog: unknown | null = null
   const requests: string[] = []
   const tallies: MockTallyPost[] = []
 
@@ -232,6 +248,47 @@ export async function mockR2(context: BrowserContext, options: R2MockOptions = {
         headers: { ...CORS_HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
         body: JSON.stringify({ accepted, rejected: 0 }),
       })
+      return
+    }
+
+    if (url.pathname === '/tts/voice-catalog.json') {
+      if (voiceCatalog === null) return notFound(route)
+      await route.fulfill({
+        status: 200,
+        headers: { ...CORS_HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+        body: JSON.stringify(voiceCatalog),
+      })
+      return
+    }
+
+    if (FAKE_VIENEU && url.pathname.startsWith(`/${VIENEU_R2_PREFIX}`)) {
+      const bytes = packBody(url.pathname.slice(1))
+      if (!bytes) return notFound(route)
+      const common = {
+        ...CORS_HEADERS,
+        'Access-Control-Expose-Headers': 'Content-Length, Content-Range, Accept-Ranges',
+        'Accept-Ranges': 'bytes',
+        'Cache-Control': 'no-store',
+        'Content-Type': 'application/octet-stream',
+      }
+      const m = /^bytes=(\d*)-(\d*)$/.exec(request.headers()['range'] ?? '')
+      if (m && (m[1] || m[2])) {
+        const total = bytes.length
+        const start = m[1] ? Number(m[1]) : Math.max(0, total - Number(m[2]))
+        const end = m[1] && m[2] ? Math.min(Number(m[2]), total - 1) : total - 1
+        if (start >= total || start > end) {
+          await route.fulfill({ status: 416, headers: { ...common, 'Content-Range': `bytes */${total}` }, body: '' })
+          return
+        }
+        const part = bytes.subarray(start, end + 1)
+        await route.fulfill({
+          status: 206,
+          headers: { ...common, 'Content-Range': `bytes ${start}-${end}/${total}`, 'Content-Length': String(part.length) },
+          body: part,
+        })
+        return
+      }
+      await route.fulfill({ status: 200, headers: { ...common, 'Content-Length': String(bytes.length) }, body: bytes })
       return
     }
 
@@ -296,6 +353,9 @@ export async function mockR2(context: BrowserContext, options: R2MockOptions = {
     },
     setCounts(next) {
       counts = next
+    },
+    setVoiceCatalog(next) {
+      voiceCatalog = next ?? null
     },
     setTally(next) {
       tally = next
