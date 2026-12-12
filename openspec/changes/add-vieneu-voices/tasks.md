@@ -266,7 +266,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
   - UI: W3, W3a to W3h, M1
   - Done when: all W3 states render with the BR texts; progress is a `role="progressbar"` with `aria-valuenow`, a polite live region throttled to 10% steps, and a `scaleX` fill with `--dur-base`, no transition under reduced motion; delete confirm is inline and focuses the confirm button first; `formatBytes` moves from `SettingsPage.tsx:126` to the shared util and Settings keeps working; no new icons.
 
-- [ ] vn1-26 Audio panel section "Giọng chất lượng cao"
+- [x] vn1-26 Audio panel section "Giọng chất lượng cao"
   - Scenarios: audiobook.hq.offer, audiobook.manage.layout.narrow, audiobook.manage.layout.wide
   - Files: `src/ui/audio/AudioPanel.tsx`, `src/ui/reader/AudioSheet.tsx`, `src/tts/hq-instance.ts` (singleton controller via `createHqDeps`, metered helper passed in), `src/main.tsx` (call `setHqController` from useListen), `tests/unit/audio-panel-hq.test.tsx`
   - Test: `npx vitest run tests/unit/audio-panel-hq.test.tsx`
