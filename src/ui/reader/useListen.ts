@@ -38,6 +38,11 @@ interface Session {
 export interface Listen {
   state: PlayerState
   active: boolean
+  /** The engine speaking now; null before the first sentence. */
+  engine: EngineName | null
+  /** Counts the automatic switches (upgrade, fallback); 0 until the first. */
+  switchSeq: number
+  switchReason: 'upgrade' | 'fallback' | null
   /** The page follows the voice; off once the reader turns a page themselves. */
   following: boolean
   /** Starts (or moves) reading to the page on screen. Call from a user gesture. */
@@ -120,6 +125,8 @@ export function useListen(p: {
   const { db } = p
   const [state, setState] = useState<PlayerState>(IDLE)
   const [following, setFollowing] = useState(true)
+  const [engine, setEngine] = useState<EngineName | null>(null)
+  const [sw, setSw] = useState<{ seq: number; reason: 'upgrade' | 'fallback' | null }>({ seq: 0, reason: null })
   const [active, setActive] = useState(false)
   const followRef = useRef(true)
   const posRef = useRef<Pos | null>(null)
@@ -251,6 +258,7 @@ export function useListen(p: {
     const s = session.current
     session.current = null
     playingRef.current = null
+    setEngine(null)
     lastPlayed.current = null
     posRef.current = null
     pendingRef.current = null
@@ -346,6 +354,11 @@ export function useListen(p: {
         voiceFor: (u, e) => voiceFor(u, { engine: e as EngineName, prefs: prefsRef.current, ...voices }),
         onEngine: (e) => {
           playingRef.current = e.name as EngineName
+          setEngine(e.name as EngineName)
+          if (e.reason === 'upgrade' || e.reason === 'fallback') {
+            const reason = e.reason
+            setSw((o) => ({ seq: o.seq + 1, reason }))
+          }
         },
         release: (e) => store.release(e as EngineName),
         onNeedVoice: () => p.onNeedVoice(),
@@ -466,6 +479,9 @@ export function useListen(p: {
   return {
     state,
     active,
+    engine,
+    switchSeq: sw.seq,
+    switchReason: sw.reason,
     following,
     startHere,
     toggle: () => session.current?.player.toggle(),

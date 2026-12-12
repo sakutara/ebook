@@ -31,6 +31,10 @@ import { loadBookVoices } from '../../tts/book-voices'
 import { narratorFor } from '../../tts/voice-catalog'
 import { BUILTIN_VOICE_CATALOG } from '../../tts/voice-catalog-default'
 import { useListen } from './useListen'
+import { createAudioOut, type AudioOut } from '../../tts/audio-out'
+import { createEngineStore, type EngineStore } from '../../tts/engines'
+import { vieneuProvider } from '../../tts/hq-instance'
+import { engineOf } from '../../tts/prefs'
 import { startWakeLock } from '../../reader/wake-lock'
 import type { ReportFormConfig } from '../../config'
 import { ReportDialog, REPORT_TOAST } from '../report/ReportDialog'
@@ -38,6 +42,50 @@ import { flattenToc, matchCurrentChapter } from '../../reports/report-options'
 import { showToast } from '../toast-store'
 import { siteStats } from '../../stats/site-stats'
 import { formatOpenDetail, openReason, type OpenStage } from '../../stats/site-model'
+
+const PREVIEW_TEXT = 'Xin chào, đây là giọng đọc của cuốn sách này.'
+
+/** Short sample of a voice (W2): synthesised by the voice's engine (Turbo for catalog ids) and played on its own AudioOut. */
+function createVoicePreview(db: AppDB): VoicePreview & { destroy(): void } {
+  let store: EngineStore | null = null
+  let out: AudioOut | null = null
+  let run = 0
+  const halt = (): void => {
+    run++
+    out?.stopClip()
+    out?.close()
+    out = null
+  }
+  return {
+    async play(voiceId, onEnd) {
+      halt()
+      const mine = run
+      const o = createAudioOut(db)
+      out = o
+      o.unlock()
+      store ??= createEngineStore({ vieneu: vieneuProvider })
+      const name = voiceId.includes(':') ? engineOf(voiceId) : 'vieneu'
+      const eng = await store.engineFor(name)
+      if (mine !== run) return
+      const params = { voice: voiceId, rate: 1, pitch: 0, pause: 1 }
+      if (eng.kind === 'live') {
+        void eng.speak(PREVIEW_TEXT, params).then(onEnd, onEnd)
+        return
+      }
+      const pcm = await eng.synth(PREVIEW_TEXT, params)
+      if (mine !== run) return
+      void o.playVoice(pcm, 0, { rate: 1, stretch: true }).then(() => {
+        if (mine === run) onEnd()
+      })
+    },
+    stop: halt,
+    destroy() {
+      halt()
+      store?.destroy()
+      store = null
+    },
+  }
+}
 
 export interface ReaderDeps {
   db: AppDB
@@ -156,8 +204,17 @@ export function ReaderPage(p: { id: string } & ReaderDeps) {
   }, [db, id, sheet === 'voice'])
   const voiceChip: VoiceChip | undefined =
     narrator && narrator.name ? { ...narrator, onOpen: () => setSheet('voice') } : undefined
-  // Preview synth comes with the engine hookup; until `useListen` exposes its engine it does nothing.
-  const preview: VoicePreview = { play: async (_v, onEnd) => onEnd(), stop: () => {} }
+  const previewRef = useRef<ReturnType<typeof createVoicePreview> | null>(null)
+  previewRef.current ??= createVoicePreview(db)
+  const preview = previewRef.current
+  useEffect(() => () => previewRef.current?.destroy(), [])
+
+  // Engine switches announce themselves (M2b chip ring comes from switchSeq; the toast here).
+  useEffect(() => {
+    if (!listen.switchSeq) return
+    showToast(listen.switchReason === 'fallback' ? 'Đã chuyển sang giọng dự phòng' : 'Đã chuyển sang giọng chất lượng cao')
+  }, [listen.switchSeq])
+  const engineBadge = listen.engine === 'vieneu' ? 'hq' : listen.switchReason === 'fallback' && listen.switchSeq ? 'fallback' : null
 
   // Once the book is ready, show the controls for a moment so the way back is visible,
   // and on the very first book explain the tap zones. A layout effect: the bars are up in the
@@ -584,7 +641,7 @@ export function ReaderPage(p: { id: string } & ReaderDeps) {
             onListen={view.kind === 'ready' && !listen.active ? listen.startHere : undefined}
             onReport={view.kind === 'ready' && report ? openReport : undefined}
           >
-            {listen.active && <ListenBar listen={listen} onSettings={() => setSheet('audio')} voice={voiceChip} />}
+            {listen.active && <ListenBar listen={listen} onSettings={() => setSheet('audio')} voice={voiceChip} engineBadge={engineBadge} switchSeq={listen.switchSeq} />}
           </ReaderChrome>
         )}
         {listen.active && !showChrome && <ListenBar compact listen={listen} onSettings={() => setSheet('audio')} />}
@@ -606,7 +663,7 @@ export function ReaderPage(p: { id: string } & ReaderDeps) {
           slug={id}
           genres={genres}
           catalog={BUILTIN_VOICE_CATALOG}
-          engine="tinyvoca"
+          engine={listen.engine ?? 'tinyvoca'}
           preview={preview}
           pauseChapter={listen.pause}
           onClose={() => setSheet(null)}
