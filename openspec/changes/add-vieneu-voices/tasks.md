@@ -70,7 +70,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
   - UI: —
   - Done when: `parseVoiceCatalog` (item drops, file fallback, duplicate ids, default narrator repair), `narratorFor` (first mapped genre in book order, else default), `dialoguePool`, and the built-in catalog (design F table, `rollout: 'beta'`, ids = slugs of the 25 presets) are tested; the built-in passes `parseVoiceCatalog` against the vendored preset set.
 
-- [ ] vn1-5 Catalog repo and beta flag (F)
+- [x] vn1-5 Catalog repo and beta flag (F)
   - Scenarios: audiobook.catalog.refresh, audiobook.catalog.builtin, audiobook.rollout.flag, audiobook.rollout.beta
   - Files: `src/tts/voice-catalog-repo.ts`, `src/tts/hq-beta.ts`, `src/main.tsx`, `tests/unit/voice-catalog-repo.test.ts`, `tests/unit/hq-beta.test.ts`
   - Test: `npx vitest run tests/unit/voice-catalog-repo.test.ts tests/unit/hq-beta.test.ts`
