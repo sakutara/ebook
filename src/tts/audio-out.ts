@@ -2,14 +2,33 @@ import type { AppDB } from '../db/db'
 import { silentWavUrl } from '../reader/media-keys'
 import { BUILTIN_SOUNDS } from './sounds'
 import type { AudioPrefs } from './prefs'
+import { timeStretch } from './time-stretch'
 import type { Pcm } from './types'
+
+export interface VoiceOpt {
+  /** Speed. Applied by time stretch only when `stretch` is set and rate != 1. */
+  rate?: number
+  /** Buffer engines that do not stretch themselves (Turbo) ask for the stretch here. */
+  stretch?: boolean
+}
+
+const PIECE_LEAD_S = 0.3
 
 /** Where the player sends sound. Voice, music and jingle have their own volume. */
 export interface AudioOut {
   /** Call inside a user gesture: browsers refuse to start sound otherwise. */
   unlock(): void
   /** Resolves when the clip and the silence after it have played, or when stopped. */
-  playVoice(pcm: Pcm, gapSeconds: number): Promise<void>
+  playVoice(pcm: Pcm, gapSeconds: number, opt?: VoiceOpt): Promise<void>
+  /**
+   * Streamed voice clip: pieces are scheduled back to back on the context clock (0.3 s lead).
+   * `finish(gap)` resolves when the last piece and the gap have played, or when stopped.
+   * `clipProgress()` is null while such a clip plays.
+   */
+  playVoicePieces(opt?: VoiceOpt): {
+    push(pcm: Pcm): void
+    finish(gapSeconds: number): Promise<void>
+  }
   /** Silence, timed by the audio clock (page timers are throttled in the background). */
   wait(seconds: number): Promise<void>
   /** Resolves when the sound ends. A missing or unreadable track resolves at once. */
@@ -47,7 +66,7 @@ export function createAudioOut(db: AppDB, onInterrupted?: () => void): AudioOut 
   holder.loop = true
 
   let clip: {
-    node: AudioBufferSourceNode
+    stop: () => void
     done: () => void
     voice?: { startedAt: number; seconds: number }
   } | null = null
@@ -75,7 +94,7 @@ export function createAudioOut(db: AppDB, onInterrupted?: () => void): AudioOut 
       node.buffer = buffer
       node.connect(to)
       const entry: NonNullable<typeof clip> = {
-        node,
+        stop: () => node.stop(),
         done: () => {
           if (clip === entry) clip = null
           resolve()
@@ -92,9 +111,8 @@ export function createAudioOut(db: AppDB, onInterrupted?: () => void): AudioOut 
     const c = clip
     if (!c) return
     clip = null
-    c.node.onended = null
     try {
-      c.node.stop()
+      c.stop()
     } catch {
       // Already over.
     }
@@ -105,6 +123,59 @@ export function createAudioOut(db: AppDB, onInterrupted?: () => void): AudioOut 
     const b = ctx.createBuffer(1, Math.max(1, samples.length + Math.round(extra * rate)), rate)
     b.getChannelData(0).set(samples)
     return b
+  }
+
+  function stretched(pcm: Pcm, opt?: VoiceOpt): Float32Array {
+    const rate = opt?.rate ?? 1
+    return opt?.stretch && rate !== 1 ? timeStretch(pcm.samples, rate, pcm.sampleRate) : pcm.samples
+  }
+
+  function playPieces(opt?: VoiceOpt) {
+    stopClip()
+    const nodes: AudioBufferSourceNode[] = []
+    let resolveDone: () => void = () => {}
+    const finished = new Promise<void>((r) => (resolveDone = r))
+    const entry: NonNullable<typeof clip> = {
+      stop: () => {
+        for (const n of nodes) {
+          n.onended = null
+          try {
+            n.stop()
+          } catch {
+            // Not started or already over.
+          }
+        }
+      },
+      done: () => {
+        if (clip === entry) clip = null
+        resolveDone()
+      },
+    }
+    clip = entry
+    let next = -1
+    const schedule = (buffer: AudioBuffer): AudioBufferSourceNode => {
+      const node = ctx.createBufferSource()
+      node.buffer = buffer
+      node.connect(voice)
+      next = next < 0 ? ctx.currentTime + PIECE_LEAD_S : Math.max(next, ctx.currentTime)
+      node.start(next)
+      next += buffer.length / buffer.sampleRate
+      nodes.push(node)
+      return node
+    }
+    return {
+      push(pcm: Pcm) {
+        if (clip !== entry) return
+        schedule(bufferOf(stretched(pcm, opt), pcm.sampleRate))
+      },
+      finish(gapSeconds: number) {
+        if (clip !== entry) return finished
+        const rate = 24000
+        const node = schedule(bufferOf(new Float32Array(0), rate, gapSeconds))
+        node.onended = entry.done
+        return finished
+      },
+    }
   }
 
   function stopMusic(): void {
@@ -119,13 +190,17 @@ export function createAudioOut(db: AppDB, onInterrupted?: () => void): AudioOut 
       void ctx.resume()
       void holder.play().catch(() => {})
     },
-    playVoice(pcm, gapSeconds) {
+    playVoice(pcm, gapSeconds, opt) {
+      const samples = stretched(pcm, opt)
       return play(
-        bufferOf(pcm.samples, pcm.sampleRate, gapSeconds),
+        bufferOf(samples, pcm.sampleRate, gapSeconds),
         voice,
         undefined,
-        pcm.samples.length / pcm.sampleRate,
+        samples.length / pcm.sampleRate,
       )
+    },
+    playVoicePieces(opt) {
+      return playPieces(opt)
     },
     wait(seconds) {
       return play(bufferOf(new Float32Array(0), 24000, seconds), voice)
