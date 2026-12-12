@@ -55,4 +55,4 @@ export function fakeManifest(): Readonly<Record<VieneuFileName, VieneuManifestEn
 
 /** The pack the app uses: the real one, or the tiny e2e one when built with VITE_TTS_FAKE_VIENEU=1. */
 export const VIENEU_MANIFEST: Readonly<Record<VieneuFileName, VieneuManifestEntry>> =
-  import.meta.env.VITE_TTS_FAKE_VIENEU === '1' ? fakeManifest() : REAL_MANIFEST
+  import.meta.env?.VITE_TTS_FAKE_VIENEU === '1' ? fakeManifest() : REAL_MANIFEST
