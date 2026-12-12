@@ -25,7 +25,11 @@ import { TocPanel, type TocEntry } from './TocPanel'
 import { startMediaKeys, type MediaKeys } from '../../reader/media-keys'
 import { PrefsSheet } from './PrefsSheet'
 import { AudioSheet } from './AudioSheet'
-import { ListenBar } from './ListenBar'
+import { ListenBar, type VoiceChip } from './ListenBar'
+import { BookVoiceSheet, type VoicePreview } from './BookVoiceSheet'
+import { loadBookVoices } from '../../tts/book-voices'
+import { narratorFor } from '../../tts/voice-catalog'
+import { BUILTIN_VOICE_CATALOG } from '../../tts/voice-catalog-default'
 import { useListen } from './useListen'
 import { startWakeLock } from '../../reader/wake-lock'
 import type { ReportFormConfig } from '../../config'
@@ -56,7 +60,7 @@ type View =
   | { kind: 'not-found' }
   | { kind: 'error'; error: 'offline' | 'network' | 'quota' }
 
-type Sheet = null | 'toc' | 'prefs' | 'audio' | 'report'
+type Sheet = null | 'toc' | 'prefs' | 'audio' | 'report' | 'voice'
 
 /** What the error-report dialog starts with, taken when it opens. */
 interface ReportSnapshot {
@@ -130,6 +134,30 @@ export function ReaderPage(p: { id: string } & ReaderDeps) {
     chapter: loc.label,
     onNeedVoice: () => setSheet('audio'),
   })
+
+  // Voice chip (W1): the narrator of this book, read again whenever W2 closes.
+  const [genres, setGenres] = useState<string[]>([])
+  const [narrator, setNarrator] = useState<{ name: string; isDefault: boolean } | null>(null)
+  useEffect(() => {
+    let off = false
+    void (async () => {
+      const [b, bv] = await Promise.all([db.books.get(id).catch(() => undefined), loadBookVoices(db, id).catch(() => null)])
+      if (off) return
+      const g = b?.genres ?? []
+      const cat = BUILTIN_VOICE_CATALOG
+      const chosen = bv?.narrator ? cat.voices.find((v) => v.id === bv.narrator) : undefined
+      const def = cat.voices.find((v) => v.id === narratorFor(cat, g))
+      setGenres(g)
+      setNarrator({ name: (chosen ?? def)?.preset ?? '', isDefault: !chosen })
+    })()
+    return () => {
+      off = true
+    }
+  }, [db, id, sheet === 'voice'])
+  const voiceChip: VoiceChip | undefined =
+    narrator && narrator.name ? { ...narrator, onOpen: () => setSheet('voice') } : undefined
+  // Preview synth comes with the engine hookup; until `useListen` exposes its engine it does nothing.
+  const preview: VoicePreview = { play: async (_v, onEnd) => onEnd(), stop: () => {} }
 
   // Once the book is ready, show the controls for a moment so the way back is visible,
   // and on the very first book explain the tap zones. A layout effect: the bars are up in the
@@ -556,7 +584,7 @@ export function ReaderPage(p: { id: string } & ReaderDeps) {
             onListen={view.kind === 'ready' && !listen.active ? listen.startHere : undefined}
             onReport={view.kind === 'ready' && report ? openReport : undefined}
           >
-            {listen.active && <ListenBar listen={listen} onSettings={() => setSheet('audio')} />}
+            {listen.active && <ListenBar listen={listen} onSettings={() => setSheet('audio')} voice={voiceChip} />}
           </ReaderChrome>
         )}
         {listen.active && !showChrome && <ListenBar compact listen={listen} onSettings={() => setSheet('audio')} />}
@@ -572,6 +600,18 @@ export function ReaderPage(p: { id: string } & ReaderDeps) {
         />
       )}
       {sheet === 'audio' && <AudioSheet db={db} onPreview={listen.pause} onClose={() => setSheet(null)} />}
+      {sheet === 'voice' && (
+        <BookVoiceSheet
+          db={db}
+          slug={id}
+          genres={genres}
+          catalog={BUILTIN_VOICE_CATALOG}
+          engine="tinyvoca"
+          preview={preview}
+          pauseChapter={listen.pause}
+          onClose={() => setSheet(null)}
+        />
+      )}
       {sheet === 'prefs' && (
         <PrefsSheet prefs={prefs} onChange={(next) => void changePrefs(next)} onClose={() => setSheet(null)} />
       )}

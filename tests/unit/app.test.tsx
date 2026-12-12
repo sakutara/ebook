@@ -217,6 +217,7 @@ describe('toast', () => {
     act(() => vi.advanceTimersByTime(3999))
     expect(screen.getByText('Đã lưu')).toBeTruthy()
     act(() => vi.advanceTimersByTime(1))
+    act(() => vi.advanceTimersByTime(150)) // exit fade (M2a)
     expect(screen.queryByText('Đã lưu')).toBeNull()
   })
 
@@ -231,9 +232,11 @@ describe('toast', () => {
   })
 
   it('toast: close button dismisses the toast', () => {
+    vi.useFakeTimers()
     render(<Toast />)
     act(() => showToast('Xong', 4000))
     fireEvent.click(screen.getByRole('button', { name: 'Đóng' }))
+    act(() => vi.advanceTimersByTime(150)) // exit fade (M2a)
     expect(screen.queryByText('Xong')).toBeNull()
   })
 })
