@@ -95,7 +95,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
   - Done when: `vieneu` is accepted and stored, `tinyvoca` and `system` still accepted, `other` rejected, no migration; the engine split and the "Nghe" tab show "VieNeu".
   - Deploy: this is a Worker change; the Worker is deployed before the app (design J).
 
-- [ ] vn1-8 Stats: app side engine split (J)
+- [x] vn1-8 Stats: app side engine split (J)
   - Scenarios: listen-stats.session.engine-first, listen-stats.session.engine-vieneu
   - Files: `src/tts/listen-session.ts`, `src/stats/listen-recorder.ts`, `tests/unit/listen-session.test.ts`, `tests/unit/listen-recorder.test.ts`
   - Test: `npx vitest run tests/unit/listen-session.test.ts tests/unit/listen-recorder.test.ts`
