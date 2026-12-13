@@ -38,3 +38,4 @@ worker/.dev.vars
 .orchestra/
 .claude/worktrees/
 .autobuild/
+.swarm/
