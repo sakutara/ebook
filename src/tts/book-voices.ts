@@ -1,7 +1,7 @@
 import type { AppDB } from '../db/db'
 import { dialoguePool, narratorFor, type VoiceCatalog } from './voice-catalog'
 import { resolveCharacter, type Glossary } from './glossary'
-import type { AudioPrefs } from './prefs'
+import type { AudioPrefs, HqDialogueGroup } from './prefs'
 import type { EngineName, Utterance } from './types'
 
 /** Per-book voice choices, stored under `settings['audio.book.<slug>']` (device only). */
@@ -82,6 +82,17 @@ export function voiceFor(u: Utterance, ctx: VoiceContext): string {
     const char = resolveCharacter(ctx.glossary, u.speaker)
     if (char) {
       const assigned = ctx.book.characters[char.name]
+      // 1. Manual per-book character override
+      if (ctx.book.userSet.includes(char.name) && assigned && ctx.cat.voices.some((v) => v.id === assigned)) {
+        return assigned
+      }
+      // 2. Global group override
+      const groupKey = `${char.gender}_${char.age}` as HqDialogueGroup
+      const globalVoice = ctx.prefs.hqDialogueVoices?.[groupKey]
+      if (globalVoice && ctx.cat.voices.some((v) => v.id === globalVoice)) {
+        return globalVoice
+      }
+      // 3. Auto-assigned per-character voice
       if (assigned && ctx.cat.voices.some((v) => v.id === assigned)) {
         return assigned
       }

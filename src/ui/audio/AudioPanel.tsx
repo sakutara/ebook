@@ -5,7 +5,10 @@ import { createEngineStore, type EngineStore } from '../../tts/engines'
 import { systemVoices } from '../../tts/engines/system'
 import { TINYVOCA_VOICES } from '../../tts/engines/tinyvoca'
 import { prosodyFor } from '../../tts/prosody'
-import { cleanAudioPrefs, DEFAULT_AUDIO_PREFS, engineOf, loadAudioPrefs, saveAudioPrefs, type AudioPrefs } from '../../tts/prefs'
+import { cleanAudioPrefs, DEFAULT_AUDIO_PREFS, engineOf, loadAudioPrefs, saveAudioPrefs, type AudioPrefs, type HqDialogueGroup } from '../../tts/prefs'
+import { dialoguePool, type VoiceCatalog } from '../../tts/voice-catalog'
+import { BUILTIN_VOICE_CATALOG } from '../../tts/voice-catalog-default'
+import { createVoiceCatalogRepo } from '../../tts/voice-catalog-repo'
 import { BUILTIN_SOUNDS } from '../../tts/sounds'
 import { addTrack, deleteTrack } from '../../tts/track-repo'
 import type { Utterance, Voice } from '../../tts/types'
@@ -81,6 +84,7 @@ export function AudioPanel(p: { db: AppDB; onPreview?: () => void }) {
   const tracks = useLiveQuery(() => db.audioTracks.orderBy('createdAt').toArray(), [db], [] as AudioTrack[])
   const [system, setSystem] = useState<Voice[]>([])
   const [ready, setReady] = useState<boolean | null>(null)
+  const [catalog, setCatalog] = useState<VoiceCatalog>(BUILTIN_VOICE_CATALOG)
   const [download, setDownload] = useState<number | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [notice, setNotice] = useState('')
@@ -97,6 +101,10 @@ export function AudioPanel(p: { db: AppDB; onPreview?: () => void }) {
     let cancelled = false
     void systemVoices().then((v) => !cancelled && setSystem(v))
     void packReady().then((r) => !cancelled && setReady(r))
+    void createVoiceCatalogRepo({ db, baseUrl: '', presets: new Set() })
+      .current()
+      .then((c) => !cancelled && setCatalog(c))
+      .catch(() => {})
     return () => {
       cancelled = true
       endPreview()
@@ -375,6 +383,70 @@ export function AudioPanel(p: { db: AppDB; onPreview?: () => void }) {
               ))}
           </select>
         </label>
+        )}
+        {hqInUse && (
+          <section aria-labelledby="audio-dialogue" class="flex flex-col gap-2">
+            <h3 id="audio-dialogue" class={HEAD}>
+              Giọng lời thoại
+            </h3>
+            {(
+              [
+                { key: 'male_young', label: 'Nam trẻ', gender: 'male', age: 'young' },
+                { key: 'female_young', label: 'Nữ trẻ', gender: 'female', age: 'young' },
+                { key: 'male_old', label: 'Nam già', gender: 'male', age: 'old' },
+                { key: 'female_old', label: 'Nữ già', gender: 'female', age: 'old' },
+              ] as const satisfies readonly { key: HqDialogueGroup; label: string; gender: 'male' | 'female'; age: 'young' | 'old' }[]
+            ).map(({ key, label, gender, age }) => {
+              const matchIds = new Set(dialoguePool(catalog, gender, age))
+              const matching = catalog.voices.filter((v) => matchIds.has(v.id))
+              const others = catalog.voices.filter((v) => v.roles.includes('dialogue') && !matchIds.has(v.id))
+              const selected = prefs.hqDialogueVoices?.[key] ?? ''
+              return (
+                <div key={key} class="flex min-w-0 items-center gap-2">
+                  <label class="flex min-w-0 flex-1 items-center gap-2">
+                    <span class={LABEL}>{label}</span>
+                    <select
+                      aria-label={label}
+                      class="field min-w-0 flex-1 text-fluid-sm"
+                      value={selected}
+                      onChange={(e) =>
+                        set({
+                          hqDialogueVoices: {
+                            ...prefs.hqDialogueVoices,
+                            [key]: e.currentTarget.value,
+                          },
+                        })
+                      }
+                    >
+                      <option value="">Tự động (ngẫu nhiên theo nhân vật)</option>
+                      {matching.map((v) => (
+                        <option key={v.id} value={v.id}>
+                          {v.preset}
+                        </option>
+                      ))}
+                      {others.length > 0 && (
+                        <optgroup label="Giọng khác">
+                          {others.map((v) => (
+                            <option key={v.id} value={v.id}>
+                              {v.preset}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
+                    </select>
+                  </label>
+                  <button
+                    type="button"
+                    class="btn-ghost shrink-0 px-3 text-fluid-sm"
+                    disabled={!selected}
+                    onClick={() => selected && previewVoice(selected)}
+                  >
+                    Nghe
+                  </button>
+                </div>
+              )
+            })}
+          </section>
         )}
         <Slider label="Âm lượng giọng" live value={prefs.voiceVolume} min={0} max={1} step={0.05} text={pctText(prefs.voiceVolume)} onValue={(voiceVolume) => set({ voiceVolume })} />
       </section>

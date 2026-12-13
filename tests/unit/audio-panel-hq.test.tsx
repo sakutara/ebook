@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen } from '@testing-library/preact'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/preact'
 import { AppDB } from '../../src/db/db'
 import type { HqController, HqSnapshot } from '../../src/tts/hq-controller'
 
@@ -93,5 +93,59 @@ describe('audio panel high-quality section', () => {
       expect(screen.getByRole('combobox', { name: 'Giọng lời thoại' })).toBeTruthy()
       cleanup()
     }
+  })
+
+  it('audiobook.settings.dialogue-groups: renders 4 group selectors with auto default, optgroup, and preview buttons when hqInUse', async () => {
+    snap = { kind: 'ready', metered: false }
+    render(<AudioPanel db={db} />)
+    expect(screen.getByRole('heading', { name: 'Giọng lời thoại' })).toBeTruthy()
+
+    for (const label of ['Nam trẻ', 'Nữ trẻ', 'Nam già', 'Nữ già']) {
+      const sel = screen.getByRole('combobox', { name: label }) as HTMLSelectElement
+      expect(sel).toBeTruthy()
+      expect(sel.options[0].value).toBe('')
+      expect(sel.options[0].text).toContain('Tự động')
+      expect(sel.querySelector('optgroup[label="Giọng khác"]')).not.toBeNull()
+    }
+
+    const previews = screen.getAllByRole('button', { name: 'Nghe' })
+    expect(previews).toHaveLength(4)
+    for (const btn of previews) {
+      expect((btn as HTMLButtonElement).disabled).toBe(true)
+    }
+
+    const maleYoung = screen.getByRole('combobox', { name: 'Nam trẻ' }) as HTMLSelectElement
+    const firstVoice = Array.from(maleYoung.options).find((o) => o.value !== '')?.value ?? ''
+    expect(firstVoice).not.toBe('')
+    fireEvent.change(maleYoung, { target: { value: firstVoice } })
+    await waitFor(() => expect((previews[0] as HTMLButtonElement).disabled).toBe(false))
+  })
+
+  it('audiobook.settings.reader-book-voices-shortcut: AudioSheet renders shortcut button that closes sheet and opens book voices', () => {
+    snap = { kind: 'ready', metered: false }
+    const onClose = vi.fn()
+    const onOpenBookVoices = vi.fn()
+    render(<AudioSheet open onClose={onClose} db={db} onOpenBookVoices={onOpenBookVoices} />)
+    const btn = screen.getByRole('button', { name: /Giọng đọc cho truyện này/ })
+    fireEvent.click(btn)
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(onOpenBookVoices).toHaveBeenCalledTimes(1)
+  })
+
+  it('audiobook.settings.layout.narrow: AudioSheet dialogue groups and shortcut fit inside scrollable container without horizontal overflow', () => {
+    snap = { kind: 'ready', metered: false }
+    render(<AudioSheet open onClose={() => {}} db={db} onOpenBookVoices={() => {}} />)
+    const host = screen.getByRole('dialog', { name: 'Nghe truyện' })
+    expect(host.className).not.toMatch(/overflow-x/)
+    expect(screen.getByRole('heading', { name: 'Giọng lời thoại' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Giọng đọc cho truyện này/ })).toBeTruthy()
+  })
+
+  it('audiobook.settings.layout.wide: AudioSheet desktop card aligns cleanly with lg:w-96', () => {
+    snap = { kind: 'ready', metered: false }
+    render(<AudioSheet open onClose={() => {}} db={db} onOpenBookVoices={() => {}} />)
+    const host = screen.getByRole('dialog', { name: 'Nghe truyện' })
+    expect(host.className).toMatch(/lg:w-96/)
+    expect(host.className).not.toMatch(/overflow-x/)
   })
 })

@@ -2,7 +2,7 @@ import type { AppDB } from '../../db/db'
 import { AudioPanel } from '../audio/AudioPanel'
 import { IconButton } from '../icons/Icon'
 
-export function AudioSheet(p: { db: AppDB; onPreview: () => void; onClose: () => void }) {
+export function AudioSheet(p: { db: AppDB; onPreview: () => void; onClose: () => void; onOpenBookVoices?: () => void }) {
   return (
     <div
       role="dialog"
@@ -14,6 +14,20 @@ export function AudioSheet(p: { db: AppDB; onPreview: () => void; onClose: () =>
         <IconButton icon="close" label="Đóng" onClick={p.onClose} />
       </div>
       <div class="overflow-y-auto overscroll-contain p-gutter pt-0 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        {p.onOpenBookVoices && (
+          <div class="mb-4">
+            <button
+              type="button"
+              class="btn-outline w-full justify-center text-fluid-sm"
+              onClick={() => {
+                p.onClose()
+                p.onOpenBookVoices?.()
+              }}
+            >
+              Giọng đọc cho truyện này
+            </button>
+          </div>
+        )}
         <AudioPanel db={p.db} onPreview={p.onPreview} />
       </div>
     </div>

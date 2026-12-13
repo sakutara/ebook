@@ -14,6 +14,13 @@ export interface ReleaseNote {
 
 export const CHANGELOG: ReleaseNote[] = [
   {
+    version: '1.4.1',
+    items: [
+      'Thêm cài đặt giọng lời thoại mặc định theo 4 nhóm nhân vật (Nam trẻ, Nữ trẻ, Nam già, Nữ già).',
+      'Thêm nút mở nhanh cài đặt giọng đọc cho truyện này ngay trong bảng Nghe truyện.',
+    ],
+  },
+  {
     version: '1.4.0',
     items: [
       'Tự động gán giọng nam/nữ theo từng nhân vật từ truyện EPUB.',

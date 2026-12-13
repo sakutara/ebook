@@ -530,7 +530,12 @@ export function createPlayer(deps: PlayerDeps): Player {
       out.setVolumes(next)
       if (state.status === 'idle' || state.status === 'error') return
       if (old.music !== next.music) void out.setMusic(next.music)
-      const voiceChanged = (['voice', 'dialogueVoice', 'rate', 'pitch', 'expressive'] as const).some((k) => old[k] !== next[k])
+      const hqDialogueChanged = (['male_young', 'female_young', 'male_old', 'female_old'] as const).some(
+        (g) => (old.hqDialogueVoices?.[g] ?? '') !== (next.hqDialogueVoices?.[g] ?? ''),
+      )
+      const voiceChanged =
+        hqDialogueChanged ||
+        (['voice', 'dialogueVoice', 'rate', 'pitch', 'expressive'] as const).some((k) => old[k] !== next[k])
       if (!voiceChanged) return
       // The sentence being spoken is never restarted: queued ones are re-rendered.
       requeue?.()

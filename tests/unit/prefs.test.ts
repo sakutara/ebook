@@ -1,6 +1,12 @@
 import { describe, it, expect } from 'vitest'
 import { AppDB } from '../../src/db/db'
 import {
+  DEFAULT_AUDIO_PREFS,
+  loadAudioPrefs,
+  saveAudioPrefs,
+  type AudioPrefs,
+} from '../../src/tts/prefs'
+import {
   DEFAULT_PREFS,
   THEMES,
   clampPrefs,
@@ -58,5 +64,21 @@ describe('reader prefs', () => {
     const css = prefsCss(DEFAULT_PREFS)
     expect(css).toContain('user-select: none !important')
     expect(css).toContain('-webkit-touch-callout: none !important')
+  })
+
+  it('audiobook.settings.dialogue-offline: hqDialogueVoices persists in IndexedDB settings and survives reload', async () => {
+    const name = 't-' + crypto.randomUUID()
+    const db1 = new AppDB(name)
+    const prefs: AudioPrefs = {
+      ...DEFAULT_AUDIO_PREFS,
+      hqDialogueVoices: { male_young: 'thien-minh', female_old: 'lan-phuong' },
+    }
+    await saveAudioPrefs(db1, prefs)
+    db1.close()
+
+    const db2 = new AppDB(name)
+    const loaded = await loadAudioPrefs(db2)
+    expect(loaded.hqDialogueVoices).toEqual({ male_young: 'thien-minh', female_old: 'lan-phuong' })
+    db2.close()
   })
 })

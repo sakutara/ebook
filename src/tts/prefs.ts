@@ -1,9 +1,14 @@
 import type { AppDB } from '../db/db'
 
+export type HqDialogueGroup = 'male_young' | 'female_young' | 'male_old' | 'female_old'
+export const HQ_DIALOGUE_GROUPS: readonly HqDialogueGroup[] = ['male_young', 'female_young', 'male_old', 'female_old']
+
 export interface AudioPrefs {
   voice: string
   /** '' = same as the narrator. Must belong to the narrator's engine. */
   dialogueVoice: string
+  /** Global per-demographic dialogue voice overrides for VieNeu Turbo. */
+  hqDialogueVoices?: Partial<Record<HqDialogueGroup, string>>
   rate: number
   pitch: number
   expressive: boolean
@@ -47,9 +52,19 @@ export function cleanAudioPrefs(raw: unknown): AudioPrefs {
   const str = (v: unknown, dflt: string): string => (typeof v === 'string' ? v : dflt)
   const voice = /^(tinyvoca:[0-2]|system:.+)$/.test(str(p.voice, '')) ? (p.voice as string) : d.voice
   const dialogue = str(p.dialogueVoice, '')
+  let hqDialogueVoices: Partial<Record<HqDialogueGroup, string>> | undefined
+  if (p.hqDialogueVoices && typeof p.hqDialogueVoices === 'object') {
+    const cleaned: Partial<Record<HqDialogueGroup, string>> = {}
+    for (const g of HQ_DIALOGUE_GROUPS) {
+      const v = (p.hqDialogueVoices as Record<string, unknown>)[g]
+      if (typeof v === 'string' && v.trim() !== '') cleaned[g] = v
+    }
+    if (Object.keys(cleaned).length > 0) hqDialogueVoices = cleaned
+  }
   return {
     voice,
     dialogueVoice: dialogue !== '' && engineOf(dialogue) === engineOf(voice) ? dialogue : '',
+    ...(hqDialogueVoices ? { hqDialogueVoices } : {}),
     rate: num(p.rate, 0.7, 1.5, d.rate),
     pitch: num(p.pitch, -3, 3, d.pitch),
     expressive: typeof p.expressive === 'boolean' ? p.expressive : d.expressive,

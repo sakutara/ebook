@@ -665,7 +665,14 @@ export function ReaderPage(p: { id: string } & ReaderDeps) {
           disabled={view.kind !== 'ready'}
         />
       )}
-      {sheet === 'audio' && <AudioSheet db={db} onPreview={listen.pause} onClose={() => setSheet(null)} />}
+      {sheet === 'audio' && (
+        <AudioSheet
+          db={db}
+          onPreview={listen.pause}
+          onClose={() => setSheet(null)}
+          onOpenBookVoices={() => setSheet('voice')}
+        />
+      )}
       {sheet === 'voice' && (
         <BookVoiceSheet
           db={db}

@@ -576,5 +576,63 @@ describe('tts player', () => {
       expect(states.at(-1)?.status).toBe('error')
       t.player.stop()
     })
+
+    it('audiobook.settings.dialogue-precedence: setPrefs triggers requeue when hqDialogueVoices changes during playback', async () => {
+      const book = [[utt('Một.'), utt('Hai.'), utt('Ba.')]]
+      const seenVoices: string[] = []
+      let releaseFirst: (() => void) | null = null
+      let first = true
+      const engine: BufferEngine = {
+        kind: 'buffer',
+        synth: async (text, p) => {
+          seenVoices.push(`${text}:${p.voice}`)
+          return { samples: new Float32Array(1), sampleRate: 24000 }
+        },
+        flush: () => {},
+      }
+      const out = {
+        unlock() {},
+        playVoice: () =>
+          new Promise<void>((r) => {
+            if (first) {
+              first = false
+              releaseFirst = r
+            } else {
+              r()
+            }
+          }),
+        wait: async () => {},
+        playJingle: async () => {},
+        setMusic: async () => {},
+        fadeMusic() {},
+        setVolumes() {},
+        stopClip() {},
+        pause() {},
+        resume() {},
+        close() {},
+      } as unknown as AudioOut
+
+      let curPrefs: AudioPrefs = { ...DEFAULT_AUDIO_PREFS, jingle: '', hqDialogueVoices: { male_young: 'thien-minh' } }
+      const p = createPlayer({
+        text: { sectionCount: () => 1, utterances: async () => book[0] },
+        out,
+        prefs: curPrefs,
+        engineFor: async () => engine,
+        onState: () => {},
+        voiceFor: () => curPrefs.hqDialogueVoices?.male_young ?? 'thien-minh',
+      })
+      p.start({ section: 0, index: 0 })
+      await new Promise((r) => setTimeout(r, 30))
+      const beforeCount = seenVoices.length
+
+      curPrefs = { ...curPrefs, hqDialogueVoices: { male_young: 'hai-dang' } }
+      p.setPrefs(curPrefs)
+      await new Promise((r) => setTimeout(r, 50))
+      expect(seenVoices.slice(beforeCount).some((v) => v.endsWith(':hai-dang'))).toBe(true)
+
+      releaseFirst?.()
+      await new Promise((r) => setTimeout(r, 20))
+      p.stop()
+    })
   })
 })

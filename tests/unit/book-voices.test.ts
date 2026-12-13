@@ -323,4 +323,38 @@ describe('vn3-3 per-character voice assignment', () => {
     expect(book.characters['Trần Mộ']).toBeUndefined()
     expect(book.characters['Bình An']).toBe('hai-dang')
   })
+
+  it('audiobook.settings.dialogue-precedence: resolves manual > global group > auto-assigned > narrator', () => {
+    const u = utt('“Chào.”', { dialogue: true, speaker: 'Trần Mộ' }) // male, young -> male_young
+    const prefsWithGroup: AudioPrefs = {
+      ...PREFS,
+      hqDialogueVoices: { male_young: 'duc-tri' },
+    }
+
+    // (1) Manual per-book override wins over global group override
+    const manualBook: BookVoicesV1 = {
+      v: 1,
+      narrator: 'thien-minh',
+      characters: { 'Trần Mộ': 'hai-dang' },
+      userSet: ['Trần Mộ'],
+    }
+    expect(voiceFor(u, { engine: 'vieneu', prefs: prefsWithGroup, cat: CAT, book: manualBook, genres: [], glossary: GLOSSARY })).toBe('hai-dang')
+
+    // (2) Global group override wins over auto-assigned per-character voice
+    const autoBook: BookVoicesV1 = {
+      v: 1,
+      narrator: 'thien-minh',
+      characters: { 'Trần Mộ': 'hai-dang' },
+      userSet: [],
+    }
+    expect(voiceFor(u, { engine: 'vieneu', prefs: prefsWithGroup, cat: CAT, book: autoBook, genres: [], glossary: GLOSSARY })).toBe('duc-tri')
+
+    // (3) Auto-assigned per-character voice used when global group override is unset/empty/invalid
+    const emptyGroupPrefs: AudioPrefs = { ...PREFS, hqDialogueVoices: { male_young: '' } }
+    expect(voiceFor(u, { engine: 'vieneu', prefs: emptyGroupPrefs, cat: CAT, book: autoBook, genres: [], glossary: GLOSSARY })).toBe('hai-dang')
+
+    // (4) Fallback to book narrator when no manual, global group, or auto-assigned voice
+    const noCharBook: BookVoicesV1 = { v: 1, narrator: 'thien-minh', characters: {}, userSet: [] }
+    expect(voiceFor(u, { engine: 'vieneu', prefs: emptyGroupPrefs, cat: CAT, book: noCharBook, genres: [], glossary: GLOSSARY })).toBe('thien-minh')
+  })
 })
