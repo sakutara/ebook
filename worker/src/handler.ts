@@ -429,7 +429,7 @@ function cacheControlFor(key: string, url: URL): string {
   return 'public, max-age=300'
 }
 
-const ADMIN_KEY = /^(catalog\.json|books\/([a-z0-9]+(?:-[a-z0-9]+)*)\/(cover\.jpg|metadata\.json|\2\.epub))$/
+const ADMIN_KEY = /^(catalog\.json|books\/([a-z0-9]+(?:-[a-z0-9]+)*)\/(cover\.jpg|metadata\.json|voice_glossary\.json|\2\.epub))$/
 const ADMIN_METHODS = 'GET, PUT, DELETE, OPTIONS'
 const ADMIN_ALLOWED_HEADERS = 'Authorization, Content-Type, If-Match'
 

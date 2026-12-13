@@ -173,15 +173,19 @@ export function extractUtterances(
           const a = from + (raw.length - raw.trimStart().length)
           const b = from + raw.trimEnd().length
           const last = block.map[b - 1]
+          const start = block.map[a]
+          const rawSpeaker = start.node.parentElement?.closest('[data-character]')?.getAttribute('data-character')?.trim()
+          const speaker = rawSpeaker ? rawSpeaker : undefined
           const spoken = block.text.slice(a, b).replace(DASH_LINE, '')
           const clause = i < pieces.length - 1 || /[,;:—–]["”»」』]?$/.test(spoken)
           out.push({
             text: spoken,
-            start: block.map[a],
+            start,
             end: { node: last.node, offset: last.offset + 1 },
             pause: clause ? 'clause' : 'sentence',
             heading: block.heading,
-            dialogue: span.dialogue,
+            dialogue: span.dialogue || speaker !== undefined,
+            ...(speaker !== undefined ? { speaker } : {}),
             chapterStart: chapter,
           })
           chapter = false

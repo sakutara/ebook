@@ -9,10 +9,14 @@ import {
   loadBookVoices,
   setBookNarrator,
   resetBookNarrator,
+  setCharacterVoice,
+  resetCharacterVoices,
+  assignCharacterVoices,
   voiceFor,
   deviceVoiceFor,
   type BookVoicesV1,
 } from '../../src/tts/book-voices'
+import { parseGlossary } from '../../src/tts/glossary'
 
 const CAT: VoiceCatalog = {
   version: 1,
@@ -187,5 +191,136 @@ describe('audiobook.book.resync', () => {
     const restored = await db.settings.get('audio.book.sach-a')
     expect(restored?.value).toMatchObject({ v: 1, narrator: 'mai-anh' })
     expect((await loadBookVoices(db, 'sach-a')).narrator).toBe('mai-anh')
+  })
+})
+
+describe('vn3-3 per-character voice assignment', () => {
+  const MULTI_CAT: VoiceCatalog = {
+    version: 1,
+    updatedAt: '2026-12-12T00:00:00Z',
+    model: 'vieneu-v3-turbo',
+    source: 'builtin',
+    voices: [
+      { id: 'thien-minh', preset: 'Thiện Minh', gender: 'male', age: 'young', roles: ['narrator', 'dialogue'] },
+      { id: 'hai-dang', preset: 'Hải Đăng', gender: 'male', age: 'young', roles: ['dialogue'] },
+      { id: 'minh-quan', preset: 'Minh Quân', gender: 'male', age: 'young', roles: ['dialogue'] },
+      { id: 'mai-anh', preset: 'Mai Anh', gender: 'female', age: 'old', roles: ['narrator', 'dialogue'] },
+    ],
+    narrators: { default: 'thien-minh', genres: {} },
+  }
+
+  const GLOSSARY = parseGlossary({
+    version: 1,
+    characters: [
+      { name: 'Trần Mộ', aliases: ['Mộ ca'], gender: 'male', age: 'young' },
+      { name: 'Bình An', gender: 'male', age: 'young' },
+      { name: 'Lão Bà', gender: 'female', age: 'old' },
+      { name: 'Thiếu Nữ', gender: 'female', age: 'young' },
+    ],
+  })!
+
+  it('audiobook.dialogue.distinct: sorts by name, excludes narrator and already-used voices, and persists picks', async () => {
+    const book = await assignCharacterVoices({
+      db,
+      slug: 'distinct-book',
+      cat: MULTI_CAT,
+      glossary: GLOSSARY,
+      genres: [],
+      rand: () => 0,
+    })
+
+    // Narrator is thien-minh; Bình An (sorted first) gets hai-dang, Trần Mộ gets minh-quan.
+    expect(book.characters['Bình An']).toBe('hai-dang')
+    expect(book.characters['Trần Mộ']).toBe('minh-quan')
+    expect(book.characters['Lão Bà']).toBe('mai-anh')
+    // No female young dialogue voice in MULTI_CAT -> no assignment.
+    expect(book.characters['Thiếu Nữ']).toBeUndefined()
+
+    // Stable across reload
+    const reloaded = await loadBookVoices(db, 'distinct-book')
+    expect(reloaded.characters).toEqual(book.characters)
+  })
+
+  it('audiobook.dialogue.voice: voiceFor resolves speaker via glossary and ignores it on TinyVoca', async () => {
+    const book = await assignCharacterVoices({
+      db,
+      slug: 'voice-book',
+      cat: MULTI_CAT,
+      glossary: GLOSSARY,
+      genres: [],
+      rand: () => 0,
+    })
+
+    const vTurbo = voiceFor(utt('Chào.', { dialogue: true, speaker: 'Mộ ca' }), {
+      engine: 'vieneu',
+      prefs: PREFS,
+      cat: MULTI_CAT,
+      book,
+      genres: [],
+      glossary: GLOSSARY,
+    })
+    expect(vTurbo).toBe('minh-quan')
+
+    const vTiny = voiceFor(utt('Chào.', { dialogue: true, speaker: 'Mộ ca' }), {
+      engine: 'tinyvoca',
+      prefs: PREFS,
+      cat: MULTI_CAT,
+      book,
+      genres: [],
+      glossary: GLOSSARY,
+    })
+    expect(vTiny).toBe('tinyvoca:2')
+  })
+
+  it('audiobook.dialogue.fallback: falls back to narrator when speaker is unknown, pool empty, or voice removed', () => {
+    const book: BookVoicesV1 = {
+      v: 1,
+      characters: { 'Trần Mộ': 'removed-voice' },
+      userSet: [],
+    }
+
+    expect(
+      voiceFor(utt('...', { dialogue: true, speaker: 'Trần Mộ' }), {
+        engine: 'vieneu',
+        prefs: PREFS,
+        cat: MULTI_CAT,
+        book,
+        genres: [],
+        glossary: GLOSSARY,
+      }),
+    ).toBe('thien-minh')
+
+    expect(
+      voiceFor(utt('...', { dialogue: true, speaker: 'Thiếu Nữ' }), {
+        engine: 'vieneu',
+        prefs: PREFS,
+        cat: MULTI_CAT,
+        book,
+        genres: [],
+        glossary: GLOSSARY,
+      }),
+    ).toBe('thien-minh')
+  })
+
+  it('audiobook.dialogue.change & audiobook.narrator.reset: userSet tracks manual changes and reset re-picks only userSet', async () => {
+    await assignCharacterVoices({
+      db,
+      slug: 'change-book',
+      cat: MULTI_CAT,
+      glossary: GLOSSARY,
+      genres: [],
+      rand: () => 0,
+    })
+
+    await setCharacterVoice(db, 'change-book', 'Trần Mộ', 'hai-dang')
+    let book = await loadBookVoices(db, 'change-book')
+    expect(book.characters['Trần Mộ']).toBe('hai-dang')
+    expect(book.userSet).toContain('Trần Mộ')
+
+    await resetCharacterVoices(db, 'change-book')
+    book = await loadBookVoices(db, 'change-book')
+    expect(book.userSet).toEqual([])
+    expect(book.characters['Trần Mộ']).toBeUndefined()
+    expect(book.characters['Bình An']).toBe('hai-dang')
   })
 })

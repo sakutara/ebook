@@ -52,6 +52,28 @@ function Chip(p: { voice: VoiceChip; badge?: 'hq' | 'fallback' | null; switchSeq
   )
 }
 
+/** Speaker line with M3 enter transition (opacity + 4px slide, opacity-only under reduced motion). */
+function SpeakerLine(p: { speaker?: { name: string; voiceLabel: string } | null }) {
+  const key = p.speaker ? `${p.speaker.name}\0${p.speaker.voiceLabel}` : ''
+  const [shown, setShown] = useState(false)
+  useEffect(() => {
+    setShown(false)
+    if (!key) return
+    const id = requestAnimationFrame(() => setShown(true))
+    return () => cancelAnimationFrame(id)
+  }, [key])
+  return (
+    <p
+      aria-live="off"
+      class={`text-center text-fluid-sm text-ink-soft empty:hidden transition-[opacity,transform] duration-(--dur-fast) ease-(--ease-out) motion-reduce:transition-opacity motion-reduce:translate-y-0 ${
+        shown ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-1'
+      }`}
+    >
+      {p.speaker ? `${p.speaker.name} · ${p.speaker.voiceLabel}` : ''}
+    </p>
+  )
+}
+
 /** Player controls. `compact` is the pill that stays while the reader's other controls are hidden. */
 export function ListenBar(p: {
   listen: Listen
@@ -62,6 +84,8 @@ export function ListenBar(p: {
   engineBadge?: 'hq' | 'fallback' | null
   /** Counts engine switches; each change restarts the chip ring. */
   switchSeq?: number
+  /** Active character speaker on Turbo, or null when narration / non-Turbo. */
+  activeSpeaker?: { name: string; voiceLabel: string } | null
 }) {
   const { listen: l } = p
   const { status, message } = l.state
@@ -106,6 +130,7 @@ export function ListenBar(p: {
         {away}
       </div>
       {p.voice && <Chip voice={p.voice} badge={p.engineBadge} switchSeq={p.switchSeq} />}
+      <SpeakerLine speaker={p.activeSpeaker} />
       <p role="status" aria-live="polite" class="text-center text-fluid-sm opacity-75 empty:hidden">
         {status === 'loading' ? 'Đang chuẩn bị giọng đọc…' : status === 'error' ? `Không đọc được: ${message ?? ''}` : ''}
       </p>

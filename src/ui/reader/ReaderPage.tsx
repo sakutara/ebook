@@ -641,7 +641,16 @@ export function ReaderPage(p: { id: string } & ReaderDeps) {
             onListen={view.kind === 'ready' && !listen.active ? listen.startHere : undefined}
             onReport={view.kind === 'ready' && report ? openReport : undefined}
           >
-            {listen.active && <ListenBar listen={listen} onSettings={() => setSheet('audio')} voice={voiceChip} engineBadge={engineBadge} switchSeq={listen.switchSeq} />}
+            {listen.active && (
+              <ListenBar
+                listen={listen}
+                onSettings={() => setSheet('audio')}
+                voice={voiceChip}
+                engineBadge={engineBadge}
+                switchSeq={listen.switchSeq}
+                activeSpeaker={listen.activeSpeaker}
+              />
+            )}
           </ReaderChrome>
         )}
         {listen.active && !showChrome && <ListenBar compact listen={listen} onSettings={() => setSheet('audio')} />}
@@ -662,11 +671,15 @@ export function ReaderPage(p: { id: string } & ReaderDeps) {
           db={db}
           slug={id}
           genres={genres}
-          catalog={BUILTIN_VOICE_CATALOG}
+          catalog={listen.catalog}
           engine={listen.engine ?? 'tinyvoca'}
           preview={preview}
           pauseChapter={listen.pause}
           onChange={() => void listen.voicesChanged()}
+          glossary={listen.glossary}
+          characterVoices={listen.characterVoices}
+          onChangeCharacterVoice={(name, voiceId) => void listen.onChangeCharacterVoice(name, voiceId)}
+          onResetVoices={() => void listen.onResetVoices()}
           onClose={() => setSheet(null)}
         />
       )}

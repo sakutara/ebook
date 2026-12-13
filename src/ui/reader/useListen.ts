@@ -12,7 +12,16 @@ import { createEngineStore, type EngineStore } from '../../tts/engines'
 import { isBetaDevice } from '../../tts/hq-beta'
 import type { HqController } from '../../tts/hq-controller'
 import type { EngineInputs, PackState } from '../../tts/hq-types'
-import { loadBookVoices, voiceFor, type BookVoicesV1 } from '../../tts/book-voices'
+import {
+  assignCharacterVoices,
+  loadBookVoices,
+  resetBookNarrator,
+  resetCharacterVoices,
+  setCharacterVoice,
+  voiceFor,
+  type BookVoicesV1,
+} from '../../tts/book-voices'
+import { loadBookGlossary, resolveCharacter, type Glossary } from '../../tts/glossary'
 import { setHighlight } from '../../tts/highlight'
 import { createPlayer, type Player, type PlayerState, type Pos } from '../../tts/player'
 import { DEFAULT_AUDIO_PREFS, engineOf, loadAudioPrefs } from '../../tts/prefs'
@@ -32,7 +41,7 @@ interface Session {
   store: EngineStore
   text: ReaderBookText
   /** Catalog and per-book data `voiceFor` reads; loaded once at the start of the session. */
-  voices: { cat: VoiceCatalog; book: BookVoicesV1; genres: string[] }
+  voices: { cat: VoiceCatalog; book: BookVoicesV1; genres: string[]; glossary: Glossary | null }
 }
 
 export interface Listen {
@@ -58,6 +67,12 @@ export interface Listen {
   stop(): void
   /** The reader moved on their own. */
   leave(): void
+  glossary: Glossary | null
+  catalog: VoiceCatalog
+  characterVoices: Record<string, string>
+  onChangeCharacterVoice(name: string, voiceId: string): Promise<void>
+  onResetVoices(): Promise<void>
+  activeSpeaker: { name: string; voiceLabel: string } | null
 }
 
 const IDLE: PlayerState = { status: 'idle', pos: null, utterance: null }
@@ -130,6 +145,10 @@ export function useListen(p: {
   const [engine, setEngine] = useState<EngineName | null>(null)
   const [sw, setSw] = useState<{ seq: number; reason: 'upgrade' | 'fallback' | null }>({ seq: 0, reason: null })
   const [active, setActive] = useState(false)
+  const [glossary, setGlossary] = useState<Glossary | null>(null)
+  const [catalog, setCatalog] = useState<VoiceCatalog>(BUILTIN_VOICE_CATALOG)
+  const [characterVoices, setCharacterVoices] = useState<Record<string, string>>({})
+  const [activeSpeaker, setActiveSpeaker] = useState<{ name: string; voiceLabel: string } | null>(null)
   const followRef = useRef(true)
   const posRef = useRef<Pos | null>(null)
   const session = useRef<Session | null>(null)
@@ -286,6 +305,15 @@ export function useListen(p: {
     }
     setState(st)
     statusRef.current = st.status
+    const curSession = session.current
+    if (st.utterance?.speaker && curSession?.voices.glossary && (playingRef.current === 'vieneu' || !playingRef.current)) {
+      const char = resolveCharacter(curSession.voices.glossary, st.utterance.speaker)
+      const voiceId = char ? curSession.voices.book.characters[char.name] : undefined
+      const voice = voiceId ? curSession.voices.cat.voices.find((v) => v.id === voiceId) : undefined
+      setActiveSpeaker(char && voice ? { name: char.name, voiceLabel: voice.preset } : null)
+    } else {
+      setActiveSpeaker(null)
+    }
     if (import.meta.env.VITE_TTS_FAKE_VIENEU === '1' && st.status === 'playing' && st.pos) {
       const key = `${st.pos.section}:${st.pos.index}`
       if (lastPlayed.current !== key) {
@@ -322,8 +350,28 @@ export function useListen(p: {
     void (async () => {
       const r2Base = getR2Config()?.baseUrl ?? null
       const cat = await catalogOf(db, r2Base)
-      const book = await loadBookVoices(db, p.bookId).catch(() => EMPTY_BOOK)
+      setCatalog(cat)
+      const bookInitial = await loadBookVoices(db, p.bookId).catch(() => EMPTY_BOOK)
       const genres = (await db.books.get(p.bookId).catch(() => undefined))?.genres ?? []
+      const readEmbedded = (a as { readVoiceGlossary?: () => Promise<string | null> }).readVoiceGlossary
+      const loadedGlossary = await loadBookGlossary({
+        slug: p.bookId,
+        db,
+        readEmbeddedText: readEmbedded ? () => readEmbedded() : undefined,
+        fetchR2Text: r2Base
+          ? async () => {
+              const res = await fetch(`${r2Base}/books/${p.bookId}/voice_glossary.json`, { cache: 'no-cache' })
+              if (res.status === 404) return null
+              if (!res.ok) throw new Error(`HTTP ${res.status}`)
+              return res.text()
+            }
+          : undefined,
+      }).catch(() => null)
+      const book = loadedGlossary
+        ? await assignCharacterVoices({ db, slug: p.bookId, cat, glossary: loadedGlossary, genres }).catch(() => bookInitial)
+        : bookInitial
+      setGlossary(loadedGlossary)
+      setCharacterVoices(book.characters)
       const a0 = prefsRef.current
       const chosen = chooseEngine(await readInputs(db, a0.voice, a0.hq, r2Base, cat))
       // The built-in voice pack matters only when that is the voice that will speak.
@@ -347,7 +395,7 @@ export function useListen(p: {
         },
       })
       const text = createBookText(a)
-      const voices = { cat, book, genres }
+      const voices = { cat, book, genres, glossary: loadedGlossary }
       const player = createPlayer({
         text,
         out,
@@ -511,5 +559,39 @@ export function useListen(p: {
     leave: () => {
       if (session.current) setFollow(false)
     },
+    glossary,
+    catalog,
+    characterVoices,
+    onChangeCharacterVoice: async (name: string, voiceId: string) => {
+      await setCharacterVoice(db, p.bookId, name, voiceId)
+      const s = session.current
+      const next = await loadBookVoices(db, p.bookId).catch(() => EMPTY_BOOK)
+      setCharacterVoices(next.characters)
+      if (s) {
+        s.voices.book = next
+        s.player.voicesChanged()
+      }
+    },
+    onResetVoices: async () => {
+      await resetBookNarrator(db, p.bookId)
+      await resetCharacterVoices(db, p.bookId)
+      const s = session.current
+      let next = await loadBookVoices(db, p.bookId).catch(() => EMPTY_BOOK)
+      if (s?.voices.glossary) {
+        next = await assignCharacterVoices({
+          db,
+          slug: p.bookId,
+          cat: s.voices.cat,
+          glossary: s.voices.glossary,
+          genres: s.voices.genres,
+        }).catch(() => next)
+      }
+      setCharacterVoices(next.characters)
+      if (s) {
+        s.voices.book = next
+        s.player.voicesChanged()
+      }
+    },
+    activeSpeaker,
   }
 }

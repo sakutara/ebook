@@ -3,10 +3,11 @@ import type { AppDB } from '../../db/db'
 import { genreKey } from '../../domain/genre'
 import { loadBookVoices, resetBookNarrator, setBookNarrator, type BookVoicesV1 } from '../../tts/book-voices'
 import { TINYVOCA_VOICES } from '../../tts/engines/tinyvoca'
+import type { Glossary, GlossaryCharacter } from '../../tts/glossary'
 import { getHqController } from '../../tts/hq-instance'
 import { DEFAULT_AUDIO_PREFS, loadAudioPrefs, saveAudioPrefs } from '../../tts/prefs'
 import type { EngineName } from '../../tts/types'
-import { narratorFor, type VoiceCatalog, type VoiceEntry } from '../../tts/voice-catalog'
+import { dialoguePool, narratorFor, type VoiceCatalog, type VoiceEntry } from '../../tts/voice-catalog'
 import { HqVoiceCard } from '../audio/HqVoiceCard'
 import { useHqVoice } from '../audio/useHqVoice'
 import { Icon, IconButton } from '../icons/Icon'
@@ -41,6 +42,14 @@ export interface BookVoiceSheetProps {
   onClose: () => void
   /** Called after the book's narrator was written or reset (the running session re-reads it). */
   onChange?: () => void
+  /** Loaded character glossary for this book (optional). */
+  glossary?: Glossary | null
+  /** Assigned voice IDs keyed by canonical character name. */
+  characterVoices?: Record<string, string>
+  /** Called when the user picks a different voice for a character. */
+  onChangeCharacterVoice?: (name: string, voiceId: string) => void
+  /** Called when the user resets voices to default. */
+  onResetVoices?: () => void
 }
 
 type PreviewState = 'idle' | 'rendering' | 'playing'
@@ -52,6 +61,12 @@ const FADE = 'absolute inset-0 m-auto size-5 transition-opacity duration-(--dur-
 
 function voiceLabel(v: VoiceEntry): string {
   return `${v.preset} · ${v.gender === 'male' ? 'Nam' : 'Nữ'} ${v.age === 'young' ? 'trẻ' : 'già'}`
+}
+
+function characterBadge(c: GlossaryCharacter): string {
+  const g = c.gender === 'male' ? 'Nam' : 'Nữ'
+  if (!c.age) return g
+  return `${g} ${c.age === 'young' ? 'trẻ' : 'già'}`
 }
 
 function PreviewButton(p: { state: PreviewState; onToggle: () => void }) {
@@ -98,6 +113,7 @@ export function BookVoiceSheet(p: BookVoiceSheetProps) {
   const book = useLiveQuery<BookVoicesV1 | null>(() => loadBookVoices(db, slug), [db, slug], null)
   const prefs = useLiveQuery(() => loadAudioPrefs(db), [db], DEFAULT_AUDIO_PREFS)
   const [state, setState] = useState<PreviewState>('idle')
+  const [previewKey, setPreviewKey] = useState<string>('narrator')
   const [failed, setFailed] = useState(false)
   const token = useRef(0)
   const closeRef = useRef<HTMLDivElement>(null)
@@ -128,19 +144,21 @@ export function BookVoiceSheet(p: BookVoiceSheetProps) {
   const selected = turbo ? chosen : prefs.voice
   const previewId = turbo ? (chosen || defaultId) : prefs.voice
 
-  function toggle() {
-    if (state !== 'idle') {
+  function togglePreview(id: string, key: string) {
+    if (state !== 'idle' && previewKey === key) {
       token.current++
       preview.stop()
       setState('idle')
       return
     }
+    if (state !== 'idle') preview.stop()
     const mine = ++token.current
+    setPreviewKey(key)
     setFailed(false)
     setState('rendering')
     p.pauseChapter?.()
     preview
-      .play(previewId, () => {
+      .play(id, () => {
         if (token.current === mine) setState('idle')
       })
       .then(() => {
@@ -153,6 +171,10 @@ export function BookVoiceSheet(p: BookVoiceSheetProps) {
       })
   }
 
+  function toggle() {
+    togglePreview(previewId, 'narrator')
+  }
+
   function onNarrator(value: string) {
     if (turbo) {
       void (value === '' ? resetBookNarrator(db, slug) : setBookNarrator(db, slug, value)).then(() => p.onChange?.())
@@ -163,6 +185,7 @@ export function BookVoiceSheet(p: BookVoiceSheetProps) {
 
   async function reset() {
     await resetBookNarrator(db, slug)
+    p.onResetVoices?.()
     p.onChange?.()
     showToast('Đã đặt lại giọng mặc định')
   }
@@ -207,7 +230,7 @@ export function BookVoiceSheet(p: BookVoiceSheetProps) {
             )}
           </select>
           <div class="flex justify-end">
-            <PreviewButton state={state} onToggle={toggle} />
+            <PreviewButton state={previewKey === 'narrator' ? state : 'idle'} onToggle={toggle} />
           </div>
           {failed && (
             <p role="alert" class="text-fluid-sm text-danger">
@@ -227,6 +250,73 @@ export function BookVoiceSheet(p: BookVoiceSheetProps) {
         >
           Về mặc định
         </button>
+        {turbo && p.glossary && p.glossary.characters.length > 0 && (
+          <section aria-labelledby="bvs-chars" class="flex flex-col gap-3">
+            <h3 id="bvs-chars" class={HEAD}>
+              Nhân vật
+            </h3>
+            {[...p.glossary.characters]
+              .sort((a, b) => a.name.localeCompare(b.name, 'vi'))
+              .map((c) => {
+                const poolIds = dialoguePool(catalog, c.gender, c.age)
+                const poolSet = new Set(poolIds)
+                const poolVoices = poolIds
+                  .map((id) => catalog.voices.find((v) => v.id === id))
+                  .filter((v): v is VoiceEntry => v !== undefined)
+                const otherVoices = catalog.voices.filter((v) => v.roles.includes('dialogue') && !poolSet.has(v.id))
+                const assigned = p.characterVoices?.[c.name] ?? poolVoices[0]?.id ?? ''
+                const key = `char:${c.name}`
+                const busy = previewKey === key && state === 'rendering'
+                const playing = previewKey === key && state === 'playing'
+                return (
+                  <div key={c.name} class="flex flex-col gap-1.5">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="truncate text-fluid-sm font-medium text-ink">{c.name}</span>
+                      <span class="shrink-0 rounded-full bg-surface-2 px-2 py-0.5 text-fluid-xs text-ink-soft">
+                        {characterBadge(c)}
+                      </span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <select
+                        aria-label={`Giọng cho ${c.name}`}
+                        class={`${SELECT} flex-1`}
+                        value={assigned}
+                        onChange={(e) => p.onChangeCharacterVoice?.(c.name, e.currentTarget.value)}
+                      >
+                        {poolVoices.map((v) => (
+                          <option key={v.id} value={v.id}>
+                            {voiceLabel(v)}
+                          </option>
+                        ))}
+                        {otherVoices.length > 0 && (
+                          <optgroup label="Giọng khác">
+                            {otherVoices.map((v) => (
+                              <option key={v.id} value={v.id}>
+                                {voiceLabel(v)}
+                              </option>
+                            ))}
+                          </optgroup>
+                        )}
+                      </select>
+                      <button
+                        type="button"
+                        disabled={busy || !assigned}
+                        onClick={() => assigned && togglePreview(assigned, key)}
+                        class="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-full px-3 text-fluid-sm font-medium hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        {busy ? 'Đang tạo…' : playing ? 'Đang nghe' : 'Nghe'}
+                      </button>
+                    </div>
+                  </div>
+                )
+              })}
+          </section>
+        )}
+        {turbo && (!p.glossary || p.glossary.characters.length === 0) && (
+          <p class="text-fluid-sm text-ink-soft">
+            Truyện chưa có danh sách nhân vật — lời thoại đọc bằng giọng kể chuyện.
+          </p>
+        )}
         <HqSection />
         <div class="flex items-center justify-between gap-3">
           <span id="bvs-hq-switch" class="text-fluid-base">

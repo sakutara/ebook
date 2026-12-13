@@ -217,6 +217,25 @@ export async function createFoliateAdapter(
       await view.renderer.goTo({ index, anchor: pick })
     },
 
+    async readVoiceGlossary(): Promise<string | null> {
+      const book = view?.book
+      if (!book?.loadText) return null
+      const manifest = book.resources?.manifest as Array<{ id?: string; href?: string }> | undefined
+      const item =
+        manifest?.find((m) => m.id === 'voice-glossary') ??
+        manifest?.find((m) => typeof m.href === 'string' && m.href.endsWith('voice_glossary.json'))
+      const candidates = item?.href ? [item.href, 'OEBPS/voice_glossary.json'] : ['OEBPS/voice_glossary.json']
+      for (const href of candidates) {
+        try {
+          const text = await book.loadText(href)
+          if (typeof text === 'string' && text.length > 0) return text
+        } catch {
+          // Try next candidate
+        }
+      }
+      return null
+    },
+
     destroy(): void {
       releaseBlobTransform?.()
       releaseBlobTransform = null

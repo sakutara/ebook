@@ -1,5 +1,6 @@
 import type { AppDB } from '../db/db'
-import { narratorFor, type VoiceCatalog } from './voice-catalog'
+import { dialoguePool, narratorFor, type VoiceCatalog } from './voice-catalog'
+import { resolveCharacter, type Glossary } from './glossary'
 import type { AudioPrefs } from './prefs'
 import type { EngineName, Utterance } from './types'
 
@@ -20,6 +21,7 @@ export interface VoiceContext {
   cat: VoiceCatalog
   book: BookVoicesV1
   genres: string[]
+  glossary?: Glossary | null
 }
 
 const EMPTY: BookVoicesV1 = { v: 1, characters: {}, userSet: [] }
@@ -70,14 +72,120 @@ export function deviceVoiceFor(u: Utterance, prefs: AudioPrefs): string {
 }
 
 /**
- * The voice for one utterance. Only Turbo (`vieneu`) reads the book's narrator; every other
- * engine gets exactly the reader's settings choice, and per-book data is not touched.
+ * The voice for one utterance. Only Turbo (`vieneu`) reads the book's narrator and
+ * per-character voices; every other engine gets the reader's settings choice.
  */
 export function voiceFor(u: Utterance, ctx: VoiceContext): string {
   if (ctx.engine !== 'vieneu') return deviceVoiceFor(u, ctx.prefs)
+
+  if (u.speaker && ctx.glossary) {
+    const char = resolveCharacter(ctx.glossary, u.speaker)
+    if (char) {
+      const assigned = ctx.book.characters[char.name]
+      if (assigned && ctx.cat.voices.some((v) => v.id === assigned)) {
+        return assigned
+      }
+    }
+  }
+
   const { narrator } = ctx.book
   if (narrator !== undefined && ctx.cat.voices.some((v) => v.id === narrator && v.roles.includes('narrator'))) {
     return narrator
   }
   return narratorFor(ctx.cat, ctx.genres)
+}
+
+/** Assigns a character's voice manually and records it in `userSet`. */
+export async function setCharacterVoice(
+  db: AppDB,
+  slug: string,
+  characterName: string,
+  voiceId: string,
+): Promise<void> {
+  const cur = await loadBookVoices(db, slug)
+  const userSet = cur.userSet.includes(characterName) ? cur.userSet : [...cur.userSet, characterName]
+  await db.settings.put({
+    key: bookVoicesKey(slug),
+    value: clean({ ...cur, characters: { ...cur.characters, [characterName]: voiceId }, userSet }),
+    updatedAt: Date.now(),
+  })
+}
+
+/** "Về mặc định": clears only manually chosen character voices (`userSet`) so they can be re-picked. */
+export async function resetCharacterVoices(db: AppDB, slug: string): Promise<void> {
+  const cur = await loadBookVoices(db, slug)
+  if (cur.userSet.length === 0) return
+  const characters = { ...cur.characters }
+  for (const name of cur.userSet) {
+    delete characters[name]
+  }
+  await db.settings.put({
+    key: bookVoicesKey(slug),
+    value: clean({ ...cur, characters, userSet: [] }),
+    updatedAt: Date.now(),
+  })
+}
+
+export interface AssignCharacterVoicesOpts {
+  db: AppDB
+  slug: string
+  cat: VoiceCatalog
+  glossary: Glossary
+  genres: string[]
+  rand?: () => number
+}
+
+/**
+ * Assigns dialogue voices to glossary characters (sorted by name) that do not yet
+ * have a valid voice in `cat`, preferring voices not used by the narrator or other characters.
+ */
+export async function assignCharacterVoices(opts: AssignCharacterVoicesOpts): Promise<BookVoicesV1> {
+  const { db, slug, cat, glossary, genres } = opts
+  const rand = opts.rand ?? Math.random
+  const cur = await loadBookVoices(db, slug)
+
+  const narratorId =
+    cur.narrator !== undefined && cat.voices.some((v) => v.id === cur.narrator && v.roles.includes('narrator'))
+      ? cur.narrator
+      : narratorFor(cat, genres)
+
+  const used = new Set<string>([narratorId])
+  const validIds = new Set(cat.voices.map((v) => v.id))
+  const sorted = [...glossary.characters].sort((a, b) => a.name.localeCompare(b.name))
+
+  const nextCharacters: Record<string, string> = { ...cur.characters }
+  let changed = false
+
+  for (const char of sorted) {
+    const existing = nextCharacters[char.name]
+    if (existing && validIds.has(existing)) {
+      used.add(existing)
+    }
+  }
+
+  for (const char of sorted) {
+    const existing = nextCharacters[char.name]
+    if (existing && validIds.has(existing)) continue
+
+    const pool = dialoguePool(cat, char.gender, char.age)
+    if (pool.length === 0) continue
+
+    const available = pool.filter((id) => !used.has(id))
+    const candidates = available.length > 0 ? available : pool
+    const idx = Math.min(candidates.length - 1, Math.floor(rand() * candidates.length))
+    const picked = candidates[idx]
+    nextCharacters[char.name] = picked
+    used.add(picked)
+    changed = true
+  }
+
+  const updated = clean({ ...cur, characters: nextCharacters })
+  if (changed) {
+    await db.settings.put({
+      key: bookVoicesKey(slug),
+      value: updated,
+      updatedAt: Date.now(),
+    })
+  }
+  return updated
 }

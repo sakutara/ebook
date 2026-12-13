@@ -11,6 +11,8 @@ export interface Utterance {
   heading: boolean
   /** Spoken by a character (quoted or a dash line). */
   dialogue: boolean
+  /** Trimmed `data-character` attribute of the nearest ancestor element, if any. */
+  speaker?: string
   /** First utterance of a chapter. */
   chapterStart: boolean
 }

@@ -131,7 +131,7 @@ const pad3 = (n) => String(n).padStart(3, '0')
 const chapHref = (c) => `chap${pad3(c)}.xhtml`
 
 function chapterXhtml(c, paragraphs) {
-  const body = paragraphs.map((t) => `<p>${t}</p>`).join('\n')
+  const body = paragraphs.map((t) => (t.trimStart().startsWith('<p') ? t : `<p>${t}</p>`)).join('\n')
   return `<?xml version="1.0" encoding="UTF-8"?>
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="vi" lang="vi">
 <head><meta charset="UTF-8"/><title>Chương ${c}</title></head>
@@ -162,10 +162,13 @@ ${items}
 // Default Dublin Core fields (title + language) for the generic fixtures.
 const DEFAULT_DC = '<dc:title>Sách Mẫu</dc:title>\n<dc:language>vi</dc:language>'
 
-function contentOpf({ uuid, chapters, hasCover, dc = DEFAULT_DC }) {
+function contentOpf({ uuid, chapters, hasCover, hasGlossary = false, dc = DEFAULT_DC }) {
   const manifestChapters = chapters.map((c) => `<item id="c${c}" href="${chapHref(c)}" media-type="application/xhtml+xml"/>`).join('\n')
   const cover = hasCover
     ? '\n<item id="cover-img" href="cover.jpg" media-type="image/jpeg" properties="cover-image"/>'
+    : ''
+  const glossary = hasGlossary
+    ? '\n<item id="voice-glossary" href="voice_glossary.json" media-type="application/json"/>'
     : ''
   const spine = chapters.map((c) => `<itemref idref="c${c}"/>`).join('\n')
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -177,7 +180,7 @@ ${dc}
 </metadata>
 <manifest>
 <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
-${manifestChapters}${cover}
+${manifestChapters}${cover}${glossary}
 </manifest>
 <spine>
 ${spine}
@@ -199,21 +202,23 @@ const CONTAINER_XML = `<?xml version="1.0" encoding="UTF-8"?>
 //  omitChapters: chapter numbers to leave out entirely;
 //  chapter5Paras: override the paragraphs of chapter 5.
 //  dc: Dublin Core lines for the <metadata> block (default: title + language).
-function buildBook({ uuid, hasCover = true, omitChapters = [], chapter5Paras = null, dc = undefined }) {
+function buildBook({ uuid, hasCover = true, omitChapters = [], chapter1Paras = null, chapter5Paras = null, voiceGlossary = null, dc = undefined }) {
   const chapters = []
   for (let c = 1; c <= CHAPTER_COUNT; c++) if (!omitChapters.includes(c)) chapters.push(c)
 
   const files = [['mimetype', enc.encode('application/epub+zip')]]
   files.push(['META-INF/container.xml', enc.encode(CONTAINER_XML)])
-  files.push(['OEBPS/content.opf', enc.encode(contentOpf({ uuid, chapters, hasCover, dc }))])
+  files.push(['OEBPS/content.opf', enc.encode(contentOpf({ uuid, chapters, hasCover, hasGlossary: Boolean(voiceGlossary), dc }))])
   files.push(['OEBPS/nav.xhtml', enc.encode(navXhtml(chapters))])
   for (const c of chapters) {
     let paras
-    if (c === 5 && chapter5Paras) paras = chapter5Paras
+    if (c === 1 && chapter1Paras) paras = chapter1Paras
+    else if (c === 5 && chapter5Paras) paras = chapter5Paras
     else paras = Array.from({ length: PARAS_PER_CHAPTER }, (_, i) => para(c, i + 1))
     files.push([`OEBPS/${chapHref(c)}`, enc.encode(chapterXhtml(c, paras))])
   }
   if (hasCover) files.push(['OEBPS/cover.jpg', COVER_JPEG])
+  if (voiceGlossary) files.push(['OEBPS/voice_glossary.json', enc.encode(JSON.stringify(voiceGlossary))])
   return zipStored(files)
 }
 
@@ -242,6 +247,22 @@ const BOOKS = {
       '<dc:description>&lt;p&gt;Một &lt;b&gt;phàm nhân&lt;/b&gt; bước vào con đường tu tiên.&lt;/p&gt;</dc:description>',
       '<dc:language>vi</dc:language>',
     ].join('\n'),
+  },
+  'book-dialogue.epub': {
+    uuid: '0e6f1a20-0000-4000-8000-000000000007',
+    chapter1Paras: [
+      `<p>C1P1 Trời tối rồi, gió thổi qua rừng trúc.</p>`,
+      `<p data-character="Trần Mộ">C1P2 "Chúng ta đi thôi."</p>`,
+      `<p>C1P3 Cô gái khẽ gật đầu, <span data-character="Linh Nhi">"Được, huynh cẩn thận."</span></p>`,
+      `<p>C1P4 Cả hai bước vào màn đêm.</p>`,
+    ],
+    voiceGlossary: {
+      version: 1,
+      characters: [
+        { name: 'Trần Mộ', aliases: ['Mộ ca'], gender: 'male', age: 'young' },
+        { name: 'Linh Nhi', gender: 'female', age: 'young' },
+      ],
+    },
   },
 }
 

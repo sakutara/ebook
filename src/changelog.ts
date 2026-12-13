@@ -14,6 +14,14 @@ export interface ReleaseNote {
 
 export const CHANGELOG: ReleaseNote[] = [
   {
+    version: '1.4.0',
+    items: [
+      'Tự động gán giọng nam/nữ theo từng nhân vật từ truyện EPUB.',
+      'Cho phép chọn và nghe thử giọng từng nhân vật, lưu riêng theo truyện.',
+      'Hiển thị tên nhân vật đang nói khi nghe.',
+    ],
+  },
+  {
     version: '1.3.0',
     items: [
       'Trang sách tự theo giọng đọc khi bạn nghe, kể cả khi quay lại trang đang đọc.',

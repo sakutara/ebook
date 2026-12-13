@@ -20,6 +20,8 @@ export interface ReaderAdapter {
   onRelocate(cb: (info: RelocateInfo & { tocLabel?: string; tocHref?: string; byUser?: boolean; page?: number; pages?: number }) => void): () => void
   /** Detached document of a section, for reading its text. Null when it cannot be read aloud. */
   sectionDocument(index: number): Promise<Document | null>
+  /** Reads embedded `voice_glossary.json` from the EPUB archive, if present. */
+  readVoiceGlossary?(): Promise<string | null>
   /** The section on screen: its document and the range of the visible page. */
   visible(): { index: number; doc: Document; range: Range | null } | null
   /** Shows the page holding a range, picked from the section's rendered document. */

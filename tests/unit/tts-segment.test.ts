@@ -76,4 +76,34 @@ describe('tts segment', () => {
     expect(text.fromRendered(1, docs[1]).map((u) => u.text)).toEqual((await text.utterances(1)).map((u) => u.text))
     expect(chapterMarks([]).empty).toBe(true)
   })
+
+  it('audiobook.dialogue.voice: extracts trimmed speaker from block and inline data-character, ignoring bare character', () => {
+    const list = extractUtterances(
+      doc(
+        '<p data-character="  Trần Mộ  ">“Đi thôi.”</p>' +
+          '<p>Lão nói: <span data-character="Lý Tư">“Đứng lại!”</span> rồi quay lưng.</p>' +
+          '<p character="Vô Danh">“Không.”</p>',
+      ),
+    )
+    expect(list.map((u) => ({ text: u.text, speaker: u.speaker, dialogue: u.dialogue }))).toEqual([
+      { text: '“Đi thôi.”', speaker: 'Trần Mộ', dialogue: true },
+      { text: 'Lão nói:', speaker: undefined, dialogue: false },
+      { text: '“Đứng lại!”', speaker: 'Lý Tư', dialogue: true },
+      { text: 'rồi quay lưng.', speaker: undefined, dialogue: false },
+      { text: '“Không.”', speaker: undefined, dialogue: true },
+    ])
+
+    const unquoted = extractUtterances(doc('<p data-character="Trần Mộ">Hắn gật đầu.</p>'))
+    expect(unquoted[0].speaker).toBe('Trần Mộ')
+    expect(unquoted[0].dialogue).toBe(true)
+  })
+
+  it('audiobook.dialogue.indexes: utterance indexes are identical with and without data-character markup', () => {
+    const plain = extractUtterances(doc('<p>Lão nói: “Đi đi!” rồi quay lưng.</p><p>“Được.”</p>'))
+    const marked = extractUtterances(
+      doc('<p>Lão nói: <span data-character="Lý Tư">“Đi đi!”</span> rồi quay lưng.</p><p data-character="Trần Mộ">“Được.”</p>'),
+    )
+    expect(marked.map((u) => u.text)).toEqual(plain.map((u) => u.text))
+    expect(marked.length).toBe(plain.length)
+  })
 })

@@ -409,7 +409,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
 
 ## P3: Dialogue voices per character (needs vn1-24 merged and one book with markup and glossary from the pipeline)
 
-- [ ] vn3-1 Glossary parse, fetch, store
+- [x] vn3-1 Glossary parse, fetch, store
   - Scenarios: audiobook.dialogue.fallback, audiobook.dialogue.match, audiobook.dialogue.glossary-offline
   - Files: `src/tts/glossary.ts`, `tests/unit/glossary.test.ts`
   - Test: `npx vitest run tests/unit/glossary.test.ts`
@@ -417,7 +417,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
   - UI: —
   - Done when: `parseGlossary` limits (500 characters, name 1 to 80, aliases up to 10, gender and age enums, bad items dropped, bad file null); matching by trim plus NFC; aliases resolve to the canonical name; fetch at most once per 24 h per book into `tts.glossary.<slug>`; 404 stored as null; offline uses the stored copy.
 
-- [ ] vn3-2 Segmenter: `speaker`
+- [x] vn3-2 Segmenter: `speaker`
   - Scenarios: audiobook.dialogue.voice, audiobook.dialogue.indexes
   - Files: `src/tts/segment.ts`, `src/tts/types.ts`, `tests/unit/tts-segment.test.ts`
   - Test: `npx vitest run tests/unit/tts-segment.test.ts`
@@ -425,7 +425,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
   - UI: —
   - Done when: `Utterance.speaker` = trimmed `data-character` of the nearest ancestor; block and inline span both work; any utterance with a speaker is `dialogue: true`; utterance indexes are identical with and without markup; a bare `character` attribute is ignored.
 
-- [ ] vn3-3 Per-character voice assignment (G, P3 part)
+- [x] vn3-3 Per-character voice assignment (G, P3 part)
   - Scenarios: audiobook.dialogue.voice, audiobook.dialogue.distinct, audiobook.dialogue.fallback, audiobook.dialogue.change, audiobook.narrator.reset
   - Files: `src/tts/book-voices.ts`, `tests/unit/book-voices.test.ts`
   - Test: `npx vitest run tests/unit/book-voices.test.ts`
@@ -433,7 +433,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
   - UI: —
   - Done when: characters sorted by name; pool = `dialoguePool(gender, age)` minus voices already used (other characters and the narrator); random pick from the rest, else from the whole pool, empty pool no assignment; the random source is injected; the pick is stored at once and stable across reload; `voiceFor` uses the speaker voice if still in the catalog; "Về mặc định" re-picks only names in `userSet`; TinyVoca ignores all of it.
 
-- [ ] vn3-4 Worker: admin PUT of a book glossary
+- [x] vn3-4 Worker: admin PUT of a book glossary
   - Scenarios: worker.admin.glossary.put
   - Files: `worker/src/handler.ts`, `tests/worker/glossary-put.test.ts`
   - Test: `npm run worker:typecheck && npx vitest run tests/worker`
@@ -441,7 +441,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
   - UI: —
   - Done when: `ADMIN_KEY` accepts `books/<slug>/voice_glossary.json` with a valid slug and rejects others; public GET already works through `books/**`.
 
-- [ ] vn3-5 useListen: glossary, speaker voices, speaker state
+- [x] vn3-5 useListen: glossary, speaker voices, speaker state
   - Scenarios: audiobook.dialogue.voice, audiobook.dialogue.fallback, audiobook.dialogue.glossary-offline
   - Files: `src/ui/reader/useListen.ts`, `tests/unit/use-listen-dialogue.test.tsx`
   - Test: `npx vitest run tests/unit/use-listen-dialogue.test.tsx tests/unit/use-listen-engine.test.tsx`
@@ -450,7 +450,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
   - Done when: on a Turbo session start the glossary is loaded and assignments made, the player's `voiceFor` resolves speaker voices, `voicesChanged()` fires when the assignment changes, and the hook exposes the playing utterance's speaker (name and voice label) for the bar.
   - Model: sonnet.
 
-- [ ] vn3-6 Book voice sheet: character rows
+- [x] vn3-6 Book voice sheet: character rows
   - Scenarios: audiobook.dialogue.change, audiobook.dialogue.tiny-hidden, audiobook.dialogue.layout.narrow, audiobook.dialogue.layout.wide
   - Files: `src/ui/reader/BookVoiceSheet.tsx`, `tests/unit/book-voice-sheet.test.tsx`
   - Test: `npx vitest run tests/unit/book-voice-sheet.test.tsx`
@@ -458,7 +458,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
   - UI: W2 character rows, W2b
   - Done when: rows sorted by name with "Nam trẻ" style labels; select options are the `dialoguePool`, plus "Giọng khác" below a separator with all dialogue voices; preview per row; W2b note without a glossary; TinyVoca hides the rows with the note.
 
-- [ ] vn3-7 Listen bar: speaker line
+- [x] vn3-7 Listen bar: speaker line
   - Scenarios: audiobook.motion.m3
   - Files: `src/ui/reader/ListenBar.tsx`, `tests/unit/listen-bar-speaker.test.tsx`
   - Test: `npx vitest run tests/unit/listen-bar-speaker.test.tsx tests/unit/listen-bar-chip.test.tsx`
@@ -466,7 +466,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
   - UI: W1 speaker line, M3
   - Done when: `<p aria-live="off" class="... empty:hidden">` shows "<character> · <voice>" only while the playing utterance has a resolved speaker; opacity and `translateY(4px)` enter with `--dur-fast`; opacity only under reduced motion; a new line replaces the text and restarts.
 
-- [ ] vn3-8 e2e: dialogue voices
+- [x] vn3-8 e2e: dialogue voices
   - Scenarios: audiobook.dialogue.voice, audiobook.dialogue.distinct, audiobook.dialogue.fallback, audiobook.dialogue.change, audiobook.dialogue.layout.narrow, audiobook.dialogue.layout.wide, audiobook.motion.m3
   - Files: `scripts/make-fixtures.mjs`, `tests/e2e/r2-mock.ts`, `tests/e2e/hq-voice-dialogue.spec.ts`
   - Test: `npx playwright test tests/e2e/hq-voice-dialogue.spec.ts`; afterwards `git checkout -- docs`
@@ -474,7 +474,7 @@ The page-follow fix (vn1-11, vn1-10a, vn1-22, vn1-31, release vn1-pf) ships firs
   - UI: W1 speaker line and W2 rows on both layouts
   - Done when: a fixture EPUB with block and inline `data-character` plus a `voice_glossary.json` in `mockR2`; each character's line is spoken with its stored voice (voice ids recorded by the fake); the assignment survives a reload; a missing glossary reads everything with the narrator; reduced-motion for M3.
 
-- [ ] vn3-9 Release P3: minor bump and changelog
+- [x] vn3-9 Release P3: minor bump and changelog
   - Scenarios: —
   - Files: `package.json`, `src/changelog.ts`, `tests/unit/changelog-p3.test.ts`
   - Test: `npx vitest run tests/unit/changelog-p3.test.ts && npm test`

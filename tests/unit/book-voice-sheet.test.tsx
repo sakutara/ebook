@@ -200,3 +200,76 @@ describe('book voice sheet narrator part', () => {
     expect(now[1]!.className).toMatch(/opacity-100/)
   })
 })
+
+describe('book voice sheet character rows', () => {
+  const richCat: VoiceCatalog = {
+    ...cat,
+    voices: [
+      ...cat.voices,
+      { id: 'minh-ngoc', preset: 'Minh Ngọc', gender: 'female', age: 'young', roles: ['dialogue'] },
+      { id: 'ba-lam', preset: 'Bá Lâm', gender: 'male', age: 'old', roles: ['dialogue'] },
+    ],
+  }
+
+  const glossary = {
+    version: 1 as const,
+    characters: [
+      { name: 'Vân Nhi', gender: 'female' as const, age: 'young' as const },
+      { name: 'Bá Tùng', gender: 'male' as const, age: 'old' as const },
+    ],
+  }
+
+  it('audiobook.dialogue.change: renders sorted character rows with badges, optgroup, preview, and calls onChangeCharacterVoice', () => {
+    const onChangeCharacterVoice = vi.fn()
+    const { preview } = mk({
+      catalog: richCat,
+      glossary,
+      characterVoices: { 'Bá Tùng': 'ba-lam', 'Vân Nhi': 'minh-ngoc' },
+      onChangeCharacterVoice,
+    })
+
+    expect(screen.getByText('Nhân vật')).toBeTruthy()
+    const selects = screen.getAllByRole('combobox').filter((el) => el.getAttribute('aria-label')?.startsWith('Giọng cho '))
+    expect(selects.map((s) => s.getAttribute('aria-label'))).toEqual(['Giọng cho Bá Tùng', 'Giọng cho Vân Nhi'])
+    expect(screen.getByText('Nam già')).toBeTruthy()
+    expect(screen.getByText('Nữ trẻ')).toBeTruthy()
+
+    const baTungSelect = selects[0] as HTMLSelectElement
+    expect(baTungSelect.value).toBe('ba-lam')
+    expect(baTungSelect.querySelector('optgroup[label="Giọng khác"]')).toBeTruthy()
+
+    fireEvent.change(baTungSelect, { target: { value: 'hai-dang' } })
+    expect(onChangeCharacterVoice).toHaveBeenCalledWith('Bá Tùng', 'hai-dang')
+
+    const previewBtns = screen.getAllByRole('button', { name: 'Nghe' })
+    fireEvent.click(previewBtns[0]!)
+    expect(preview.play).toHaveBeenCalledWith('ba-lam', expect.any(Function))
+  })
+
+  it('audiobook.dialogue.tiny-hidden: hides character rows on TinyVoca and shows no-glossary note on Turbo when empty', () => {
+    mk({ engine: 'tinyvoca', catalog: richCat, glossary, characterVoices: { 'Bá Tùng': 'ba-lam' } })
+    expect(screen.queryByText('Nhân vật')).toBeNull()
+    expect(screen.getByText(/Tải giọng chất lượng cao để chọn giọng nhân vật\./)).toBeTruthy()
+
+    cleanup()
+    mk({ engine: 'vieneu', catalog: richCat, glossary: null })
+    expect(screen.queryByText('Nhân vật')).toBeNull()
+    expect(screen.getByText('Truyện chưa có danh sách nhân vật — lời thoại đọc bằng giọng kể chuyện.')).toBeTruthy()
+  })
+
+  it('audiobook.dialogue.layout.narrow: uses mobile bottom-sheet classes and full-width controls', () => {
+    mk({ catalog: richCat, glossary, characterVoices: { 'Bá Tùng': 'ba-lam', 'Vân Nhi': 'minh-ngoc' } })
+    const dialog = screen.getByRole('dialog', { name: 'Giọng đọc cho truyện này' })
+    expect(dialog.className).toContain('inset-x-0')
+    expect(dialog.className).toContain('bottom-0')
+    const select = screen.getByRole('combobox', { name: 'Giọng cho Bá Tùng' })
+    expect(select.className).toContain('min-w-0')
+  })
+
+  it('audiobook.dialogue.layout.wide: uses desktop floating card classes', () => {
+    mk({ catalog: richCat, glossary, characterVoices: { 'Bá Tùng': 'ba-lam', 'Vân Nhi': 'minh-ngoc' } })
+    const dialog = screen.getByRole('dialog', { name: 'Giọng đọc cho truyện này' })
+    expect(dialog.className).toContain('lg:w-96')
+    expect(dialog.className).toContain('lg:rounded-3xl')
+  })
+})
