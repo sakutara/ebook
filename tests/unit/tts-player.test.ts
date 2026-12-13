@@ -279,6 +279,7 @@ describe('tts player', () => {
         voiceFor: (_u, name) => (name === 'vieneu' ? 'vieneu:1' : 'tinyvoca:1'),
         onEngine: (e: { name: string; reason: string }) => events.push(e),
         onState: (s) => states.push(s),
+        mergeTurbo: false,
       } as Parameters<typeof createPlayer>[0])
       const tick = async (ms = 8) => {
         release?.()
@@ -287,7 +288,7 @@ describe('tts player', () => {
       return { player, calls, log, states, events, tick }
     }
 
-    it('audiobook.switch.upgrade: TinyVoca renders 4 sentences ahead, Turbo 20 to 60 s of estimated audio', async () => {
+    it('audiobook.switch.upgrade: TinyVoca renders 4 sentences ahead, Turbo 10 s of estimated audio at first', async () => {
       const a = rig(80)
       a.player.start({ section: 0, index: 0 })
       await a.tick(30)
@@ -299,8 +300,8 @@ describe('tts player', () => {
       b.player.start({ section: 0, index: 0 })
       await b.tick(60)
       // 14 characters are about 1 s each
-      expect(b.calls.vieneu).toBeGreaterThanOrEqual(20)
-      expect(b.calls.vieneu).toBeLessThanOrEqual(61)
+      expect(b.calls.vieneu).toBeGreaterThanOrEqual(10)
+      expect(b.calls.vieneu).toBeLessThanOrEqual(12)
       b.player.stop()
     })
 
@@ -421,6 +422,7 @@ describe('tts player', () => {
         onNeedVoice: () => void notes.needVoice++,
         onSlow: () => void notes.slow++,
         onState: (s: PlayerState) => states.push(s),
+        mergeTurbo: false,
       } as unknown as Parameters<typeof createPlayer>[0])
       const tick = async (ms = 8) => {
         releaseClip?.()

@@ -14,6 +14,8 @@ export interface AudioPrefs {
   expressive: boolean
   /** High-quality (VieNeu) voice wanted on this device. Default on. */
   hq: boolean
+  /** Battery saver: with Turbo on, the narration uses the built-in voice and only dialogue uses Turbo. */
+  hqSaver: boolean
   /** Track id, or '' for none. */
   music: string
   jingle: string
@@ -29,6 +31,7 @@ export const DEFAULT_AUDIO_PREFS: AudioPrefs = {
   pitch: 0,
   expressive: true,
   hq: true,
+  hqSaver: false,
   music: '',
   jingle: 'builtin:chuong',
   voiceVolume: 1,
@@ -69,6 +72,7 @@ export function cleanAudioPrefs(raw: unknown): AudioPrefs {
     pitch: num(p.pitch, -3, 3, d.pitch),
     expressive: typeof p.expressive === 'boolean' ? p.expressive : d.expressive,
     hq: typeof p.hq === 'boolean' ? p.hq : d.hq,
+    hqSaver: typeof p.hqSaver === 'boolean' ? p.hqSaver : d.hqSaver,
     music: str(p.music, d.music),
     jingle: str(p.jingle, d.jingle),
     voiceVolume: num(p.voiceVolume, 0, 1, d.voiceVolume),

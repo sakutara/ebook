@@ -14,6 +14,15 @@ export interface ReleaseNote {
 
 export const CHANGELOG: ReleaseNote[] = [
   {
+    version: '1.5.0',
+    items: [
+      'Giọng chất lượng cao nhẹ máy hơn: gộp các câu ngắn khi đọc và không đọc trước quá nhiều.',
+      'Tạm dừng lâu thì giọng chất lượng cao được giải phóng khỏi bộ nhớ, nghe tiếp sẽ tự nạp lại.',
+      'Khi máy nóng và đọc chậm lại, tự chuyển sang giọng thường để không bị ngắt quãng.',
+      'Thêm tùy chọn "Tiết kiệm pin": người dẫn chuyện dùng giọng thường, chỉ lời thoại dùng giọng chất lượng cao.',
+    ],
+  },
+  {
     version: '1.4.1',
     items: [
       'Thêm cài đặt giọng lời thoại mặc định theo 4 nhóm nhân vật (Nam trẻ, Nữ trẻ, Nam già, Nữ già).',

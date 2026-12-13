@@ -51,7 +51,8 @@ export interface Listen {
   engine: EngineName | null
   /** Counts the automatic switches (upgrade, fallback); 0 until the first. */
   switchSeq: number
-  switchReason: 'upgrade' | 'fallback' | null
+  /** 'hot': Turbo fell back because the phone slowed it down (heat). */
+  switchReason: 'upgrade' | 'fallback' | 'hot' | null
   /** The page follows the voice; off once the reader turns a page themselves. */
   following: boolean
   /** Starts (or moves) reading to the page on screen. Call from a user gesture. */
@@ -143,7 +144,7 @@ export function useListen(p: {
   const [state, setState] = useState<PlayerState>(IDLE)
   const [following, setFollowing] = useState(true)
   const [engine, setEngine] = useState<EngineName | null>(null)
-  const [sw, setSw] = useState<{ seq: number; reason: 'upgrade' | 'fallback' | null }>({ seq: 0, reason: null })
+  const [sw, setSw] = useState<{ seq: number; reason: 'upgrade' | 'fallback' | 'hot' | null }>({ seq: 0, reason: null })
   const [active, setActive] = useState(false)
   const [glossary, setGlossary] = useState<Glossary | null>(null)
   const [catalog, setCatalog] = useState<VoiceCatalog>(BUILTIN_VOICE_CATALOG)
@@ -376,6 +377,22 @@ export function useListen(p: {
       const chosen = chooseEngine(await readInputs(db, a0.voice, a0.hq, r2Base, cat))
       // The built-in voice pack matters only when that is the voice that will speak.
       const ok = chosen !== 'tinyvoca' || (await packReady())
+      // Battery saver needs the built-in voice for the narration; it is checked only once the
+      // saver is on (a Turbo start never touches the built-in pack otherwise).
+      let tinyReady: boolean | null = chosen === 'tinyvoca' ? ok : null
+      const saverOn = (): boolean => {
+        if (!prefsRef.current.hqSaver || engineOf(prefsRef.current.voice) !== 'tinyvoca') return false
+        if (tinyReady === null) {
+          tinyReady = false
+          void packReady()
+            .then((ready) => {
+              tinyReady = ready
+              if (ready) session.current?.player.voicesChanged()
+            })
+            .catch(() => {})
+        }
+        return tinyReady
+      }
       if (!ok || p.adapter.current !== a) {
         out.close()
         if (!ok) p.onNeedVoice()
@@ -401,12 +418,15 @@ export function useListen(p: {
         out,
         prefs: prefsRef.current,
         engineFor: (e) => store.engineFor(e),
-        voiceFor: (u, e) => voiceFor(u, { engine: e as EngineName, prefs: prefsRef.current, ...voices }),
+        voiceFor: (u, e) => {
+          const saver = e === 'vieneu' && saverOn()
+          return voiceFor(u, { engine: e as EngineName, prefs: prefsRef.current, ...voices, saver })
+        },
         onEngine: (e) => {
           playingRef.current = e.name as EngineName
           setEngine(e.name as EngineName)
           if (e.reason === 'upgrade' || e.reason === 'fallback') {
-            const reason = e.reason
+            const reason = e.hot ? 'hot' : e.reason
             setSw((o) => ({ seq: o.seq + 1, reason }))
           }
         },

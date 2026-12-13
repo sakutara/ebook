@@ -358,3 +358,12 @@ describe('vn3-3 per-character voice assignment', () => {
     expect(voiceFor(u, { engine: 'vieneu', prefs: emptyGroupPrefs, cat: CAT, book: noCharBook, genres: [], glossary: GLOSSARY })).toBe('thien-minh')
   })
 })
+
+describe('audiobook.saver', () => {
+  it('audiobook.saver.narration: with the battery saver, narration goes to the built-in voice and dialogue stays on Turbo', () => {
+    const ctx = { engine: 'vieneu' as const, prefs: PREFS, cat: CAT, book: NO_BOOK, genres: [], saver: true }
+    expect(voiceFor(utt('Trời tối dần.'), ctx)).toBe('tinyvoca:1')
+    expect(voiceFor(utt('“Đi thôi!”', { dialogue: true }), ctx)).toBe('thien-minh')
+    expect(voiceFor(utt('Trời tối dần.'), { ...ctx, saver: false })).toBe('thien-minh')
+  })
+})

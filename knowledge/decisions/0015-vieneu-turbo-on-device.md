@@ -90,3 +90,24 @@ Apache-2.0, and the model card states that the preset speakers consented.
   path, and new cache names.
 - **Still unverified:** listening with the screen locked on iOS and Android, as for TinyVoca.
   The release gate covers it.
+
+# Amendment
+
+- 2026-12-14 (v1.5.0), lighter Turbo on phones (owner asked; Nano was rejected again, because
+  the port is Turbo-only and Nano measured RTF ≈ 1.25 on an M4 in 0010):
+  - **Merged renders.** Up to 4 neighbouring Turbo sentences (same section and voice, plain
+    sentence ends, ≤ 180 characters together) go to the port in one call, saving its fixed cost
+    of about 0.5–1.4 s per call on a phone. The render is cut back into one clip per sentence at
+    the model's own pauses (`src/tts/split-pcm.ts`), so highlighting, pause and skip stay per
+    sentence. The first, streamed sentence is never merged.
+  - **Less wasted work.** The look-ahead starts at 10 s of estimated audio and grows to 20 s once
+    60 s have played. Renders dropped by a voice or speed change are cancelled.
+  - **Idle release.** After 5 minutes paused (1 minute while the page is hidden), Turbo is freed
+    (350–500 MB). Resuming loads it from the cache and restarts the current sentence.
+  - **Heat fallback.** The engine's RTF is now the port's own compute time (`stats.ms - idleMs`)
+    weighted by audio length, not wall time that included waiting behind earlier sentences. If
+    it stays above 0.95 for 4 Turbo sentences in a row, the session falls back to TinyVoca with a
+    "máy đang nóng" notice. Unlike an underrun, this does not record the probe as `slow`.
+  - **Battery saver** (`audio.prefs.hqSaver`, off by default): with Turbo on, narration uses the
+    built-in voice and only dialogue uses Turbo. Needs the TinyVoca pack, which is checked only
+    once the saver is on.

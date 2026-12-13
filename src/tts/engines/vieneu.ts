@@ -63,7 +63,7 @@ export async function createVieneu(o: VieneuInit): Promise<VieneuEngine> {
   }
 
   const inflight = new Set<AbortController>()
-  const samples: number[] = [] // compute / audio seconds of the last sentences
+  const samples: { compute: number; audio: number }[] = [] // the last sentences
 
   const presetOf = (voice: string): string => {
     const cat = o.catalog?.() ?? BUILTIN_VOICE_CATALOG
@@ -90,7 +90,10 @@ export async function createVieneu(o: VieneuInit): Promise<VieneuEngine> {
         })
         const secs = sp.audio.length / sp.sampleRate
         if (secs > 0) {
-          samples.push((performance.now() - t0) / 1000 / secs)
+          // The port's own time for this sentence (not the wait behind earlier ones, nor pacing).
+          const st = sp.stats as { ms?: number; idleMs?: number } | undefined
+          const ms = typeof st?.ms === 'number' ? st.ms - (st.idleMs ?? 0) : performance.now() - t0
+          samples.push({ compute: ms / 1000, audio: secs })
           if (samples.length > RTF_WINDOW) samples.shift()
         }
         return { samples: sp.audio, sampleRate: sp.sampleRate }
@@ -106,7 +109,11 @@ export async function createVieneu(o: VieneuInit): Promise<VieneuEngine> {
       for (const c of inflight) c.abort()
     },
     rtf() {
-      return samples.length ? samples.reduce((a, b) => a + b, 0) / samples.length : null
+      if (!samples.length) return null
+      // Weighted by audio length, so one short sentence's fixed cost does not dominate.
+      const c = samples.reduce((n, x) => n + x.compute, 0)
+      const a = samples.reduce((n, x) => n + x.audio, 0)
+      return a > 0 ? c / a : null
     },
     destroy() {
       for (const c of inflight) c.abort()

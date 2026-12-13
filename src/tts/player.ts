@@ -2,6 +2,7 @@ import type { AudioOut } from './audio-out'
 import { deviceVoiceFor } from './book-voices'
 import { prosodyFor } from './prosody'
 import { engineOf, type AudioPrefs } from './prefs'
+import { splitAtPauses } from './split-pcm'
 import type { BookText, BufferEngine, Engine, Pcm, SpeakParams, Utterance } from './types'
 
 export interface Pos {
@@ -27,8 +28,8 @@ export interface PlayerDeps {
   prefs: AudioPrefs
   /** The voice for one utterance on an engine; default is the reader's settings. */
   voiceFor?(u: Utterance, engine: string): string
-  /** The engine now speaking changed (once per switch). */
-  onEngine?(e: { name: string; reason: 'start' | 'upgrade' | 'fallback' | 'user' }): void
+  /** The engine now speaking changed (once per switch). `hot`: Turbo kept up too slowly (heat). */
+  onEngine?(e: { name: string; reason: 'start' | 'upgrade' | 'fallback' | 'user'; hot?: boolean }): void
   /** Frees a heavy engine (Turbo, about 350 to 500 MB) once the player has left it. */
   release?(engine: string): void
   /** The fallback engine could not start: the player has paused and the reader must get a voice. */
@@ -36,11 +37,17 @@ export interface PlayerDeps {
   /** An underrun made the fallback happen: record the probe result `slow`. */
   onSlow?(): void
   onState(s: PlayerState): void
+  /** Render short neighbouring Turbo sentences in one call (default true). */
+  mergeTurbo?: boolean
+  /** Paused this long, Turbo is released (default 5 min; 1 min while the page is hidden). */
+  idleRelease?: { visibleMs: number; hiddenMs: number }
 }
 
 /** A buffer engine that can hand over audio in pieces while it renders (Turbo). */
 interface PieceEngine extends BufferEngine {
-  synth(text: string, p: SpeakParams, opt?: { onPiece?: (pcm: Pcm) => void }): Promise<Pcm>
+  synth(text: string, p: SpeakParams, opt?: { onPiece?: (pcm: Pcm) => void; signal?: AbortSignal }): Promise<Pcm>
+  /** Compute seconds per second of audio over the last renders; null before the first. */
+  rtf?(): number | null
 }
 
 export interface Player {
@@ -75,13 +82,26 @@ const TURBO = 'vieneu'
 class Underrun extends Error {}
 const isCrash = (e: unknown): boolean => e instanceof Error && e.name === 'EngineFailure'
 /**
- * Turbo look-ahead is counted in seconds of estimated audio: keep at least TURBO_MIN_S
- * queued (rides over short background throttles) and never more than TURBO_MAX_S (battery cap).
+ * Turbo look-ahead is counted in seconds of estimated audio. A run starts with TURBO_LEAD_START_S
+ * (a skip or a voice change right after starting throws away little) and keeps TURBO_LEAD_S once
+ * TURBO_RAMP_S have played (rides over short background throttles).
  * The estimate is text length over a typical Vietnamese reading rate (about 14 characters
  * per second at speed 1); it is an estimate only.
  */
-const TURBO_MIN_S = 20
-const TURBO_MAX_S = 60
+const TURBO_LEAD_START_S = 10
+const TURBO_LEAD_S = 20
+const TURBO_RAMP_S = 60
+/**
+ * Short neighbouring Turbo sentences are rendered in one call: each call costs about 0.5 to 1.4 s
+ * on a phone before any audio. Together they stay under the port's 256-character chunk.
+ */
+const MERGE_MAX_CHARS = 180
+const MERGE_MAX_ITEMS = 4
+/** Turbo is "hot" (the phone throttles) when its RTF stays above this for HOT_STREAK sentences. */
+const HOT_RTF = 0.95
+const HOT_STREAK = 4
+const IDLE_VISIBLE_MS = 5 * 60_000
+const IDLE_HIDDEN_MS = 60_000
 const CHARS_PER_SECOND = 14
 export const estimateSeconds = (text: string, rate: number): number => text.length / CHARS_PER_SECOND / Math.max(0.1, rate)
 
@@ -102,6 +122,10 @@ interface Queued {
   /** Streamed first item: pieces go to this clip as they arrive. */
   sink?: { push(pcm: Pcm): void; finish(gapSeconds: number): Promise<void> }
   pieces?: number
+  /** Cancels this item's Turbo render (shared by a merged group). */
+  ctl?: AbortController
+  /** Not the last of a merged group: the model's own pause follows, no extra gap. */
+  inner?: boolean
 }
 
 export function createPlayer(deps: PlayerDeps): Player {
@@ -122,6 +146,14 @@ export function createPlayer(deps: PlayerDeps): Player {
   /** Engine chosen by the user: runs start on it. */
   let forced: string | null = null
   let userPending = false
+  /** Name of the engine of the clip being played. */
+  let curName: string | null = null
+  /** Turbo was released while paused: `upgraded` must load it again. */
+  let turboStale = false
+  let idleTimer: ReturnType<typeof setTimeout> | undefined
+  let onVisibility: (() => void) | null = null
+  const merge = deps.mergeTurbo ?? true
+  const idleMs = deps.idleRelease ?? { visibleMs: IDLE_VISIBLE_MS, hiddenMs: IDLE_HIDDEN_MS }
   const fallbackName = (): string => engineOf(prefs.voice)
   const voiceOf = (u: Utterance, name: string): string =>
     deps.voiceFor ? deps.voiceFor(u, name) : deviceVoiceFor(u, prefs)
@@ -154,7 +186,42 @@ export function createPlayer(deps: PlayerDeps): Player {
     return p
   }
 
+  function clearIdle(): void {
+    clearTimeout(idleTimer)
+    idleTimer = undefined
+    if (onVisibility) document.removeEventListener('visibilitychange', onVisibility)
+    onVisibility = null
+  }
+
+  /** Paused long enough: free Turbo's 350 to 500 MB. Resuming loads it again from the cache. */
+  function armIdle(): void {
+    clearIdle()
+    if (!deps.release) return
+    const hasDoc = typeof document !== 'undefined'
+    const arm = (): void => {
+      clearTimeout(idleTimer)
+      const hidden = hasDoc && document.visibilityState === 'hidden'
+      idleTimer = setTimeout(releaseIdle, hidden ? idleMs.hiddenMs : idleMs.visibleMs)
+    }
+    arm()
+    if (hasDoc) {
+      onVisibility = arm
+      document.addEventListener('visibilitychange', arm)
+    }
+  }
+
+  function releaseIdle(): void {
+    clearIdle()
+    if (state.status !== 'paused') return
+    if (curName !== TURBO && upgraded?.name !== TURBO) return
+    // The clip held by the audio clock goes; the position stays, so resuming restarts this sentence.
+    halt()
+    if (upgraded?.name === TURBO) turboStale = true
+    deps.release?.(TURBO)
+  }
+
   function halt(): void {
+    clearIdle()
     token++
     suspended = false
     requeue = null
@@ -168,10 +235,28 @@ export function createPlayer(deps: PlayerDeps): Player {
     const live = (): boolean => my === token
     set({ status: 'loading' })
     try {
-      const first0 = forced ?? (disabled ? fallbackName() : upgraded ? upgraded.name : engineOf(prefs.voice))
+      let first0 = forced ?? (disabled ? fallbackName() : upgraded ? upgraded.name : engineOf(prefs.voice))
+      if (!forced && !disabled && upgraded && turboStale) {
+        // Released while paused: load it again (from the cache) before going on.
+        turboStale = false
+        const name = upgraded.name
+        try {
+          const e = await deps.engineFor(name)
+          if (!live()) return
+          upgraded = { name, eng: e }
+        } catch (err) {
+          if (!live()) return
+          console.warn('could not load the voice again; using the fallback', err)
+          upgraded = null
+          disabled = true
+          first0 = fallbackName()
+          deps.onEngine?.({ name: first0, reason: 'fallback' })
+        }
+      }
       const eng = !forced && !disabled && upgraded ? upgraded.eng : await deps.engineFor(first0)
       if (!live()) return
       engine = eng
+      curName = first0
       if (userPending) {
         userPending = false
         deps.onEngine?.({ name: first0, reason: 'user' })
@@ -184,13 +269,34 @@ export function createPlayer(deps: PlayerDeps): Player {
       let target = first0
       let up = null as { name: string; eng: Engine } | null
       let flipped = false
+      let playedS = 0
+      let hotStreak = 0
+      let hot = false
       const secondsQueued = (): number => queue.reduce((n, q) => n + estimateSeconds(q.item.u.text, prefs.rate), 0)
       const wantMore = (): boolean => {
         const kind = (engines.get(target) ?? eng).kind
         if (kind !== 'buffer') return queue.length <= 0
-        if (target !== 'vieneu') return queue.length <= AHEAD
-        const s = secondsQueued()
-        return s < TURBO_MIN_S && s < TURBO_MAX_S
+        if (target !== TURBO) return queue.length <= AHEAD
+        return secondsQueued() < (playedS < TURBO_RAMP_S ? TURBO_LEAD_START_S : TURBO_LEAD_S)
+      }
+      /** Following items that can join `first` in one Turbo render (same section, voice, plain sentence ends). */
+      const groupFrom = async (first: Item, voice: string): Promise<Item[] | null> => {
+        const group = [first]
+        let chars = first.u.text.length
+        let at = after(first.pos)
+        while (group.length < MERGE_MAX_ITEMS) {
+          const last = group[group.length - 1]
+          if (last.u.pause !== 'sentence' || last.u.heading) break
+          const nx: Item | null = await itemAt(at)
+          if (!live()) return null
+          if (!nx || nx.pos.section !== first.pos.section || nx.u.chapterStart || nx.u.heading) break
+          if (chars + 1 + nx.u.text.length > MERGE_MAX_CHARS) break
+          if (voiceOf(nx.u, target) !== voice) break
+          group.push(nx)
+          chars += 1 + nx.u.text.length
+          at = after(nx.pos)
+        }
+        return group
       }
       const fill = async (): Promise<void> => {
         const mine = gen
@@ -214,7 +320,7 @@ export function createPlayer(deps: PlayerDeps): Player {
           if (e.kind === 'buffer') {
             const params = prosodyFor(item.u, prefs, voice)
             if (name === TURBO) {
-              const opt: { onPiece?: (pcm: Pcm) => void } = {}
+              const opt: { onPiece?: (pcm: Pcm) => void; signal?: AbortSignal } = {}
               if (streamNext) {
                 // The first Turbo item after a start or jump plays pieces as they are made.
                 streamNext = false
@@ -226,6 +332,28 @@ export function createPlayer(deps: PlayerDeps): Player {
                   sink.push(piece)
                 }
               }
+              const ctl = new AbortController()
+              q.ctl = ctl
+              const group = !q.sink && merge ? await groupFrom(item, voice) : [item]
+              if (!group || !live() || mine !== gen) return
+              if (group.length > 1) {
+                // One render for the group, cut back into one clip per sentence at the model's pauses.
+                tail = after(group[group.length - 1].pos)
+                const whole = (e as PieceEngine).synth(group.map((g) => g.u.text).join(' '), params, { signal: ctl.signal })
+                const parts = whole.then((pcm) => splitAtPauses(pcm, group.map((g) => g.u.text)))
+                parts.catch(() => {})
+                group.forEach((g, i) => {
+                  const part: Queued =
+                    i === 0 ? q : { item: g, engine: name, voice, eng: e as Engine, pcm: null, ctl }
+                  part.inner = i < group.length - 1
+                  part.pcm = parts.then((ps) => ps[i])
+                  part.pcm.then(() => void (part.done = true), () => {})
+                  part.pcm.catch(() => {})
+                  queue.push(part)
+                })
+                continue
+              }
+              opt.signal = ctl.signal
               q.pcm = (e as PieceEngine).synth(item.u.text, params, opt)
             } else q.pcm = e.synth(item.u.text, params)
             q.pcm.then(() => void (q.done = true), () => {})
@@ -237,6 +365,8 @@ export function createPlayer(deps: PlayerDeps): Player {
       }
       const renderNew = (q: Queued, e: Engine): Queued => {
         const voice = voiceOf(q.item.u, up?.name ?? target)
+        // A line the new engine's voices leave to another engine (battery saver) keeps its render.
+        if (up && engineOf(voice) !== up.name) return q
         const pcm = e.kind === 'buffer' ? e.synth(q.item.u.text, prosodyFor(q.item.u, prefs, voice)) : null
         const alt: Queued = { item: q.item, engine: engineOf(voice), voice, eng: e, pcm }
         pcm?.then(() => void (alt.done = true), () => {})
@@ -258,6 +388,8 @@ export function createPlayer(deps: PlayerDeps): Player {
       requeue = () => {
         gen++
         if (queue.length > 0) tail = queue[0].item.pos
+        // Renders nobody will play are cancelled (battery).
+        for (const q of queue) if (!q.done) q.ctl?.abort()
         queue.length = 0
         filling = filling.then(fill)
         filling.catch(() => {})
@@ -283,7 +415,7 @@ export function createPlayer(deps: PlayerDeps): Player {
         return q.pcm
       }
       /** Re-renders the failed item on the fallback engine; null when it cannot start (player paused). */
-      const toFallback = async (q: Queued, slow: boolean): Promise<Queued | null> => {
+      const toFallback = async (q: Queued, slow: boolean, heat = false): Promise<Queued | null> => {
         disabled = true
         upgraded = null
         bridge = null
@@ -324,7 +456,7 @@ export function createPlayer(deps: PlayerDeps): Player {
         tail = after(q.item.pos)
         filling = filling.then(fill)
         filling.catch(() => {})
-        deps.onEngine?.({ name, reason: 'fallback' })
+        deps.onEngine?.(heat ? { name, reason: 'fallback', hot: true } : { name, reason: 'fallback' })
         return again
       }
       for (;;) {
@@ -344,6 +476,13 @@ export function createPlayer(deps: PlayerDeps): Player {
             next = alt
           }
         }
+        if (hot && !disabled && next.engine === TURBO) {
+          // The phone has slowed Turbo down for a while (heat): the fallback reads on, this session only.
+          hot = false
+          const again = await toFallback(next, false, true)
+          if (!again) return
+          next = again
+        }
         // Fills run one after another, so utterances are queued in order.
         filling = filling.then(fill)
         filling.catch(() => {})
@@ -361,6 +500,7 @@ export function createPlayer(deps: PlayerDeps): Player {
           const { pos, u } = next.item
           const { voice, eng: cur } = next
           engine = cur
+          curName = next.engine
           const p = prosodyFor(u, prefs, voice)
           const turbo = next.engine === TURBO
           try {
@@ -378,14 +518,21 @@ export function createPlayer(deps: PlayerDeps): Player {
                 if (!live()) return
               }
               set({ status: suspended ? 'paused' : 'playing', pos, utterance: u })
-              if (pcm) await out.playVoice(pcm, p.gapSeconds, turbo ? { rate: p.rate, stretch: true } : undefined)
+              const gap = next.inner ? 0 : p.gapSeconds
+              if (pcm) await out.playVoice(pcm, gap, turbo ? { rate: p.rate, stretch: true } : undefined)
               else if (cur.kind === 'live') {
                 await cur.speak(u.text, { ...p, volume: prefs.voiceVolume })
                 if (live()) await out.wait(p.gapSeconds)
               }
             }
             failures = 0
-            if (turbo) turboFails = 0
+            playedS += estimateSeconds(u.text, prefs.rate)
+            if (turbo) {
+              turboFails = 0
+              const r = (cur as PieceEngine).rtf?.() ?? null
+              hotStreak = r !== null && r > HOT_RTF ? hotStreak + 1 : 0
+              if (hotStreak >= HOT_STREAK) hot = true
+            }
             break
           } catch (e) {
             if (!live()) return
@@ -425,6 +572,7 @@ export function createPlayer(deps: PlayerDeps): Player {
     else suspended = true
     out.pause()
     set({ status: 'paused' })
+    armIdle()
   }
 
   /** Positions asked for while one is still being looked up are dropped. */
@@ -448,6 +596,7 @@ export function createPlayer(deps: PlayerDeps): Player {
     toggle() {
       if (state.status === 'playing' || state.status === 'loading') pause()
       else if (suspended) {
+        clearIdle()
         suspended = false
         out.resume()
         set({ status: 'playing' })
@@ -535,7 +684,7 @@ export function createPlayer(deps: PlayerDeps): Player {
       )
       const voiceChanged =
         hqDialogueChanged ||
-        (['voice', 'dialogueVoice', 'rate', 'pitch', 'expressive'] as const).some((k) => old[k] !== next[k])
+        (['voice', 'dialogueVoice', 'rate', 'pitch', 'expressive', 'hqSaver'] as const).some((k) => old[k] !== next[k])
       if (!voiceChanged) return
       // The sentence being spoken is never restarted: queued ones are re-rendered.
       requeue?.()

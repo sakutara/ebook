@@ -340,6 +340,33 @@ export function BookVoiceSheet(p: BookVoiceSheetProps) {
             </span>
           </button>
         </div>
+        {prefs.hq && (
+          <div class="flex items-center justify-between gap-3">
+            <span class="flex flex-col">
+              <span id="bvs-saver-switch" class="text-fluid-base">
+                Tiết kiệm pin
+              </span>
+              <span class="text-fluid-sm opacity-75">Người dẫn chuyện dùng giọng thường, chỉ lời thoại dùng giọng chất lượng cao</span>
+            </span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={prefs.hqSaver}
+              aria-label="Tiết kiệm pin"
+              onClick={() => void saveAudioPrefs(db, { ...prefs, hqSaver: !prefs.hqSaver })}
+              class="relative inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              <span
+                aria-hidden="true"
+                class={`relative block h-6 w-11 rounded-full transition-colors duration-(--dur-instant) motion-reduce:transition-none ${prefs.hqSaver ? 'bg-accent' : 'bg-line'}`}
+              >
+                <span
+                  class={`absolute top-0.5 left-0.5 size-5 rounded-full bg-surface transition-transform duration-(--dur-instant) motion-reduce:transition-none ${prefs.hqSaver ? 'translate-x-5' : 'translate-x-0'}`}
+                />
+              </span>
+            </button>
+          </div>
+        )}
       </div>
     </div>
   )

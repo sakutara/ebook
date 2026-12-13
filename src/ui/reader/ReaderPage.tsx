@@ -213,9 +213,15 @@ export function ReaderPage(p: { id: string } & ReaderDeps) {
   // Engine switches announce themselves (M2b chip ring comes from switchSeq; the toast here).
   useEffect(() => {
     if (!listen.switchSeq) return
-    showToast(listen.switchReason === 'fallback' ? 'Đã chuyển sang giọng dự phòng' : 'Đã chuyển sang giọng chất lượng cao')
+    showToast(
+      listen.switchReason === 'hot'
+        ? 'Máy đang nóng, đã chuyển sang giọng dự phòng'
+        : listen.switchReason === 'fallback'
+          ? 'Đã chuyển sang giọng dự phòng'
+          : 'Đã chuyển sang giọng chất lượng cao',
+    )
   }, [listen.switchSeq])
-  const engineBadge = listen.engine === 'vieneu' ? 'hq' : listen.switchReason === 'fallback' && listen.switchSeq ? 'fallback' : null
+  const engineBadge = listen.engine === 'vieneu' ? 'hq' : (listen.switchReason === 'fallback' || listen.switchReason === 'hot') && listen.switchSeq ? 'fallback' : null
 
   // Once the book is ready, show the controls for a moment so the way back is visible,
   // and on the very first book explain the tap zones. A layout effect: the bars are up in the

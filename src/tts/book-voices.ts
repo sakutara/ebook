@@ -22,6 +22,11 @@ export interface VoiceContext {
   book: BookVoicesV1
   genres: string[]
   glossary?: Glossary | null
+  /**
+   * Battery saver in force (the reader turned it on and the built-in voice is ready): narration
+   * goes to the built-in voice, only dialogue is voiced by Turbo.
+   */
+  saver?: boolean
 }
 
 const EMPTY: BookVoicesV1 = { v: 1, characters: {}, userSet: [] }
@@ -77,6 +82,7 @@ export function deviceVoiceFor(u: Utterance, prefs: AudioPrefs): string {
  */
 export function voiceFor(u: Utterance, ctx: VoiceContext): string {
   if (ctx.engine !== 'vieneu') return deviceVoiceFor(u, ctx.prefs)
+  if (ctx.saver && !u.dialogue && !u.speaker) return deviceVoiceFor(u, ctx.prefs)
 
   if (u.speaker && ctx.glossary) {
     const char = resolveCharacter(ctx.glossary, u.speaker)
