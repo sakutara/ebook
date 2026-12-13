@@ -10,24 +10,25 @@ export interface MediaKeys {
 }
 
 export function silentWavUrl(): string {
-  const rate = 8000
-  const n = rate // 1 second
-  const buf = new ArrayBuffer(44 + n)
+  const rate = 44100
+  const samples = rate // 1 second of 16-bit signed PCM silence (0)
+  const dataBytes = samples * 2
+  const buf = new ArrayBuffer(44 + dataBytes)
   const v = new DataView(buf)
   const str = (o: number, t: string) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)))
   str(0, 'RIFF')
-  v.setUint32(4, 36 + n, true)
+  v.setUint32(4, 36 + dataBytes, true)
   str(8, 'WAVEfmt ')
   v.setUint32(16, 16, true)
   v.setUint16(20, 1, true)
   v.setUint16(22, 1, true)
   v.setUint32(24, rate, true)
-  v.setUint32(28, rate, true)
-  v.setUint16(32, 1, true)
-  v.setUint16(34, 8, true)
+  v.setUint32(28, rate * 2, true)
+  v.setUint16(32, 2, true)
+  v.setUint16(34, 16, true)
   str(36, 'data')
-  v.setUint32(40, n, true)
-  new Uint8Array(buf, 44).fill(128) // 8-bit PCM silence
+  v.setUint32(40, dataBytes, true)
+  // ArrayBuffer is already zero-initialized (16-bit signed PCM silence)
   return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }))
 }
 

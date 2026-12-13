@@ -70,4 +70,17 @@ describe('audiobook.hq.speed: time stretch (WSOLA)', () => {
   it('audiobook.hq.speed: empty input gives empty output', () => {
     expect(timeStretch(new Float32Array(0), 1.2, 48000).length).toBe(0);
   });
+
+  it('audiobook.hq.speed: preserves amplitude without clipping or edge spikes on non-zero-start audio', () => {
+    const sr = 48000;
+    const n = sr;
+    const input = new Float32Array(n);
+    for (let i = 0; i < n; i++) input[i] = 0.2 * Math.sin((2 * Math.PI * 220 * i) / sr + 0.5);
+    for (const rate of [0.7, 0.85, 1.2, 1.5]) {
+      const out = timeStretch(input, rate, sr);
+      let maxAbs = 0;
+      for (let i = 0; i < out.length; i++) maxAbs = Math.max(maxAbs, Math.abs(out[i]));
+      expect(maxAbs).toBeLessThanOrEqual(0.25);
+    }
+  });
 });

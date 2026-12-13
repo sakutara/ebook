@@ -62,13 +62,14 @@ export function timeStretch(input: Float32Array, rate: number, sampleRate: numbe
     for (let i = 0; i < frame; i++) {
       const w = win[i];
       acc[start + i] += x[chosen + i] * w;
-      norm[start + i] += w * w;
+      norm[start + i] += w;
     }
   }
 
   const out = new Float32Array(outLength);
   for (let i = 0; i < outLength; i++) {
-    out[i] = norm[i] > 1e-9 ? acc[i] / norm[i] : 0;
+    const v = norm[i] > 1e-6 ? acc[i] / norm[i] : 0;
+    out[i] = v > 1 ? 1 : v < -1 ? -1 : v;
   }
   return out;
 }

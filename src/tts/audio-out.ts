@@ -125,9 +125,31 @@ export function createAudioOut(db: AppDB, onInterrupted?: () => void): AudioOut 
     return b
   }
 
+  const DECLICK_S = 0.004
+
+  function declick(samples: Float32Array, rate: number): Float32Array {
+    const n = samples.length
+    if (n === 0) return samples
+    const out = new Float32Array(n)
+    const fade = Math.min(Math.round(DECLICK_S * rate), Math.floor(n / 2))
+    for (let i = 0; i < n; i++) {
+      let s = samples[i]
+      if (!Number.isFinite(s)) s = 0
+      else if (s > 1) s = 1
+      else if (s < -1) s = -1
+      if (fade > 0) {
+        if (i < fade) s *= i / fade
+        else if (i >= n - fade) s *= (n - 1 - i) / fade
+      }
+      out[i] = s
+    }
+    return out
+  }
+
   function stretched(pcm: Pcm, opt?: VoiceOpt): Float32Array {
     const rate = opt?.rate ?? 1
-    return opt?.stretch && rate !== 1 ? timeStretch(pcm.samples, rate, pcm.sampleRate) : pcm.samples
+    const raw = opt?.stretch && rate !== 1 ? timeStretch(pcm.samples, rate, pcm.sampleRate) : pcm.samples
+    return declick(raw, pcm.sampleRate)
   }
 
   function playPieces(opt?: VoiceOpt) {
