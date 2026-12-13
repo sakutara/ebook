@@ -15,6 +15,7 @@ import { APP_VERSION } from './changelog'
 import { setHqController, setListenQueue } from './ui/reader/useListen'
 import { getHqController } from './tts/hq-instance'
 import { initPWA } from './pwa'
+import { reloadOnceForChunkError } from './util/chunk-reload'
 import { route, startRouter, type Route } from './router'
 import { effect } from '@preact/signals'
 import { getServices } from './services'
@@ -27,6 +28,9 @@ import { SettingsPage } from './ui/settings/SettingsPage'
 import { captureBetaFlag } from './tts/hq-beta'
 
 initPWA()
+window.addEventListener('vite:preloadError', (e) => {
+  if (reloadOnceForChunkError()) e.preventDefault()
+})
 void captureBetaFlag(db)
 setHqController(getHqController())
 const engine = createSyncEngine(

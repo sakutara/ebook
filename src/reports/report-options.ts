@@ -1,6 +1,7 @@
 import type { AppDB } from '../db/db'
 import { normalize } from '../domain/title'
 import { readEpubToc } from '../reader/epub-toc'
+import { toBookBlob } from '../cache/book-cache'
 import type { TocEntry } from '../ui/reader/TocPanel'
 import { countLabel } from './count-labels'
 
@@ -83,7 +84,7 @@ export async function loadChapterOptions(db: AppDB, bookId: string, openToc?: To
   }
   const file = await db.bookFiles.get(bookId)
   if (file) {
-    const opts = flattenToc(await readEpubToc(file.blob))
+    const opts = flattenToc(await readEpubToc(toBookBlob(file.blob)))
     if (opts.length > 0) return { source: 'toc', options: opts }
   }
   const n = (await db.books.get(bookId))?.chapters ?? 0

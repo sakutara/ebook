@@ -80,12 +80,72 @@ async function requestPersistOnce(deps: CacheDeps): Promise<void> {
   })
 }
 
+const EPUB_MIME = 'application/epub+zip'
+
+function isArrayBufferLike(v: unknown): v is ArrayBuffer {
+  return v instanceof ArrayBuffer || Object.prototype.toString.call(v) === '[object ArrayBuffer]'
+}
+
+function isBlobLike(v: unknown): v is Blob {
+  return v instanceof Blob || Object.prototype.toString.call(v) === '[object Blob]'
+}
+
+async function readBlobBuffer(blob: Blob): Promise<ArrayBuffer> {
+  if (typeof blob.arrayBuffer === 'function') return blob.arrayBuffer()
+  return new Promise<ArrayBuffer>((resolve, reject) => {
+    const fr = new FileReader()
+    fr.onload = () => resolve(fr.result as ArrayBuffer)
+    fr.onerror = () => reject(fr.error ?? new Error('FileReader failed'))
+    fr.readAsArrayBuffer(blob)
+  })
+}
+
+/** Wraps a cached BookFile payload (ArrayBuffer or legacy Blob) as a Blob. */
+export function toBookBlob(raw: Blob | ArrayBuffer): Blob {
+  if (isArrayBufferLike(raw)) return new Blob([new Uint8Array(raw)], { type: EPUB_MIME })
+  if (ArrayBuffer.isView(raw)) {
+    const view = raw as ArrayBufferView
+    const buf = view.buffer.slice(view.byteOffset, view.byteOffset + view.byteLength) as ArrayBuffer
+    return new Blob([new Uint8Array(buf)], { type: EPUB_MIME })
+  }
+  if (isBlobLike(raw)) return raw
+  return new Blob([], { type: EPUB_MIME })
+}
+
+/**
+ * Materialises a cached BookFile payload into an in-memory Blob backed by an ArrayBuffer.
+ * On Safari/iOS WebKit, reading a legacy IndexedDB-backed Blob can throw `NotFoundError: The object
+ * can not be found here.` when the OS evicts or detaches its external blob file; materialising here
+ * catches that before foliate-js slices it and lets callers migrate or re-download cleanly.
+ */
+export async function materializeBookBlob(
+  raw: Blob | ArrayBuffer,
+): Promise<{ blob: Blob; buf: ArrayBuffer | null; migrated: boolean }> {
+  if (isArrayBufferLike(raw)) {
+    return { blob: new Blob([new Uint8Array(raw)], { type: EPUB_MIME }), buf: raw, migrated: false }
+  }
+  if (ArrayBuffer.isView(raw)) {
+    const view = raw as ArrayBufferView
+    const buf = view.buffer.slice(view.byteOffset, view.byteOffset + view.byteLength) as ArrayBuffer
+    return { blob: new Blob([new Uint8Array(buf)], { type: EPUB_MIME }), buf, migrated: false }
+  }
+  if (isBlobLike(raw) || typeof (raw as { arrayBuffer?: unknown })?.arrayBuffer === 'function') {
+    const buf = await readBlobBuffer(raw)
+    return { blob: new Blob([new Uint8Array(buf)], { type: EPUB_MIME }), buf, migrated: true }
+  }
+  // Fallback for non-standard test doubles (e.g. jsdom Blob round-tripped through fake-indexeddb).
+  return { blob: raw as Blob, buf: null, migrated: false }
+}
+
 export async function storeBookFile(deps: CacheDeps, book: Book, blob: Blob): Promise<BookFile> {
   const t = (deps.now ?? Date.now)()
+  // Store raw bytes (ArrayBuffer) inline in IndexedDB instead of a Blob so Safari/WebKit never
+  // detaches the backing file and throws NotFoundError on subsequent opens.
+  const buf = await readBlobBuffer(blob)
   const row: BookFile = {
     bookId: book.id,
-    blob,
-    size: blob.size,
+    blob: buf,
+    size: buf.byteLength,
     md5: book.md5,
     modifiedTime: book.modifiedTime,
     cachedAt: t,
@@ -153,28 +213,44 @@ export async function getBookFile(
   const file = await db.bookFiles.get(bookId)
   const book = await db.books.get(bookId)
 
-  const hit = async (f: BookFile, usedOld: boolean): Promise<GetResult> => {
-    await db.bookFiles.update(bookId, { lastOpenedAt: now() })
-    return { blob: f.blob, md5: f.md5, usedOld }
+  const hit = async (f: BookFile, usedOld: boolean): Promise<GetResult | null> => {
+    try {
+      const { blob, buf, migrated } = await materializeBookBlob(f.blob)
+      if (buf !== null && buf.byteLength === 0) {
+        await db.bookFiles.delete(bookId)
+        return null
+      }
+      await db.bookFiles.update(bookId, migrated && buf ? { lastOpenedAt: now(), blob: buf } : { lastOpenedAt: now() })
+      return { blob, md5: f.md5, usedOld }
+    } catch {
+      // Unreadable cached Blob (e.g. Safari/WebKit NotFoundError): drop it so we re-download below.
+      await db.bookFiles.delete(bookId)
+      return null
+    }
   }
 
   if (file) {
-    if (!book || !isStale(book, file)) return hit(file, false)
-    if (online() && source) {
-      try {
-        const fresh = await downloadCounted(deps, source, book, opts)
-        return { blob: fresh.blob, md5: fresh.md5, usedOld: false }
-      } catch {
-        // Fall through: keep serving the old copy.
+    if (!book || !isStale(book, file)) {
+      const res = await hit(file, false)
+      if (res) return res
+    } else {
+      if (online() && source) {
+        try {
+          const fresh = await downloadCounted(deps, source, book, opts)
+          return { blob: toBookBlob(fresh.blob), md5: fresh.md5, usedOld: false }
+        } catch {
+          // Fall through: keep serving the old copy.
+        }
       }
+      const res = await hit(file, true)
+      if (res) return res
     }
-    return hit(file, true)
   }
 
   if (!online() || !source) throw new CacheError('offline')
   if (!book) throw new CacheError('not-found')
   const stored = await downloadCounted(deps, source, book, opts)
-  return { blob: stored.blob, md5: stored.md5, usedOld: false }
+  return { blob: toBookBlob(stored.blob), md5: stored.md5, usedOld: false }
 }
 
 export async function listStaleIds(db: AppDB): Promise<string[]> {

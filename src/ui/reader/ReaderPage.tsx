@@ -42,6 +42,7 @@ import { flattenToc, matchCurrentChapter } from '../../reports/report-options'
 import { showToast } from '../toast-store'
 import { siteStats } from '../../stats/site-stats'
 import { formatOpenDetail, openReason, type OpenStage } from '../../stats/site-model'
+import { isChunkLoadError, reloadOnceForChunkError } from '../../util/chunk-reload'
 
 const PREVIEW_TEXT = 'Xin chào, đây là giọng đọc của cuốn sách này.'
 
@@ -381,27 +382,62 @@ export function ReaderPage(p: { id: string } & ReaderDeps) {
 
       const container = containerRef.current
       if (!container) return
-      stage = 'adapter'
-      const file = new File([res.blob], book?.name ?? 'book.epub', { type: 'application/epub+zip' })
-      const a = await createAdapter(container, { onSectionLoad })
-      adapter = a
-      adapterRef.current = a
-      if (cancelled) return
-      stage = 'parse'
+      const openWithAdapter = async (blob: Blob): Promise<ReaderAdapter> => {
+        stage = 'adapter'
+        const file = new File([blob], book?.name ?? 'book.epub', { type: 'application/epub+zip' })
+        const inst = await createAdapter(container, { onSectionLoad })
+        adapter = inst
+        adapterRef.current = inst
+        if (cancelled) return inst
+        stage = 'parse'
+        await inst.open(file)
+        return inst
+      }
+
+      let a: ReaderAdapter
       try {
-        await a.open(file)
+        a = await openWithAdapter(res.blob)
       } catch (err) {
         if (cancelled) return
+        if ((stage as OpenStage) !== 'parse') throw err
         // The stored copy cannot be parsed (corrupt or truncated download). Drop it so that
-        // retrying downloads a fresh copy instead of failing on the same bytes forever.
+        // we either auto-recover once from network (when previously cached) or the next retry
+        // downloads fresh bytes instead of failing on the same bytes forever.
         console.warn('[reader] cached file unreadable, discarding it', err)
-        siteStats().openFailed(id, openReason('parse', err), formatOpenDetail('parse', err))
         await db.bookFiles.delete(id)
-        a.destroy()
+        ;(adapter as ReaderAdapter | null)?.destroy()
         adapter = null
         adapterRef.current = null
-        setView({ kind: 'error', error: 'network' })
-        return
+
+        const canRedownload = fileRow !== undefined && cacheDeps.source !== null && (cacheDeps.online ?? (() => navigator.onLine))()
+        if (canRedownload) {
+          try {
+            stage = 'get'
+            setView({ kind: 'loading' })
+            res = await getFile(cacheDeps, id, {
+              onProgress: (pct) => {
+                if (!cancelled) setView({ kind: 'loading', percent: pct })
+              },
+            })
+            if (cancelled) return
+            a = await openWithAdapter(res.blob)
+          } catch (retryErr) {
+            if (cancelled) return
+            if ((stage as OpenStage) === 'parse') {
+              await db.bookFiles.delete(id)
+              ;(adapter as ReaderAdapter | null)?.destroy()
+              adapter = null
+              adapterRef.current = null
+            }
+            siteStats().openFailed(id, openReason(stage, retryErr), formatOpenDetail(stage, retryErr))
+            setView({ kind: 'error', error: retryErr instanceof CacheError && retryErr.kind !== 'not-found' ? retryErr.kind : 'network' })
+            return
+          }
+        } else {
+          siteStats().openFailed(id, openReason('parse', err), formatOpenDetail('parse', err))
+          setView({ kind: 'error', error: 'network' })
+          return
+        }
       }
       if (cancelled) return
       stage = 'prefs'
@@ -446,6 +482,9 @@ export function ReaderPage(p: { id: string } & ReaderDeps) {
 
     run().catch((err: unknown) => {
       if (cancelled) return
+      if (stage === 'adapter' && isChunkLoadError(err) && reloadOnceForChunkError()) {
+        return
+      }
       console.warn(`[reader] open failed at stage=${stage}`, err)
       siteStats().openFailed(id, openReason(stage, err), formatOpenDetail(stage, err))
       setView({ kind: 'error', error: 'network' })

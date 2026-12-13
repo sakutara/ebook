@@ -41,12 +41,16 @@ export function d1Counter(db: D1Like): CounterStore {
 /**
  * Passes `body` through unchanged. `onDone` runs once, only when the source stream is read to
  * its end: a reader cancel or a source error never reaches the flush step.
+ * When `expectedLength` is a positive integer and the Cloudflare Workers `FixedLengthStream`
+ * global is available, the output is piped through it so `Content-Length` is preserved on the
+ * HTTP response (instead of dropping to chunked encoding).
  */
 export function countOnComplete(
   body: ReadableStream<Uint8Array>,
   onDone: () => void,
+  expectedLength?: number,
 ): ReadableStream<Uint8Array> {
-  return body.pipeThrough(
+  const counted = body.pipeThrough(
     new TransformStream<Uint8Array, Uint8Array>({
       transform(chunk, controller) {
         controller.enqueue(chunk)
@@ -56,4 +60,10 @@ export function countOnComplete(
       },
     }),
   )
+  const FLS = (globalThis as { FixedLengthStream?: new (len: number) => TransformStream<Uint8Array, Uint8Array> })
+    .FixedLengthStream
+  if (typeof FLS === 'function' && typeof expectedLength === 'number' && Number.isInteger(expectedLength) && expectedLength > 0) {
+    return counted.pipeThrough(new FLS(expectedLength))
+  }
+  return counted
 }

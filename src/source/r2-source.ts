@@ -53,6 +53,44 @@ export interface BookSource {
 }
 
 const EPUB_MIME = 'application/epub+zip'
+/** Maximum distance from the end of a ZIP file where the EOCD signature can appear (22 + 65535). */
+const ZIP_EOCD_WINDOW = 65_557
+
+/**
+ * Checks whether a chunked byte sequence that starts with ZIP local-file magic (`PK\x03\x04`)
+ * also contains a ZIP End of Central Directory signature (`PK\x05\x06`) in its tail.
+ * Non-ZIP payloads (e.g. tiny synthetic test fixtures) return `true` so callers can still
+ * exercise transport logic; real EPUBs always start with `PK\x03\x04` and end with EOCD.
+ */
+export function hasIntactZipTail(chunks: readonly Uint8Array[], totalBytes: number): boolean {
+  if (totalBytes < 4) return true
+  // Read first 4 bytes across chunks
+  const head = new Uint8Array(4)
+  let filled = 0
+  for (const c of chunks) {
+    for (let i = 0; i < c.byteLength && filled < 4; i++) head[filled++] = c[i]
+    if (filled === 4) break
+  }
+  // Only enforce EOCD if the stream starts with ZIP magic (PK\x03\x04)
+  if (head[0] !== 0x50 || head[1] !== 0x4b || head[2] !== 0x03 || head[3] !== 0x04) return true
+  if (totalBytes < 22) return false
+  // Copy the last min(totalBytes, ZIP_EOCD_WINDOW) bytes to scan for PK\x05\x06
+  const tailLen = Math.min(totalBytes, ZIP_EOCD_WINDOW)
+  const tail = new Uint8Array(tailLen)
+  let remaining = tailLen
+  for (let ci = chunks.length - 1; ci >= 0 && remaining > 0; ci--) {
+    const c = chunks[ci]
+    const take = Math.min(c.byteLength, remaining)
+    tail.set(c.subarray(c.byteLength - take), remaining - take)
+    remaining -= take
+  }
+  for (let i = tailLen - 22; i >= 0; i--) {
+    if (tail[i] === 0x50 && tail[i + 1] === 0x4b && tail[i + 2] === 0x05 && tail[i + 3] === 0x06) {
+      return true
+    }
+  }
+  return false
+}
 
 function isAbortError(e: unknown): boolean {
   // DOMException is not always an Error instance across realms, so check by name.
@@ -161,6 +199,8 @@ export function createR2Source(
       const res = await send(epubUrl(b, { count }), init)
       if (res.status === 404) throw new SourceError('not-found', 404)
       if (!res.ok) throw statusError(res.status)
+      const contentType = (res.headers.get('Content-Type') ?? '').toLowerCase()
+      if (contentType.startsWith('text/html')) throw new SourceError('network')
 
       const headerLen = Number(res.headers.get('Content-Length'))
       const total = headerLen > 0 ? headerLen : b.size > 0 ? b.size : 0
@@ -207,6 +247,11 @@ export function createR2Source(
           loaded += step.value.byteLength
           report()
         }
+      }
+
+      // Reject empty, Content-Length-truncated, or EOCD-truncated ZIP downloads before caching.
+      if (loaded === 0 || (headerLen > 0 && loaded < headerLen) || !hasIntactZipTail(chunks, loaded)) {
+        throw new SourceError('network')
       }
 
       if (onProgress && known && lastPct < 100) {

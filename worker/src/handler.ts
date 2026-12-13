@@ -280,9 +280,15 @@ function countDownload(
   if (res.status !== 200 || res.body === null) return res
   const slug = match[1]
   const store = d1Counter(env.COUNTS)
-  const body = countOnComplete(res.body, () => {
-    ctx.waitUntil(store.increment(slug, Date.now()).catch(() => {}))
-  })
+  const lenHeader = Number(res.headers.get('Content-Length'))
+  const expectedLength = Number.isInteger(lenHeader) && lenHeader > 0 ? lenHeader : undefined
+  const body = countOnComplete(
+    res.body,
+    () => {
+      ctx.waitUntil(store.increment(slug, Date.now()).catch(() => {}))
+    },
+    expectedLength,
+  )
   return new Response(body, res)
 }
 

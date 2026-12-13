@@ -7,7 +7,7 @@ import { READ_COUNTS_KEY, shownCounts, type ReadCountsValue } from '../../catalo
 import { syncStatus } from '../../sync/sync-engine'
 import { navigate, route } from '../../router'
 import { clearProgress, saveProgress } from '../../progress/progress-repo'
-import { getBookFile, CacheError } from '../../cache/book-cache'
+import { getBookFile, CacheError, materializeBookBlob } from '../../cache/book-cache'
 import { isSlug } from '../../domain/slug'
 import { epubFileName } from '../../domain/file-name'
 import { showToast } from '../toast-store'
@@ -463,8 +463,16 @@ export function LibraryPage({ services, report }: LibraryPageProps) {
     if (useLocal) {
       const row = await db.bookFiles.get(book.id)
       if (row) {
-        saveBlob(row.blob, epubFileName(book.title))
-        return
+        try {
+          const { blob } = await materializeBookBlob(row.blob)
+          if (blob.size > 0) {
+            saveBlob(blob, epubFileName(book.title))
+            return
+          }
+        } catch {
+          // Broken legacy cached Blob: drop it and fall through to re-download if online.
+          await db.bookFiles.delete(book.id)
+        }
       }
     }
     // Offline or unconfigured and not cached: there is nothing to fetch.

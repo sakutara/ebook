@@ -200,7 +200,7 @@ describe('cache.fetch.content-length', () => {
   it('cache.fetch.content-length: Content-Length 400 with 100 bytes received reports 25', async () => {
     const fetchFn = fakeFetch(
       () =>
-        new Response(chunkedBody([new Array(100).fill(1)]), {
+        new Response(chunkedBody([new Array(100).fill(1), new Array(300).fill(1)]), {
           status: 200,
           headers: { 'Content-Length': '400' },
         }),
@@ -215,6 +215,56 @@ describe('cache.fetch.content-length', () => {
 
     expect(onProgress).toHaveBeenCalledWith(25)
     expect(onProgress.mock.calls[0][0]).toBe(25)
+  })
+
+  it('cache.fetch.integrity: rejects truncated Content-Length download as network error', async () => {
+    const fetchFn = fakeFetch(
+      () =>
+        new Response(chunkedBody([new Array(100).fill(1)]), {
+          status: 200,
+          headers: { 'Content-Length': '400' },
+        }),
+    )
+    const source = createR2Source(cfg, fetchFn as unknown as typeof fetch)
+
+    const err = await captureSourceError(source.fetchBook({ id: 'a', name: 'a.epub', md5: 'm1', size: 400 }))
+    expect(err.kind).toBe('network')
+  })
+
+  it('cache.fetch.integrity: rejects text/html response as network error', async () => {
+    const fetchFn = fakeFetch(
+      () =>
+        new Response('<html>captive portal</html>', {
+          status: 200,
+          headers: { 'Content-Type': 'text/html; charset=utf-8' },
+        }),
+    )
+    const source = createR2Source(cfg, fetchFn as unknown as typeof fetch)
+
+    const err = await captureSourceError(source.fetchBook({ id: 'a', name: 'a.epub', md5: 'm1', size: 20 }))
+    expect(err.kind).toBe('network')
+  })
+
+  it('cache.fetch.integrity: rejects ZIP payload missing EOCD signature as network error', async () => {
+    // Starts with PK\x03\x04 (ZIP local header) but truncated before PK\x05\x06 (EOCD).
+    const truncatedZip = new Uint8Array(64)
+    truncatedZip.set([0x50, 0x4b, 0x03, 0x04], 0)
+    const fetchFn = fakeFetch(() => new Response(chunkedBody([Array.from(truncatedZip)]), { status: 200 }))
+    const source = createR2Source(cfg, fetchFn as unknown as typeof fetch)
+
+    const err = await captureSourceError(source.fetchBook({ id: 'a', name: 'a.epub', md5: 'm1', size: 64 }))
+    expect(err.kind).toBe('network')
+  })
+
+  it('cache.fetch.integrity: accepts ZIP payload with intact EOCD signature', async () => {
+    const validZip = new Uint8Array(64)
+    validZip.set([0x50, 0x4b, 0x03, 0x04], 0)
+    validZip.set([0x50, 0x4b, 0x05, 0x06], 64 - 22)
+    const fetchFn = fakeFetch(() => new Response(chunkedBody([Array.from(validZip)]), { status: 200 }))
+    const source = createR2Source(cfg, fetchFn as unknown as typeof fetch)
+
+    const blob = await source.fetchBook({ id: 'a', name: 'a.epub', md5: 'm1', size: 64 })
+    expect(blob.size).toBe(64)
   })
 
   it('cache.fetch.content-length: falls back to catalog size when Content-Length is absent', async () => {

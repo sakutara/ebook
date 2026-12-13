@@ -15,8 +15,14 @@ export interface Book {
 }
 
 export interface BookFile {
-  bookId: string; blob: Blob; size: number; md5: string;
-  modifiedTime: number; cachedAt: number; lastOpenedAt: number
+  bookId: string;
+  /** Stored as ArrayBuffer on write (avoids Safari/WebKit IndexedDB Blob NotFoundError); legacy rows may hold a Blob. */
+  blob: Blob | ArrayBuffer;
+  size: number;
+  md5: string;
+  modifiedTime: number;
+  cachedAt: number;
+  lastOpenedAt: number;
 }
 
 /** id === bookId */
