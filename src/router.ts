@@ -5,6 +5,8 @@ export type Route =
   | { name: 'read'; id: string }
   /** Shared link (#/truyen/<id>, or the older #/book/<id>): opens the library with this book's popup. */
   | { name: 'book'; id: string }
+  /** Shared list link (#/tac-gia/…, #/the-loai/…, #/loc?…): opens the library with these filters. */
+  | { name: 'filtered'; link: string }
   | { name: 'settings' }
   | { name: 'request' }
   | { name: 'policy' }
@@ -15,6 +17,7 @@ export function parseHash(hash: string): Route {
   if (h === '/settings') return { name: 'settings' }
   if (h === '/request') return { name: 'request' }
   if (h === '/policy') return { name: 'policy' }
+  if (/^\/(?:loc\?|(?:tac-gia|the-loai|nguon|tim-kiem)\/.)/.test(h)) return { name: 'filtered', link: h }
   const m = /^\/read\/(.+)$/.exec(h)
   if (m) return { name: 'read', id: decodeURIComponent(m[1]) }
   const b = /^\/(?:truyen|book)\/(.+)$/.exec(h)

@@ -74,6 +74,7 @@ if (siteQueue) {
     library: 'library',
     read: 'read',
     book: 'book',
+    filtered: 'library',
     settings: 'settings',
     request: 'request',
     policy: null,

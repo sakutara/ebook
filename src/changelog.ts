@@ -14,6 +14,12 @@ export interface ReleaseNote {
 
 export const CHANGELOG: ReleaseNote[] = [
   {
+    version: '1.6.0',
+    items: [
+      'Chia sẻ danh sách truyện đang lọc (tác giả, thể loại, nguồn, từ khoá): bấm "Chia sẻ" dưới ô tìm kiếm.',
+    ],
+  },
+  {
     version: '1.5.0',
     items: [
       'Giọng chất lượng cao nhẹ máy hơn: gộp các câu ngắn khi đọc và không đọc trước quá nhiều.',

@@ -25,6 +25,7 @@ import { HotRow } from './HotRow'
 import { authorOptions, buildCards, countQueryMatches, genreOptions, hotCards, sourceLangOptions, splitRecent, type CardModel } from './library-model'
 import { author, clearFilters, filter, genre, listPages, query, sort, sourceLang } from './library-state'
 import { FilterPanel } from './FilterPanel'
+import { filterHash, filterShareText, parseFilterLink } from './filter-link'
 import { SearchBar } from './SearchBar'
 import { createSearchWatcher } from './search-stats'
 import { useIncrementalList } from './useIncrementalList'
@@ -47,28 +48,37 @@ const FINISHED = 0.99
 const RECENT_LIMIT = 10
 const GRID = 'grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))]'
 
-/** Link that reopens this book's popup in the web app. */
-export function bookShareUrl(id: string): string {
+/** Web app link to `hash`. */
+function appUrl(hash: string): string {
   const u = new URL(location.href)
-  u.hash = `#/truyen/${encodeURIComponent(id)}`
+  u.hash = hash
   u.search = ''
   return u.toString()
 }
 
-async function shareBook(book: Book): Promise<void> {
-  const url = bookShareUrl(book.id)
-  const text = book.author !== '' ? `${book.title} — ${book.author}` : book.title
+/** Link that reopens this book's popup in the web app. */
+export function bookShareUrl(id: string): string {
+  return appUrl(`#/truyen/${encodeURIComponent(id)}`)
+}
+
+/** Opens the share sheet, or copies the link where there is none. */
+async function shareLink(data: { title: string; text: string; url: string }, copied: string): Promise<void> {
   try {
     if (typeof navigator.share === 'function') {
-      await navigator.share({ title: book.title, text, url })
+      await navigator.share(data)
       return
     }
-    await navigator.clipboard.writeText(url)
-    showToast('Đã chép liên kết truyện')
+    await navigator.clipboard.writeText(data.url)
+    showToast(copied)
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') return
     showToast('Không thể chia sẻ liên kết')
   }
+}
+
+async function shareBook(book: Book): Promise<void> {
+  const text = book.author !== '' ? `${book.title} — ${book.author}` : book.title
+  await shareLink({ title: book.title, text, url: bookShareUrl(book.id) }, 'Đã chép liên kết truyện')
 }
 
 function cacheErrorText(e: unknown): string {
@@ -177,12 +187,16 @@ export function LibraryPage({ services, report }: LibraryPageProps) {
   const listKey = JSON.stringify([q, f, g, sl, a, s])
   // A query restored from an earlier visit is not a new search; later changes restart the settle timer.
   const queryMounted = useRef(false)
+  // The query that came with a shared list link: the user did not type it.
+  const linkedQuery = useRef<string | null>(null)
   useEffect(() => {
     if (!queryMounted.current) {
       queryMounted.current = true
       return
     }
-    if (!countable()) return
+    const linked = linkedQuery.current
+    linkedQuery.current = null
+    if (q === linked || !countable()) return
     searchWatcher.change(q)
   }, [q, searchWatcher])
 
@@ -293,6 +307,8 @@ export function LibraryPage({ services, report }: LibraryPageProps) {
   const authorValue = authors.some((o) => o.value === a) ? a : ''
   const hasFilters = q !== '' || g !== '' || sl !== '' || a !== ''
   const activeFilters = (f === 'saved' ? 1 : 0) + (genreValue !== '' ? 1 : 0) + (sourceLangValue !== '' ? 1 : 0) + (authorValue !== '' ? 1 : 0)
+  // Offered once the options are known, so the link never drops a filter that is still loading.
+  const canShare = loaded && (q !== '' || genreValue !== '' || sourceLangValue !== '' || authorValue !== '')
   const [filtersOpen, setFiltersOpen] = useState(false)
   // The search bar sticks just below the sticky app header, whatever its height.
   const [stickyTop, setStickyTop] = useState('3.5rem')
@@ -422,6 +438,27 @@ export function LibraryPage({ services, report }: LibraryPageProps) {
     setSheetId(shared.id)
     navigate('#/', { replace: true })
   }, [shared])
+  // A shared list link replaces the filters with its own, then leaves the hash at the library.
+  useEffect(() => {
+    if (shared.name !== 'filtered') return
+    const linked = parseFilterLink(shared.link)
+    if (linked.q !== query.value) linkedQuery.current = linked.q
+    query.value = linked.q
+    genre.value = linked.genre
+    sourceLang.value = linked.sourceLang
+    author.value = linked.author
+    sort.value = linked.sort
+    filter.value = 'all'
+    setSheetId(null)
+    // The list is new to the reader: start at the top, not at an earlier visit's position.
+    try {
+      sessionStorage.removeItem(SCROLL_KEY)
+      sessionStorage.removeItem(LAST_KEY)
+    } catch {
+      // Storage unavailable: there is no position to drop.
+    }
+    navigate('#/', { replace: true })
+  }, [shared])
   // Count a `book` page view once, on the closed -> open transition of the popup (not on re-render).
   const sheetOpen = sheetId !== null
   const sheetWasOpen = useRef(false)
@@ -498,6 +535,19 @@ export function LibraryPage({ services, report }: LibraryPageProps) {
     })
   }
 
+  const shareFilters = () => {
+    const label = (options: { value: string; label: string }[], value: string) =>
+      options.find((o) => o.value === value)?.label ?? ''
+    const text = filterShareText({
+      q: q.trim(),
+      genre: label(genres, genreValue),
+      sourceLang: label(sourceLangs, sourceLangValue),
+      author: label(authors, authorValue),
+    })
+    const url = appUrl(filterHash({ q, genre: genreValue, sourceLang: sourceLangValue, author: authorValue, sort: s }))
+    void shareLink({ title: 'Danh sách truyện', text, url }, 'Đã chép liên kết danh sách')
+  }
+
   const line = statusLine(status)
   const syncedAt = syncTime(status)
   const syncing = status.state === 'syncing'
@@ -552,14 +602,26 @@ export function LibraryPage({ services, report }: LibraryPageProps) {
               {hasFilters ? `${cards.length} truyện phù hợp` : line}
             </span>
             {hasFilters && (
-              <button
-                type="button"
-                onClick={clearFilters}
-                class="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-full px-3 font-medium text-accent hover:bg-surface-2"
-              >
-                <Icon name="close" class="size-4" />
-                Xoá bộ lọc
-              </button>
+              <div class="flex shrink-0 items-center">
+                {canShare && (
+                  <button
+                    type="button"
+                    onClick={shareFilters}
+                    class="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-full px-3 font-medium text-accent hover:bg-surface-2"
+                  >
+                    <Icon name="share" class="size-4" />
+                    Chia sẻ
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  class="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-full px-3 font-medium text-accent hover:bg-surface-2"
+                >
+                  <Icon name="close" class="size-4" />
+                  Xoá bộ lọc
+                </button>
+              </div>
             )}
           </div>
         )}

@@ -62,8 +62,8 @@ function NavLinks({ current, class: cls }: { current: Route['name']; class: stri
 
 export function App({ pages, donate = null }: { pages: Pages; donate?: DonateConfig | null }) {
   const cur = route.value
-  // A shared book link shows the library (its popup opens there).
-  const r: Route = cur.name === 'book' ? { name: 'library' } : cur
+  // Shared book and list links show the library (the popup or the filters are applied there).
+  const r: Route = cur.name === 'book' || cur.name === 'filtered' ? { name: 'library' } : cur
   const showBanner = donate !== null
 
   if (r.name === 'read' && isFacebookBrowser()) {
