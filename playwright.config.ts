@@ -12,7 +12,10 @@ export default defineConfig({
   // deployer dev server on 5174. Deployer specs use the absolute http://localhost:5174/ URL.
   webServer: [
     {
-      command: 'npm run build && npx vite preview --port 4173 --strictPort',
+      // Built into dist-e2e/, never docs/: this build points at the test R2 host and the fake
+      // VieNeu engine, so it must not end up in the committed site.
+      command:
+        'npx tsc -b && npx vite build --outDir dist-e2e --emptyOutDir && npx vite preview --outDir dist-e2e --port 4173 --strictPort',
       port: 4173,
       reuseExistingServer: false,
       env: {
