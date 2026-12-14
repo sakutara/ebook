@@ -14,7 +14,7 @@ database_id = "d7df9a11-2f50-4875-8828-f85bf08f65a7"
 migrations_dir = "migrations"
 
 [vars]
-ADMIN_ORIGINS = "http://localhost:5174"
+ADMIN_ORIGINS = "http://localhost:5174,https://ebook.fiddle.vn"
 APP_ORIGIN = "https://ebook.fiddle.vn"
 
 # Secret, not committed: wrangler secret put ADMIN_TOKEN

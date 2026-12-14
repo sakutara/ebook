@@ -24,7 +24,7 @@ hand; agents never run `wrangler` against production.
 4. Generate a long random token (`openssl rand -hex 32`) and store it: `npx wrangler secret put ADMIN_TOKEN -c worker/wrangler.toml`
 5. `npm run worker:deploy` → note the URL `https://tu-truyen.<account>.workers.dev`.
 6. Put that URL in `.env.local` as `VITE_R2_BASE_URL=…`, rebuild and deploy the app ([Deploy](/playbooks/deploy.md)).
-7. Optional: in `worker/wrangler.toml` set `ADMIN_ORIGINS` to the origins allowed to write (default `http://localhost:5174`, the deployer).
+7. Optional: in `worker/wrangler.toml` set `ADMIN_ORIGINS` to the origins allowed to write (`http://localhost:5174,https://ebook.fiddle.vn`: the local and the published deployer), then redeploy.
 
 # Read counter database (owner, once — `add-read-counter`, [0009](/decisions/0009-anonymous-read-counter-d1.md))
 

@@ -14,7 +14,7 @@ The Worker is deployed and `ADMIN_TOKEN` is set ([Deploy the R2 Worker](/playboo
 
 # Publish
 
-1. `npm run deployer` → open http://localhost:5174 (the only origin the Worker accepts writes from by default).
+1. Open https://ebook.fiddle.vn/quan-ly/ (published with the app by `npm run build`), or run `npm run deployer` → http://localhost:5174. The Worker accepts writes only from the origins in `ADMIN_ORIGINS`. The published page never carries the admin code: type it there. On that page a remembered code sits in the same origin's storage as the reader app.
 2. The Worker URL and admin code are pre-filled from `VITE_R2_BASE_URL` and `R2_SECRET` in `.env.local`. Press "Kết nối". If `R2_SECRET` is not set, enter the admin token and tick "Nhớ trên máy này" only on your own computer.
 3. Drop many `.epub` files (or "Chọn"). Each becomes a card: cover, title, author, genres and the folder name (slug) are read from the EPUB ([R2 source](/domain/r2-source.md), [Genre](/domain/genre.md)).
 4. Check each card: fix title/author, toggle Tiên hiệp / Huyền huyễn / Khoa huyễn or add another genre. "Đã có" cards are unticked (same file already online). A red "Sẽ ghi đè «…»" means the slug belongs to another book — change the slug unless you really mean to replace it.

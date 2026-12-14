@@ -39,6 +39,8 @@ function cfBeaconPlugin(): Plugin {
 // precache and cached at runtime in `tts-engine` (CacheFirst): design.md L, risk 7.
 export const workboxOptions = {
   navigateFallback: 'index.html',
+  // /quan-ly/ is a separate static page (the deployer); the app shell must not answer for it.
+  navigateFallbackDenylist: [/^\/quan-ly(\/|$)/],
   maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
   globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2,json}'],
   globIgnores: ['**/*.wasm'],
