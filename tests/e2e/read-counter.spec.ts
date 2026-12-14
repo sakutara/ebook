@@ -76,6 +76,7 @@ test('library.hot.filter: a genre filter limits the hot row to the filtered book
   await page.goto('./')
   await expect(hotRow(page)).toBeVisible()
   await openFilters(page)
+  await page.getByRole('button', { name: 'Thể loại' }).click()
 
   await page.getByRole('radio', { name: /^Tiên hiệp \d+$/ }).click()
   await expect(page.getByRole('article')).toHaveCount(6)

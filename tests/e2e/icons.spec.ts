@@ -168,8 +168,8 @@ test('app-shell.icons.offline: nav icons render offline and no svg file is reque
   await page.reload()
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
 
-  // Three nav items (Thư viện, Yêu cầu, Cài đặt) per app-shell.routes; one visible nav at a time.
-  await expect(page.locator('nav svg').filter({ visible: true })).toHaveCount(3)
+  // Four nav items (Thư viện, Yêu cầu, Cài đặt, Chính sách); one visible nav at a time.
+  await expect(page.locator('nav svg').filter({ visible: true })).toHaveCount(4)
   expect(paths.filter((p) => p.endsWith('.svg')), `requests during offline reload: ${paths.join(', ')}`).toEqual([])
 })
 

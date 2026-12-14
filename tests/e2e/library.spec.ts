@@ -57,6 +57,8 @@ test('library.layout.narrow / library.layout.wide: grid columns, navigation, gen
     await expect(aside).toBeVisible()
     const panel = await aside.boundingBox()
     const first = await card(page).boundingBox()
+    // Genres are collapsed until their header is opened, like authors and countries.
+    await page.getByRole('button', { name: TOOLBAR_GENRES, exact: true }).click()
     const genreRow = page.getByRole('radiogroup', { name: TOOLBAR_GENRES })
     const chips = await genreRow.getByRole('radio').all()
     if (!panel || !first) throw new Error('missing bounding box')
