@@ -171,11 +171,9 @@ test.describe('hq voice', () => {
     await expect(card(page).getByRole('button', { name: 'Tải ngay' })).toBeVisible()
   })
 
-  test('audiobook.catalog.builtin: no catalog on R2 uses the built-in (beta)', async ({ page, context }) => {
+  test('audiobook.catalog.builtin: no catalog on R2 uses the built-in, offered to every reader (rollout on)', async ({ page, context }) => {
     await setup(context)
     await openSettings(page)
-    await expect(card(page)).toHaveCount(0)
-    await openSettings(page, true)
     await expect(card(page).getByRole('button', { name: 'Tải ngay' })).toBeVisible()
   })
 
